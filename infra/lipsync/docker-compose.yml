@@ -1,0 +1,37 @@
+# Sandboxed Wav2Lip lipsync server.
+#
+#   ./scripts/start.sh   — start container (first run = ~10-15 min build)
+#   ./scripts/stop.sh    — stop container, keep image + checkpoints
+#   ./scripts/logs.sh    — tail logs
+#   ./scripts/test.sh    — POST a quick lipsync of a known img+wav
+#
+# Volumes:
+#   ./checkpoints — model weights (mounted RO; lets you swap models
+#                   without rebuilding the image)
+#   ./output      — per-job dirs; the worker reads result.mp4 from here
+#                   when using /lipsync/async
+#
+# Defaults to CPU mode — same rationale as XTTS and Ollama: the laptop
+# 8 GB GPU is already saturated by ComfyUI's SDXL+InstantID stack.
+# CPU is slow (~30-60 s per 5 s of video) but viable for short-form.
+# To enable GPU on cards with VRAM headroom, see README.md.
+
+services:
+  lipsync:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: aivg-lipsync:latest
+    container_name: aivg-lipsync
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8021:8021"   # loopback only on the host
+    volumes:
+      - ./checkpoints:/app/Wav2Lip/checkpoints
+      - ./output:/app/output
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8021/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s

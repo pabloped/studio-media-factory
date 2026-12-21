@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/cost-record.json",
+  "title": "CostRecord",
+  "type": "object",
+  "required": ["id", "tenantId", "capability", "vendor", "unitType", "costUSD", "createdAt"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "tenantId": { "type": "string", "format": "uuid" },
+    "personaId": { "type": "string", "format": "uuid" },
+    "pipelineRunId": { "type": "string", "format": "uuid" },
+    "assetId": { "type": "string", "format": "uuid" },
+    "capability": {
+      "enum": ["llm", "image", "face", "voice", "video", "lipsync", "subtitle", "editing", "publishing", "analytics", "storage"]
+    },
+    "vendor": { "type": "string" },
+    "model": { "type": "string" },
+    "inputUnits": { "type": "number", "minimum": 0 },
+    "outputUnits": { "type": "number", "minimum": 0 },
+    "unitType": { "enum": ["tokens", "seconds", "frames", "calls", "images", "characters", "bytes"] },
+    "costUSD": { "type": "number", "minimum": 0 },
+    "latencyMs": { "type": "integer", "minimum": 0 },
+    "errorClass": {
+      "enum": ["RateLimited", "Transient", "Validation", "ContentRefused", "AuthExpired", "PolicyRejected", "NotFound", "Fatal"]
+    },
+    "createdAt": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false,
+  "examples": [
+    {
+      "id": "cr_01HZX...",
+      "tenantId": "t_01HZX...",
+      "personaId": "p_01HZX...",
+      "pipelineRunId": "r_01HZX...",
+      "assetId": "va_01HZX...",
+      "capability": "video",
+      "vendor": "vendor-vid",
+      "model": "gen-2",
+      "inputUnits": 31,
+      "outputUnits": 31,
+      "unitType": "seconds",
+      "costUSD": 0.45,
+      "latencyMs": 134000,
+      "createdAt": "2026-04-30T10:13:14Z"
+    }
+  ]
+}

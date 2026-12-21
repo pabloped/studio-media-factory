@@ -1,0 +1,24 @@
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+.env
+.env.local
+.env.*.local
+
+.DS_Store
+*.log
+npm-debug.log*
+
+.vscode/
+.idea/
+
+tmp/
+.cache/
+
+localworks/
+
+# Local data of the containerized app (inputs, videos, logs)
+/data/

@@ -1,0 +1,372 @@
+import { newPrefixedId } from '@aivg/core';
+import type {
+  PromptCategory,
+  PromptTemplate,
+  PromptTemplateRepository,
+  PromptVersion,
+  PromptVersionRepository,
+} from '@aivg/domain';
+import { hashTemplateBody } from './renderer.js';
+
+interface SeedSpec {
+  name: string;
+  category: PromptCategory;
+  description: string;
+  systemPrompt?: string;
+  userTemplate: string;
+  variableSchema: Record<string, unknown>;
+  outputSchema?: Record<string, unknown>;
+}
+
+const SEEDS: SeedSpec[] = [
+  {
+    name: 'persona.creation',
+    category: 'persona',
+    description: 'Generate a persona profile from a brief.',
+    systemPrompt:
+      'You design fictional personas for short-form video. Output strict JSON. Avoid impersonating real people.',
+    userTemplate:
+      'Create a fictional persona for niche "{{niche}}" with handle hint "{{handle}}". Output keys: displayName, bio, toneSpec, visualHints.',
+    variableSchema: {
+      type: 'object',
+      properties: { niche: { type: 'string' }, handle: { type: 'string' } },
+      required: ['niche', 'handle'],
+      additionalProperties: false,
+    },
+    outputSchema: { type: 'object' },
+  },
+  {
+    name: 'ideas.generate',
+    category: 'ideas',
+    description: 'Generate short-form content ideas for a persona.',
+    systemPrompt:
+      'You produce content ideas for short vertical video. ' +
+      'Output ONLY a JSON array of objects { "title": string, "summary": string, "themes": string[] }. ' +
+      'No markdown, no extra keys. Title and summary must be in the requested language.',
+    userTemplate:
+      'Language: {{language}}\n' +
+      'Persona: {{persona.displayName}} | niche: {{persona.niche}} | tone: {{persona.tone}}\n' +
+      'Themes: {{themes}}\n' +
+      'Produce {{count}} short-form ideas in {{language}}.',
+    variableSchema: {
+      type: 'object',
+      properties: {
+        persona: { type: 'object' },
+        themes: { type: 'array' },
+        count: { type: 'number' },
+        language: { type: 'string' },
+      },
+      required: ['persona', 'count', 'language'],
+    },
+  },
+  {
+    name: 'scripts.generate',
+    category: 'scripts',
+    description: 'Generate a structured short-form script with hook, beats, CTA.',
+    systemPrompt:
+      'You write hook-led short-form video scripts that will be read aloud verbatim by a TTS engine. ' +
+      'Output ONLY a JSON object with exactly these keys: { "hook": string, "beats": string[], "cta": string }. ' +
+      'No markdown, no extra keys, no labels, no numbering. ' +
+      'Each value must be plain prose in the requested language — never include words like "Beat", "Hook", "CTA", or numeric prefixes like "1." inside the strings, since the TTS will read them out loud. ' +
+      'Keep total spoken runtime close to the target duration (rough rule: ~15 words per 5 seconds).',
+    userTemplate:
+      'Language for the spoken text: {{language}}\n' +
+      'Idea: {{idea.title}} — {{idea.summary}}\n' +
+      'Duration target: {{durationTargetSec}}s\n' +
+      'Voice tone: {{tone}}\n\n' +
+      'Write the hook (1 sentence, attention-grabbing), 3-5 beats (one sentence each, prose only), and a CTA (1 short sentence). ' +
+      'All strings MUST be in {{language}}.',
+    variableSchema: {
+      type: 'object',
+      properties: {
+        idea: { type: 'object' },
+        durationTargetSec: { type: 'number' },
+        tone: { type: 'string' },
+        language: { type: 'string' },
+      },
+      required: ['idea', 'durationTargetSec', 'language'],
+    },
+  },
+  {
+    name: 'scripts.generate-long-form',
+    category: 'scripts',
+    description:
+      'Generate a long-form (multi-shot) script: same hook/beats/cta the narrator reads continuously, plus N visual shots that the composite worker cuts between.',
+    systemPrompt:
+      'You write long-form vertical-video scripts in a documentary-narrator style. ' +
+      'A single narrator reads the script aloud (hook + beats + cta concatenated). ' +
+      'While the narrator speaks, the video cuts between several still shots that visually support the narration. ' +
+      'You produce BOTH the narrator text AND the visual shot list in a single JSON object. ' +
+      'Output ONLY a JSON object with this exact shape: ' +
+      '{ "hook": string, "beats": string[], "cta": string, "shots": Shot[], "musicMood": string } ' +
+      'where Shot = { "order": number, "imagePrompt": string, "durationSec": number, "transitionIn": "cut" | "fade" }. ' +
+      'No markdown, no labels, no numbering inside string values. The narrator text (hook/beats/cta) must read naturally end-to-end. ' +
+      'Each `imagePrompt` is a visual scene description for SDXL — describe environment, lighting, framing, mood. ' +
+      'Do NOT describe the persona\'s face in the imagePrompt; identity is enforced separately. ' +
+      'Each shot duration in seconds; the sum of `durationSec` across all shots should approximately equal the target duration. ' +
+      '`musicMood` is a 5-10 word hint used to pick the background music (e.g. "calm acoustic latin guitar").',
+    userTemplate:
+      'Language for the spoken text: {{language}}\n' +
+      'Idea: {{idea.title}} — {{idea.summary}}\n' +
+      'Total duration target: {{durationTargetSec}}s (split across {{shotCount}} shots)\n' +
+      'Voice tone: {{tone}}\n\n' +
+      'Write:\n' +
+      '- hook: 1-2 sentences that open the piece\n' +
+      '- beats: prose that develops the topic, one sentence per beat (5-15 beats depending on duration)\n' +
+      '- cta: 1 closing sentence\n' +
+      '- shots: {{shotCount}} visual shots, each with imagePrompt + durationSec. Cover the full duration. Mix wide environment shots with closer/details. Avoid repetitive scenes.\n' +
+      '- musicMood: a music brief\n\n' +
+      'All narrator strings (hook/beats/cta) MUST be in {{language}}. ' +
+      'The imagePrompts MUST be in English (SDXL responds best to English).',
+    variableSchema: {
+      type: 'object',
+      properties: {
+        idea: { type: 'object' },
+        durationTargetSec: { type: 'number' },
+        shotCount: { type: 'number' },
+        tone: { type: 'string' },
+        language: { type: 'string' },
+      },
+      required: ['idea', 'durationTargetSec', 'shotCount', 'language'],
+    },
+  },
+  {
+    name: 'images.prompt',
+    category: 'images',
+    description: 'Build an image-generation prompt from a persona+script context.',
+    systemPrompt: 'You write concise image-generation prompts.',
+    userTemplate:
+      'Persona visual hints: {{persona.visualHints}}\nScene: {{scene}}\nStyle: {{style}}\nAspect: {{aspect}}',
+    variableSchema: {
+      type: 'object',
+      properties: {
+        persona: { type: 'object' },
+        scene: { type: 'string' },
+        style: { type: 'string' },
+        aspect: { type: 'string' },
+      },
+      required: ['scene', 'aspect'],
+    },
+  },
+  {
+    name: 'images.elaborate',
+    category: 'images',
+    description:
+      'Take an operator-written short image prompt + narration context and expand into a rich SDXL prompt that visualizes the spoken segment in a consistent style.',
+    systemPrompt:
+      'You are an art director writing SDXL prompts for video B-roll. Your job is to turn an abstract idea into a CONCRETE SINGLE-FRAME visual that a viewer can grasp instantly. ' +
+      'Hard rules: ' +
+      '(R1) The prompt MUST start with the STYLE PREFERENCE wrapped with weight, e.g. "(comic book illustration:1.4), bold ink lines". SDXL weights the first tokens most — style first, always. ' +
+      '(R2) If the SCENE is abstract (words like "timeline", "diagram", "trace", "dashboard", "graph", "infographic", "visualization", "concept", "system"), DO NOT render it literally as a dashboard. INVENT a concrete physical scene with people, hands, objects, environment that ILLUSTRATES the abstract concept as a story moment. Examples: "abstract observability timeline" → "an engineer at a desk staring at a glowing wall of code with one red node pulsing"; "trace tree of agent decisions" → "a giant branching tree of glowing wires growing out of a laptop, one branch broken and sparking". ' +
+      '(R3) Use the NARRATION to pick the mood/emotion of the moment (tense, hopeful, ominous, satisfying) and the metaphor (the narration is your story brief). ' +
+      '(R4) Anchor with one specific subject + one environment + one emotional beat. Bad: "abstract data flow". Good: "exhausted developer slumped over keyboard, monitor showing all-green logs while one tiny red warning blinks unnoticed in the corner". ' +
+      '(R5) Include camera framing (close-up, wide shot, over-the-shoulder, low angle) + lighting (dramatic rim light, neon glow, harsh shadow). ' +
+      '(R6) End with technical tags: "hyper-detailed, sharp focus, 4k, dramatic composition". ' +
+      'Output ONLY the prompt as one line of comma-separated tags. No labels, no quotes, no explanation, no markdown. ' +
+      'When STYLE PREFERENCE is empty, default to "(cinematic photography:1.3)". ' +
+      'NEVER mix conflicting styles (do not say "comic + photorealistic"). ' +
+      'Keep total length 200-320 characters.',
+    userTemplate:
+      'STYLE PREFERENCE (must be the FIRST element, weighted): {{stylePreference}}\n' +
+      'SCENE (the operator wrote this — may be abstract; you are allowed and expected to reinterpret it concretely): {{scene}}\n' +
+      'NARRATION (what the narrator is saying NOW — use this as the story beat / mood): {{narrationContext}}\n' +
+      'ASPECT: {{aspect}}\n' +
+      'SHOT {{shotIndex}} of {{shotCount}}\n\n' +
+      'Write the SDXL prompt now. Remember: STYLE FIRST WITH WEIGHT, then concrete scene, then mood, then camera, then quality tags. One line.',
+    variableSchema: {
+      type: 'object',
+      properties: {
+        scene: { type: 'string' },
+        aspect: { type: 'string' },
+        stylePreference: { type: 'string' },
+        narrationContext: { type: 'string' },
+        shotIndex: { type: 'number' },
+        shotCount: { type: 'number' },
+      },
+      required: ['scene', 'aspect'],
+    },
+  },
+  {
+    name: 'voice.script',
+    category: 'voice',
+    description: 'Convert a script into a TTS-ready text block.',
+    userTemplate: '{{hook}}\n{{beats}}\n{{cta}}',
+    variableSchema: {
+      type: 'object',
+      properties: { hook: { type: 'string' }, beats: { type: 'string' }, cta: { type: 'string' } },
+      required: ['hook', 'beats', 'cta'],
+    },
+  },
+  {
+    name: 'video.brief',
+    category: 'video',
+    description: 'Build a video-generation brief from a script.',
+    userTemplate:
+      'Hook: {{hook}}\nBeats: {{beats}}\nCTA: {{cta}}\nMode: {{mode}} | Duration: {{durationSec}}s | Aspect: {{aspect}}',
+    variableSchema: {
+      type: 'object',
+      properties: {
+        hook: { type: 'string' },
+        beats: { type: 'string' },
+        cta: { type: 'string' },
+        mode: { type: 'string' },
+        durationSec: { type: 'number' },
+        aspect: { type: 'string' },
+      },
+      required: ['hook', 'mode', 'durationSec', 'aspect'],
+    },
+  },
+  {
+    name: 'captions.generate',
+    category: 'captions',
+    description: 'Generate caption + hashtags + disclosure.',
+    systemPrompt:
+      'You write captions with disclosure when applicable. Output JSON: { caption, hashtags[], disclosure }.',
+    userTemplate: 'Persona: {{persona.displayName}}\nScript: {{script.hook}}\nPlatform: {{platform}}',
+    variableSchema: {
+      type: 'object',
+      properties: {
+        persona: { type: 'object' },
+        script: { type: 'object' },
+        platform: { type: 'string' },
+      },
+      required: ['persona', 'script'],
+    },
+  },
+  {
+    name: 'analytics.review',
+    category: 'analytics',
+    description: 'Summarize per-post performance into a structured review.',
+    userTemplate:
+      'Post {{postId}} on {{platform}} for persona {{personaId}}.\nMetrics: {{metrics}}\nRender summary.',
+    variableSchema: {
+      type: 'object',
+      properties: {
+        postId: { type: 'string' },
+        platform: { type: 'string' },
+        personaId: { type: 'string' },
+        metrics: { type: 'object' },
+      },
+      required: ['postId', 'metrics'],
+    },
+  },
+  {
+    name: 'optimization.proposal',
+    category: 'optimization',
+    description: 'Produce optimization proposals from rolled-up analytics.',
+    systemPrompt:
+      'Output JSON: { rationale, proposedChanges, score, evidencePostIds[] }. Avoid politics or impersonation.',
+    userTemplate:
+      'Persona: {{personaId}} | period: {{period}}\nTop posts: {{top}}\nBottom posts: {{bottom}}\nObjective: {{objective}}',
+    variableSchema: {
+      type: 'object',
+      properties: {
+        personaId: { type: 'string' },
+        period: { type: 'string' },
+        top: { type: 'array' },
+        bottom: { type: 'array' },
+        objective: { type: 'string' },
+      },
+      required: ['personaId', 'objective'],
+    },
+  },
+  {
+    name: 'compliance.review',
+    category: 'compliance',
+    description: 'Compliance & disclosure review of an asset.',
+    systemPrompt:
+      'You review for likeness, copyright, disclosure and safety. Output JSON: { result: pass|warn|fail, reasons[] }.',
+    userTemplate:
+      'Asset type: {{assetType}}\nPersona: {{personaId}}\nContent summary: {{summary}}',
+    variableSchema: {
+      type: 'object',
+      properties: {
+        assetType: { type: 'string' },
+        personaId: { type: 'string' },
+        summary: { type: 'string' },
+      },
+      required: ['assetType', 'summary'],
+    },
+  },
+];
+
+/**
+ * Idempotent prompt seeding with body-hash upsert.
+ *
+ * On every boot:
+ *  - if the template doesn't exist → create it + version 1.0.0 (active).
+ *  - if the template exists AND the active version's hash matches the
+ *    seed's hash → no-op.
+ *  - if the template exists AND the hash differs → bump the minor
+ *    version (1.0.0 → 1.1.0 → 1.2.0…), insert the new active version,
+ *    archive the previous active. This way edits to systemPrompt /
+ *    userTemplate in this file land on the next boot without manual
+ *    intervention or a separate "reseed" script.
+ */
+export async function seedDefaultPrompts(
+  templates: PromptTemplateRepository,
+  versions: PromptVersionRepository,
+): Promise<void> {
+  for (const seed of SEEDS) {
+    const seedHash = hashTemplateBody(seed.systemPrompt, seed.userTemplate);
+    const existingTemplate = await templates.findByName(null, seed.name);
+
+    if (!existingTemplate) {
+      const template: PromptTemplate = {
+        id: newPrefixedId('pt'),
+        tenantId: null,
+        name: seed.name,
+        category: seed.category,
+        description: seed.description,
+        createdAt: new Date().toISOString(),
+      };
+      await templates.create(template);
+      const version: PromptVersion = {
+        id: newPrefixedId('pv'),
+        templateId: template.id,
+        version: '1.0.0',
+        status: 'active',
+        ...(seed.systemPrompt !== undefined && { systemPrompt: seed.systemPrompt }),
+        userTemplate: seed.userTemplate,
+        variableSchema: seed.variableSchema,
+        ...(seed.outputSchema !== undefined && { outputSchema: seed.outputSchema }),
+        testCases: [],
+        hash: seedHash,
+        createdAt: new Date().toISOString(),
+      };
+      await versions.create(version);
+      continue;
+    }
+
+    const active = await versions.findActive(existingTemplate.id);
+    if (active && active.hash === seedHash) continue; // up-to-date.
+
+    // Hash drifted (or no active version yet) → publish next minor.
+    const nextVersion = bumpMinor(active?.version ?? '1.0.0');
+    if (active) {
+      await versions.update({ ...active, status: 'deprecated' });
+    }
+    const newVersion: PromptVersion = {
+      id: newPrefixedId('pv'),
+      templateId: existingTemplate.id,
+      version: nextVersion,
+      status: 'active',
+      ...(seed.systemPrompt !== undefined && { systemPrompt: seed.systemPrompt }),
+      userTemplate: seed.userTemplate,
+      variableSchema: seed.variableSchema,
+      ...(seed.outputSchema !== undefined && { outputSchema: seed.outputSchema }),
+      testCases: [],
+      hash: seedHash,
+      createdAt: new Date().toISOString(),
+    };
+    await versions.create(newVersion);
+  }
+}
+
+function bumpMinor(version: string): string {
+  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+  if (!m) return '1.1.0';
+  const major = m[1] ?? '1';
+  const minor = parseInt(m[2] ?? '0', 10);
+  return `${major}.${minor + 1}.0`;
+}

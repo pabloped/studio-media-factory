@@ -1,0 +1,45 @@
+{
+  "personaHandle": "mara",
+  "durationTargetSec": 45,
+  "ideaTitle": "Talking-head Shorts demo",
+  "ideaSummary": "Modo Shorts vertical 9:16 con la persona apareciendo en cada shot via InstantID.",
+  "ideaThemes": ["demo", "shorts"],
+  "structure": {
+    "hook": "Te cuento en 30 segundos por qué este formato funciona en Shorts.",
+    "beats": [
+      "El primer segundo decide si te quedas o te vas. Si no hay un dato, una pregunta o una cara mirándote, scroll.",
+      "Los subtítulos quemados ganan: la mayoría mira sin sonido. Si tu hook depende del audio, perdiste.",
+      "Y la verticalidad importa: 9:16 ocupa toda la pantalla del celular y baja la fricción del ojo."
+    ],
+    "cta": "Si te sirvió, dejame un comentario con el formato que querés que pruebe próximo.",
+    "aspect": "9:16",
+    "useIdentity": true,
+    "shots": [
+      {
+        "order": 0,
+        "imagePrompt": "modern home office, soft natural window light, blurred bookshelf background, vertical 9:16",
+        "durationSec": 6
+      },
+      {
+        "order": 1,
+        "imagePrompt": "outdoor cafe terrace, warm golden hour, blurred urban background, vertical 9:16",
+        "durationSec": 12
+      },
+      {
+        "order": 2,
+        "imagePrompt": "minimalist studio with neutral gray background, soft key light, vertical 9:16",
+        "durationSec": 12
+      },
+      {
+        "order": 3,
+        "imagePrompt": "bright kitchen island, morning light, blurred plant background, vertical 9:16",
+        "durationSec": 8
+      },
+      {
+        "order": 4,
+        "imagePrompt": "rooftop with city skyline at dusk, soft purple sky, vertical 9:16",
+        "durationSec": 7
+      }
+    ]
+  }
+}

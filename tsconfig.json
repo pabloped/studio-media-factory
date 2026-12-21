@@ -1,0 +1,17 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/contracts" },
+    { "path": "packages/domain" },
+    { "path": "packages/providers" },
+    { "path": "packages/queue" },
+    { "path": "packages/persistence" },
+    { "path": "packages/prompts" },
+    { "path": "packages/routing" },
+    { "path": "packages/orchestrator" },
+    { "path": "packages/runtime" },
+    { "path": "services/worker" },
+    { "path": "services/api" }
+  ]
+}

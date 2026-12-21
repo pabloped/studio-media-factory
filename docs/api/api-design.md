@@ -1,0 +1,380 @@
+# API Design
+
+## Conventions
+
+- Base URL: `/api/v1`
+- Authentication: bearer token (operator API key) per request; tenant scoping derived from token.
+- Content type: `application/json` unless noted.
+- IDs: UUID v4.
+- Pagination: `?cursor=...&limit=...`.
+- Errors: RFC 7807-style `{ "type", "title", "status", "detail", "code" }`.
+
+## Authorization Roles
+
+```mermaid
+flowchart LR
+    A[Admin] --> Op[Operator]
+    Op --> R[Reviewer]
+    Op --> An[Analyst]
+    A -. manages .-> Vendors
+    Op -. produces .-> Content
+    R -. approves .-> ReviewTasks
+    An -. queries .-> Analytics
+```
+
+| Role | Scope |
+|---|---|
+| Admin | tenant config, vendor config, billing, users |
+| Operator | personas, ideas, scripts, jobs, schedules |
+| Reviewer | review tasks |
+| Analyst | analytics, cost reports |
+
+## Resource Map
+
+```mermaid
+flowchart LR
+    P[/personas/] --> I[/content-ideas/]
+    I --> S[/scripts/]
+    S --> A[/assets/]
+    A --> R[/render-jobs/]
+    R --> RV[/reviews/]
+    RV --> SC[/schedules/]
+    SC --> PUB[/posts/]
+    PUB --> AN[/analytics/]
+    Conf[/vendors/] -.config.-> All
+    Cost[/costs/] -.attribution.-> All
+```
+
+## Pipeline Sequence (Operator's View)
+
+```mermaid
+sequenceDiagram
+    participant Op as Operator
+    participant API
+    participant Q as Queue
+    participant W as Workers
+    Op->>API: POST /content-ideas (persona, count)
+    API->>Q: enqueue idea-generation
+    Q->>W: process
+    W-->>API: ideas ready
+    Op->>API: POST /scripts (ideaId)
+    API->>Q: enqueue script-generation
+    W-->>API: script ready
+    Op->>API: POST /render-jobs (scriptId)
+    API->>Q: enqueue stage chain
+    W-->>API: assets ready
+    API->>Op: review tasks created
+    Op->>API: POST /reviews/{id}/approve
+    Op->>API: POST /schedules
+    API->>Q: enqueue publishing
+    W-->>API: post published
+    API->>Op: analytics flowing
+```
+
+---
+
+## Endpoints
+
+### Personas
+
+#### `POST /personas`
+
+Create a persona.
+
+Request:
+```json
+{
+  "handle": "alpine_athena",
+  "displayName": "Athena",
+  "niche": ["fitness", "outdoor"],
+  "reviewPolicy": { "image": "auto-if-confident", "video": "manual" },
+  "vendorPolicy": { "image": { "tier": "standard" } }
+}
+```
+
+Response:
+```json
+{ "id": "p_01H...", "status": "draft" }
+```
+
+Validation: `handle` unique per tenant; `displayName` 1–80 chars; `niche` ≤ 10 items.
+
+#### `GET /personas/{id}`
+
+Returns the persona with active version reference.
+
+#### `POST /personas/{id}/versions`
+
+Creates a new persona version (visual, voice, tone). Returns `{ versionId }`.
+
+#### `POST /personas/{id}/activate`
+
+Promotes a version to active.
+
+---
+
+### Content Ideas
+
+#### `POST /content-ideas`
+
+Generate a batch of ideas.
+
+Request:
+```json
+{ "personaId": "p_...", "count": 20, "themes": ["mornings", "habit"] }
+```
+
+Response:
+```json
+{ "jobId": "j_...", "estimatedCount": 20 }
+```
+
+#### `GET /content-ideas?personaId=...&status=proposed`
+
+List ideas.
+
+#### `POST /content-ideas/{id}/approve`
+
+Approve an idea. Authorization: Operator.
+
+---
+
+### Scripts
+
+#### `POST /scripts`
+
+Generate a script.
+
+Request:
+```json
+{ "ideaId": "i_...", "durationTargetSec": 30, "variants": 3 }
+```
+
+Response:
+```json
+{ "jobId": "j_...", "scriptIds": [] }
+```
+
+#### `GET /scripts/{id}`
+
+Returns the structured script:
+```json
+{
+  "id": "s_...",
+  "structure": {
+    "hook": "string",
+    "beats": ["string"],
+    "cta": "string"
+  },
+  "durationTargetSec": 30,
+  "status": "draft"
+}
+```
+
+#### `POST /scripts/{id}/approve`
+
+Approves a script.
+
+---
+
+### Asset Generation
+
+#### `POST /assets/image`
+
+Request:
+```json
+{ "personaId": "p_...", "prompt": "...", "aspect": "9:16", "count": 4 }
+```
+
+Response: `{ "jobId": "j_..." }`
+
+#### `POST /assets/voice`
+
+Request:
+```json
+{ "personaId": "p_...", "scriptId": "s_...", "language": "en" }
+```
+
+#### `POST /assets/video`
+
+Request:
+```json
+{ "personaId": "p_...", "scriptId": "s_...", "mode": "lipsync_avatar" }
+```
+
+Validation: `mode` ∈ `text2video`, `image2video`, `lipsync_avatar`.
+
+#### `GET /assets/{id}`
+
+Returns metadata + signed URL.
+
+---
+
+### Render Jobs
+
+#### `POST /render-jobs`
+
+Trigger an end-to-end pipeline run from an approved script.
+
+Request:
+```json
+{ "scriptId": "s_...", "deliverables": ["short_video", "thumbnail"] }
+```
+
+Response: `{ "pipelineRunId": "r_..." }`
+
+#### `GET /render-jobs/{pipelineRunId}`
+
+Returns DAG status:
+```json
+{
+  "status": "running",
+  "stages": [
+    { "stage": "image", "status": "succeeded" },
+    { "stage": "voice", "status": "running" },
+    { "stage": "video", "status": "queued" }
+  ]
+}
+```
+
+---
+
+### Review Workflow
+
+#### `GET /reviews?status=pending`
+
+Lists review tasks for the current reviewer.
+
+#### `POST /reviews/{id}/approve`
+
+Body: `{ "note": "string?" }`
+
+#### `POST /reviews/{id}/reject`
+
+Body: `{ "reason": "string", "regenerate": true }`
+
+When `regenerate=true`, the orchestrator re-enqueues the failing stage.
+
+---
+
+### Scheduling
+
+#### `POST /schedules`
+
+Request:
+```json
+{
+  "accountId": "a_...",
+  "assetId": "as_...",
+  "caption": "string",
+  "hashtags": ["string"],
+  "scheduledFor": "2026-05-01T15:00:00Z"
+}
+```
+
+Response: `{ "id": "sch_..." }`
+
+#### `GET /schedules?personaId=...&from=...&to=...`
+
+Returns calendar entries.
+
+#### `DELETE /schedules/{id}`
+
+Cancels a pending schedule.
+
+---
+
+### Publishing
+
+Publishing is normally driven by schedules; manual publishing is supported:
+
+#### `POST /posts`
+
+Request:
+```json
+{ "scheduleId": "sch_..." }
+```
+
+Response: `{ "id": "p_...", "status": "publishing" }`
+
+#### `GET /posts/{id}`
+
+Returns publish status, platform post id, permalink.
+
+---
+
+### Analytics
+
+#### `GET /analytics/posts/{postId}`
+
+Returns the latest snapshot.
+
+#### `GET /analytics/personas/{id}/rollup?period=7d`
+
+Returns aggregated metrics:
+```json
+{
+  "period": "7d",
+  "totals": { "impressions": 0, "views": 0, "watchTimeSec": 0 },
+  "byPlatform": []
+}
+```
+
+#### `POST /analytics/refresh/{postId}`
+
+Forces a metrics pull.
+
+---
+
+### Vendor Configuration
+
+#### `GET /vendors`
+
+Lists configured vendors per capability.
+
+#### `POST /vendors`
+
+Add or update a vendor configuration:
+```json
+{
+  "capability": "image",
+  "name": "vendor-x",
+  "config": { "endpoint": "https://...", "tier": "standard" },
+  "credentialRef": "secret://...",
+  "status": "enabled"
+}
+```
+
+#### `POST /vendors/{id}/test`
+
+Runs a `healthCheck` against the adapter.
+
+---
+
+### Cost Reporting
+
+#### `GET /costs/summary?period=30d`
+
+Returns aggregates per capability, vendor, persona.
+
+#### `GET /costs/records?personaId=...&from=...&to=...`
+
+Returns paginated cost records.
+
+#### `GET /costs/budgets`
+
+Returns budgets and current utilization with alert thresholds.
+
+---
+
+## Validation Rules (Cross-Cutting)
+
+- All POST bodies validated by JSON schema; invalid requests return 400 with field-level detail.
+- Tenant isolation enforced server-side; cross-tenant references return 404.
+- Signed URLs expire (default 15 minutes).
+- Rate limits applied per token and per tenant.
+
+## Webhooks
+
+- `POST /webhooks/{vendor}` — vendor callbacks (signed). Used by render and publishing adapters.
+- Outbound webhooks emitted by the platform on `asset.generated`, `review.completed`, `post.published`, `analytics.updated` (configurable per tenant).

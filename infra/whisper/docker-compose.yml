@@ -1,0 +1,35 @@
+# Sandboxed whisper.cpp speech-to-text server (CPU mode).
+#
+#   ./scripts/start.sh    - build + download default model + start
+#   ./scripts/stop.sh     - stop, keep image + models
+#   ./scripts/logs.sh     - tail logs
+#   ./scripts/test.sh     - one-shot transcribe smoke test
+#
+# Volumes:
+#   ./models  - whisper.cpp .bin model files (downloaded on first run)
+#   ./output  - per-job dirs with intermediate wavs + json
+#
+# CPU-only by design — whisper.cpp is fast enough on 8 cores
+# (~30 s for 3 min of English audio with ggml-medium.en).
+
+services:
+  whisper:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: aivg-whisper:latest
+    container_name: aivg-whisper
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8022:8022"   # loopback only on the host
+    environment:
+      - WHISPER_MODEL=ggml-medium.en.bin
+    volumes:
+      - ./models:/app/whisper.cpp/models
+      - ./output:/app/output
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8022/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s

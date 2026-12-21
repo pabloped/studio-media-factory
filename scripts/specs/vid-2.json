@@ -1,0 +1,63 @@
+{
+  "personaHandle": "mara",
+  "durationTargetSec": 18,
+  "ideaTitle": "State of the Art AI Is Becoming Real Infrastructure",
+  "ideaSummary": "A fast, cinematic snapshot of how modern AI is moving from chat demos into agents, multimodal systems, local models, and real production workflows.",
+  "ideaThemes": ["ai", "agents", "multimodal", "automation", "technology"],
+  "structure": {
+    "hook": "AI is no longer just answering prompts. It is starting to operate real systems.",
+    "beats": [
+      "The state of the art is moving toward agents that can read context, call tools, inspect results, and try again.",
+      "Multimodal models now understand text, images, audio, video, and screens inside the same workflow.",
+      "Small local models are also becoming useful, making private and cheaper AI automation possible.",
+      "The next advantage is not just having AI, but knowing where to safely connect it."
+    ],
+    "cta": "Follow for practical AI systems, not hype.",
+    "aspect": "16:9",
+    "language": "en",
+    "useIdentity": false,
+    "elaborateImagePrompts": true,
+    "refineImages": true,
+    "stylePreference": "cinematic futuristic technology, realistic lighting, premium AI documentary aesthetic",
+    "captionStyle": "classic",
+    "musicMood": "modern electronic, confident tech, cinematic",
+    "musicVolume": 0.16,
+    "shots": [
+      {
+        "order": 0,
+        "imagePrompt": "engineer standing in a dark server room, glowing AI terminal reflected on glass panels, tense and powerful mood, low angle neon rim light",
+        "durationSec": 4.5,
+        "motion": "zoom-in",
+        "transitionIn": "cut"
+      },
+      {
+        "order": 1,
+        "imagePrompt": "robotic assistant at a workbench choosing between glowing digital tools, focused atmosphere, close-up camera with dramatic side lighting",
+        "durationSec": 4.5,
+        "motion": "pan-left",
+        "transitionIn": "fade"
+      },
+      {
+        "order": 2,
+        "imagePrompt": "creator in a studio surrounded by floating screens showing voice waves, images, code, and video frames, amazed mood, soft blue backlight",
+        "durationSec": 4.5,
+        "motion": "zoom-out",
+        "transitionIn": "cut"
+      },
+      {
+        "order": 3,
+        "imagePrompt": "small private server glowing on a desk inside a quiet home office, calm confident mood, close-up shot with warm monitor light",
+        "durationSec": 2.5,
+        "motion": "pan-right",
+        "transitionIn": "fade"
+      },
+      {
+        "order": 4,
+        "imagePrompt": "business operator connecting glowing cables into a transparent machine labeled only with symbols, decisive mood, cinematic overhead light",
+        "durationSec": 2,
+        "motion": "zoom-in",
+        "transitionIn": "cut"
+      }
+    ]
+  }
+}

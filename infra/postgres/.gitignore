@@ -1,0 +1,4 @@
+# Postgres data dir — bind mount, never commit
+data/
+*.dump
+*.sql.bak

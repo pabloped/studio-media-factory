@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/script.json",
+  "title": "Script",
+  "type": "object",
+  "required": ["id", "ideaId", "personaId", "structure", "durationTargetSec", "status"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "ideaId": { "type": "string", "format": "uuid" },
+    "personaId": { "type": "string", "format": "uuid" },
+    "version": { "type": "integer" },
+    "structure": {
+      "type": "object",
+      "required": ["hook", "beats", "cta"],
+      "properties": {
+        "hook": { "type": "string" },
+        "beats": { "type": "array", "items": { "type": "string" } },
+        "cta": { "type": "string" },
+        "onScreenText": { "type": "array", "items": { "type": "string" } },
+        "visualNotes": { "type": "array", "items": { "type": "string" } },
+        "disclaimers": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "durationTargetSec": { "type": "integer" },
+    "estimatedDurationSec": { "type": "integer" },
+    "status": { "enum": ["draft", "approved", "rejected"] },
+    "createdAt": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false,
+  "examples": [
+    {
+      "id": "s_01HZX...",
+      "ideaId": "i_01HZX...",
+      "personaId": "p_01HZX...",
+      "version": 1,
+      "structure": {
+        "hook": "Three foods I stopped buying this year.",
+        "beats": [
+          "Item one and the cheaper swap.",
+          "Item two and why I switched.",
+          "Item three with a one-line tip."
+        ],
+        "cta": "Save this for your next grocery run.",
+        "onScreenText": ["Stop buying this", "Try this instead", "Save & share"],
+        "visualNotes": ["Persona in kitchen", "Close-up on swap items", "Final card with summary"],
+        "disclaimers": ["This is general information, not nutrition advice."]
+      },
+      "durationTargetSec": 30,
+      "estimatedDurationSec": 32,
+      "status": "approved",
+      "createdAt": "2026-04-30T10:05:00Z"
+    }
+  ]
+}

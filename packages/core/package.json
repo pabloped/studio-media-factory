@@ -1,0 +1,26 @@
+{
+  "name": "@aivg/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./config": "./dist/config/index.js",
+    "./logger": "./dist/logger/index.js",
+    "./errors": "./dist/errors/index.js",
+    "./ids": "./dist/ids/index.js",
+    "./result": "./dist/result/index.js"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "pino": "^8.19.0",
+    "zod": "^3.22.4"
+  }
+}

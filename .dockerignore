@@ -1,0 +1,12 @@
+# Keep the build context small and free of secrets and model files.
+.git
+.github
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+.env
+.env.*
+data
+docs
+infra
+tmp

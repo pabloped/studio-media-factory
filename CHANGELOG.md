@@ -1,0 +1,42 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+The step-by-step history from before the first public version is in the
+[development log](docs/development-log.md).
+
+## [Unreleased]
+
+First public version, prepared from a private repository.
+
+### Added
+
+- License (Apache-2.0), `NOTICE` and a new README.
+- A container for the application, in `infra/app`, with ffmpeg included, the port
+  on loopback only, no Linux capabilities and no root. Not tested yet. It replaces
+  the Docker files from the first phase, which no longer matched the code.
+- Fades turn into hard cuts when ffmpeg is older than 4.3, instead of failing.
+
+### Changed
+
+- SDXL base is the default image model instead of SDXL Turbo, because of its
+  license. The `turbo` profile is still available for compatible models.
+- Node.js 22 or later is required. CI and the Docker images use Node.js 24.
+- Scripts and their messages are in English, and `create-persona.sh` expects an
+  English voice sample by default. Set `LANG_CODE` for another language.
+
+### Fixed
+
+- Diagrams in the documentation that failed to render.
+- Shots with motion had the wrong length: three 1-second shots produced a
+  75-second video.
+
+### Removed
+
+- Face swapping. A persona's face now comes only from IP-Adapter or InstantID,
+  while the image is generated.
+- The unused setting for adult content.
+- Planning documents for features that were never built.

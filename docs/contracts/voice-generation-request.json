@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/voice-generation-request.json",
+  "title": "VoiceGenerationRequest",
+  "type": "object",
+  "required": ["personaId", "scriptId", "language"],
+  "properties": {
+    "tenantId": { "type": "string", "format": "uuid" },
+    "personaId": { "type": "string", "format": "uuid" },
+    "pipelineRunId": { "type": "string", "format": "uuid" },
+    "scriptId": { "type": "string", "format": "uuid" },
+    "voiceProfileId": { "type": "string", "format": "uuid" },
+    "language": { "type": "string" },
+    "paceWPM": { "type": "integer", "minimum": 90, "maximum": 220 },
+    "emotionHints": { "type": "array", "items": { "type": "string" } },
+    "ssmlAllowed": { "type": "boolean" },
+    "format": { "enum": ["mp3", "wav", "m4a"] },
+    "vendorHint": { "type": "string" }
+  },
+  "additionalProperties": false,
+  "examples": [
+    {
+      "personaId": "p_01HZX...",
+      "scriptId": "s_01HZX...",
+      "voiceProfileId": "vp_01HZX...",
+      "language": "en",
+      "paceWPM": 165,
+      "emotionHints": ["calm", "encouraging"],
+      "ssmlAllowed": true,
+      "format": "mp3"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+# Sandboxed Ollama (local LLM runtime) for Studio Media AI.
+#
+#   ./scripts/start.sh          — start container + pull default model
+#   ./scripts/stop.sh           — stop without removing data
+#   ./scripts/logs.sh           — tail logs
+#   ./scripts/pull.sh <model>   — pull a model into the cache
+#   ./scripts/list.sh           — list locally-pulled models
+#   ./scripts/test.sh           — quick generation smoke test
+#
+# Volume:
+#   - ./data — model cache (~2-7 GB depending on which model you pull)
+#
+# Defaults to **CPU mode** (commented GPU passthrough). Rationale:
+# on 8 GB cards, ComfyUI's SDXL+InstantID stack already saturates VRAM.
+# CPU is slow but viable for short-form scripts (~10-30 s/script for a
+# 3 B model). To enable GPU on cards with headroom, uncomment the deploy
+# block + environment block.
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: aivg-ollama
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"   # loopback only on the host
+    volumes:
+      - ./data:/root/.ollama       # model cache survives `docker compose down`
+    # GPU passthrough — DISABLED by default (see comment above).
+    # To enable on cards with VRAM headroom (12 GB+):
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+    # environment:
+    #   - NVIDIA_VISIBLE_DEVICES=all
+    #   - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+    # Note: cap_drop:ALL was removed — Ollama runs as root inside the
+    # container and the bind-mounted ./data is owned by the host user
+    # (1000:1000). Without CAP_DAC_OVERRIDE root cannot write its
+    # keypair into /root/.ollama. Local dev container, loopback-bound,
+    # acceptable trade-off.
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s

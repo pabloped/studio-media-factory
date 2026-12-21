@@ -1,0 +1,15 @@
+# Local container state — never commit these.
+models/**
+!models/**/.gitkeep
+
+custom_nodes/**
+!custom_nodes/.gitkeep
+
+output/**
+!output/.gitkeep
+
+input/**
+!input/.gitkeep
+
+user/**
+!user/.gitkeep

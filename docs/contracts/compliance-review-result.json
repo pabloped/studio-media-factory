@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/compliance-review-result.json",
+  "title": "ComplianceReviewResult",
+  "type": "object",
+  "required": ["assetId", "decision", "checks", "createdAt"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "assetId": { "type": "string", "format": "uuid" },
+    "decision": { "enum": ["pass", "warn", "fail"] },
+    "summary": { "type": "string" },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "result"],
+        "properties": {
+          "name": {
+            "enum": [
+              "ai_disclosure",
+              "real_person_likeness",
+              "copyrighted_character",
+              "copyright_music",
+              "platform_policy",
+              "medical_claims",
+              "financial_claims",
+              "legal_claims",
+              "political_persuasion",
+              "harassment",
+              "adult_content",
+              "minors_likeness",
+              "trademark"
+            ]
+          },
+          "result": { "enum": ["pass", "warn", "fail"] },
+          "evidence": { "type": "string" },
+          "recommendation": { "type": "string" }
+        }
+      }
+    },
+    "requiredEdits": { "type": "array", "items": { "type": "string" } },
+    "reviewer": { "type": "string", "description": "internal id of LLM template or human reviewer" },
+    "createdAt": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false,
+  "examples": [
+    {
+      "id": "cc_01HZX...",
+      "assetId": "va_01HZX...",
+      "decision": "warn",
+      "summary": "Caption lacks AI-generated disclosure; otherwise clear.",
+      "checks": [
+        { "name": "ai_disclosure", "result": "fail", "evidence": "No AI tag in caption.", "recommendation": "Append AI tag to caption hashtags." },
+        { "name": "real_person_likeness", "result": "pass", "evidence": "Persona is fictional." },
+        { "name": "copyrighted_character", "result": "pass" },
+        { "name": "platform_policy", "result": "pass" },
+        { "name": "medical_claims", "result": "pass" }
+      ],
+      "requiredEdits": ["Add AI disclosure tag to caption."],
+      "reviewer": "compliance-review-prompt@1.0.0",
+      "createdAt": "2026-04-30T10:14:00Z"
+    }
+  ]
+}

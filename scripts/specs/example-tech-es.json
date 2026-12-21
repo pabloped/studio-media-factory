@@ -1,0 +1,58 @@
+{
+  "personaHandle": "mara",
+  "durationTargetSec": 90,
+  "ideaTitle": "TypeScript en 2026: lo bueno y lo malo",
+  "ideaSummary": "Análisis honesto de TypeScript en 2026: por qué sigue siendo el default y dónde empieza a frenar a los equipos.",
+  "ideaThemes": ["typescript", "javascript", "tech"],
+  "structure": {
+    "hook": "TypeScript dejó de ser una opción y ahora es el default. Pero eso no significa que esté libre de problemas.",
+    "beats": [
+      "Lo bueno primero: el sistema de tipos atrapa errores que JavaScript dejaría pasar, y el autocompletado de tu editor te ahorra leer documentación tres veces al día.",
+      "El ecosistema es masivo. Casi cualquier librería seria tiene tipos oficiales o de la comunidad, y los frameworks modernos asumen TypeScript.",
+      "Lo malo: la compilación es lenta. Proyectos grandes tardan minutos en revisar tipos, y eso se nota en CI, en el editor, y en tu paciencia.",
+      "El otro problema es que el sistema de tipos es tan flexible que te invita a escribir tipos imposibles de leer. Cuando tu código se ve como literatura experimental, pasaste de largo.",
+      "Y la promesa de menos errores en producción depende mucho de cuán estricto seas. Sin strict mode y sin reglas, TypeScript es JavaScript con extra ceremonia."
+    ],
+    "cta": "Si tu equipo recién empieza con TypeScript, activá strict desde el día uno y mantené los tipos simples. Vale la pena.",
+    "aspect": "16:9",
+    "useIdentity": false,
+    "musicMood": "calm modern electronic, focused tech",
+    "shots": [
+      {
+        "order": 0,
+        "imagePrompt": "minimalist illustration of TypeScript logo on dark blue gradient background, modern tech aesthetic, soft glow, 16:9 cinematic composition",
+        "durationSec": 6
+      },
+      {
+        "order": 1,
+        "imagePrompt": "split screen comparing JavaScript runtime error vs TypeScript compile-time error, code editor view, dark theme, 16:9",
+        "durationSec": 14
+      },
+      {
+        "order": 2,
+        "imagePrompt": "npm registry visualization showing thousands of packages with type definitions, network graph style, dark background with cyan nodes, 16:9",
+        "durationSec": 12
+      },
+      {
+        "order": 3,
+        "imagePrompt": "loading bar showing slow tsc compile progress, frustrated developer silhouette in background, dark mood, 16:9",
+        "durationSec": 14
+      },
+      {
+        "order": 4,
+        "imagePrompt": "complex unreadable TypeScript generic type signature filling the screen, code editor dark theme, vibrant syntax colors, 16:9",
+        "durationSec": 14
+      },
+      {
+        "order": 5,
+        "imagePrompt": "tsconfig.json file with strict mode enabled highlighted, code editor close-up, dark theme with green accents, 16:9",
+        "durationSec": 14
+      },
+      {
+        "order": 6,
+        "imagePrompt": "minimalist closing card with TypeScript logo and the word strict highlighted, dark gradient background, 16:9",
+        "durationSec": 16
+      }
+    ]
+  }
+}

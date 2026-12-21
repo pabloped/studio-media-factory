@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# Generate a long-form (multi-shot) video.
+#
+# Difference vs scripts/generate-video.sh:
+#   - Sends format=long_form to /scripts so the script worker uses the
+#     multi-shot template (hook/beats/cta + N visual shots + musicMood)
+#   - Image worker generates ONE image per shot (not 1 total)
+#   - Composite worker stitches all images into a timeline mp4 with the
+#     narrator audio playing continuously over the cuts
+#   - Subtitle stage works the same: distributes captions over total audio
+#
+# Usage:
+#   ./scripts/generate-longform.sh "<theme>" [persona] [durationSec] [shotCount]
+#
+# Examples:
+#   ./scripts/generate-longform.sh "how the internet works"
+#   ./scripts/generate-longform.sh "three days in Salta" mara 180 12
+#   ./scripts/generate-longform.sh "a short history of jazz" mara 300 20
+#
+# Defaults: persona=mara, duration=180s (3 min), shotCount=auto (~14s/shot).
+set -euo pipefail
+
+THEME="${1:?usage: $0 \"<topic>\" [persona] [durationSec] [shotCount]}"
+HANDLE="${2:-mara}"
+DURATION="${3:-180}"
+SHOT_COUNT="${4:-}"
+
+T='Authorization: Bearer default:admin,operator'
+H='content-type: application/json'
+API=http://localhost:3000/api/v1
+
+echo "==> Persona: $HANDLE | duration: ${DURATION}s | shots: ${SHOT_COUNT:-auto}"
+PID=$(curl -s -H "$T" "$API/personas" \
+  | jq -r --arg h "$HANDLE" '.items[] | select(.handle==$h) | .id')
+[ -z "$PID" ] || [ "$PID" = "null" ] \
+  && { echo "Persona '$HANDLE' does not exist"; exit 1; }
+echo "    PID=$PID"
+
+echo "==> Idea about: \"$THEME\""
+curl -s -X POST -H "$T" -H "$H" "$API/content-ideas" \
+  -d "$(jq -n --arg pid "$PID" --arg t "$THEME" \
+    '{personaId:$pid,count:1,themes:[$t]}')" >/dev/null
+
+# Idea polling.
+for i in $(seq 1 30); do
+  IID=$(curl -s -H "$T" "$API/content-ideas?personaId=$PID" \
+    | jq -r '[.items[]] | sort_by(.createdAt) | last | .id')
+  [ -n "$IID" ] && [ "$IID" != "null" ] && break
+  sleep 3
+done
+echo "    IID=$IID"
+curl -s -H "$T" "$API/content-ideas?personaId=$PID" \
+  | jq --arg id "$IID" '.items[] | select(.id==$id) | {title, summary}'
+
+curl -s -X POST -H "$T" "$API/content-ideas/$IID/approve" >/dev/null
+
+# Build the script POST payload with format=long_form.
+SCRIPT_PAYLOAD=$(jq -n \
+  --arg iid "$IID" \
+  --argjson dur "$DURATION" \
+  --arg sc "$SHOT_COUNT" \
+  '{ideaId:$iid, durationTargetSec:$dur, variants:1, format:"long_form"}
+   + (if $sc == "" then {} else {shotCount:($sc|tonumber)} end)')
+
+echo "==> Script LONG-FORM (Ollama JSON-mode, ~30-90s; long-form output takes longer)"
+curl -s -X POST -H "$T" -H "$H" "$API/scripts" -d "$SCRIPT_PAYLOAD" >/dev/null
+
+# Long-form takes longer to generate (more output tokens). Allow up to 4 min.
+echo "    waiting for the script (up to 4 min)…"
+for i in $(seq 1 80); do
+  SID=$(curl -s -H "$T" "$API/scripts?ideaId=$IID" | jq -r '.items[0].id // empty')
+  [ -n "$SID" ] && break
+  if [ $((i % 10)) -eq 0 ]; then
+    printf '      [%ds] still waiting…\n' "$((i * 3))"
+  fi
+  sleep 3
+done
+if [ -z "$SID" ]; then
+  echo "    SID timeout — checking whether the script worker failed:"
+  docker exec aivg-postgres psql -U aivg -d aivg -t -c \
+    "SELECT stage, status, attempts, substring(coalesce(last_error::text,'-'),1,300) FROM render_jobs WHERE stage='script' ORDER BY created_at DESC LIMIT 1;" \
+    2>/dev/null || echo "    (could not query the database; check the worker logs)"
+  exit 3
+fi
+echo "    SID=$SID"
+
+# Show shots so the operator can validate before spending GPU on N renders.
+echo "==> Planned shots:"
+curl -s -H "$T" "$API/scripts?ideaId=$IID" \
+  | jq '.items[0].structure | {hook, beats, cta, musicMood, shotCount: (.shots | length), shots: (.shots // [] | map({order, durationSec, imagePrompt: (.imagePrompt[0:80])}))}'
+
+curl -s -X POST -H "$T" "$API/scripts/$SID/approve" >/dev/null
+
+echo "==> Render job (1 image PER SHOT + voice + composite multi-shot + subtitle)"
+RID=$(curl -s -X POST -H "$T" -H "$H" "$API/render-jobs" \
+  -d "{\"scriptId\":\"$SID\",\"deliverables\":[\"short_video\"]}" | jq -r .pipelineRunId)
+echo "    RID=$RID"
+
+# Estimate: N shots × 60-90s SDXL each + voice + composite + subtitle.
+# Default 12 shots × 75s = 15 min image gen alone. Allow 30 min total.
+echo "==> Waiting for stages (max 30 min, polling 15s)…"
+for i in $(seq 1 120); do
+  STAGES=$(curl -s -H "$T" "$API/render-jobs/$RID" \
+    | jq -c '.stages | map({stage,status})')
+  printf "[%3d/120] %s\n" "$i" "$STAGES"
+
+  SUB_STATUS=$(echo "$STAGES" | jq -r '.[] | select(.stage=="subtitle") | .status' | head -1)
+  COMP_STATUS=$(echo "$STAGES" | jq -r '.[] | select(.stage=="composite") | .status' | head -1)
+  FINAL_STAGE="subtitle"; FINAL_STATUS="$SUB_STATUS"
+  if [ -z "$SUB_STATUS" ]; then
+    FINAL_STAGE="composite"; FINAL_STATUS="$COMP_STATUS"
+  fi
+
+  [ "$FINAL_STATUS" = "succeeded" ] && { echo "==> $FINAL_STAGE OK"; break; }
+  if [ "$FINAL_STATUS" = "failed" ] || [ "$FINAL_STATUS" = "dead_letter" ]; then
+    echo "==> $FINAL_STAGE $FINAL_STATUS"
+    break
+  fi
+  sleep 15
+done
+
+echo "==> Generated assets:"
+curl -s -H "$T" "$API/assets?pipelineRunId=$RID" \
+  | jq '.items[] | {type, stage, status, vendor: .source.vendor, shotIndex: .metadata.shotIndex, storagePath}'
+
+STORAGE_ROOT="${LOCAL_ASSET_STORAGE_PATH:-$HOME/aivg-storage}"
+[ ! -d "$STORAGE_ROOT" ] && STORAGE_ROOT=/tmp/aivg/storage
+
+MP4=$(find "$STORAGE_ROOT" -path "*/$RID/subtitle/sub_*.mp4" 2>/dev/null | head -1)
+if [ -z "$MP4" ]; then
+  MP4=$(find "$STORAGE_ROOT" -path "*/$RID/composite/cmp_*.mp4" 2>/dev/null | head -1)
+fi
+
+if [ -n "$MP4" ]; then
+  echo ""
+  echo "==> Video ready:"
+  ls -lh "$MP4"
+  file "$MP4"
+else
+  echo "==> mp4 not found in $STORAGE_ROOT"
+fi

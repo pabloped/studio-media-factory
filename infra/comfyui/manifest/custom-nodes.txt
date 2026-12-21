@@ -1,0 +1,24 @@
+# Custom nodes to clone into infra/comfyui/custom_nodes/.
+# One git URL per line; blank lines and lines starting with # are ignored.
+#
+# `sync-custom-nodes.sh` reads this file and:
+#   - clones each repo if the target directory is missing,
+#   - skips it (no pull) if already present, so local edits survive.
+#
+# To upgrade a node, delete its directory and re-run the sync script,
+# or `git -C custom_nodes/<name> pull` manually.
+#
+# Pin to a specific commit by appending @<sha> (no space).
+# Example:
+#   https://github.com/cubiq/ComfyUI_IPAdapter_plus@abc1234
+#
+# Only add nodes from authors you trust. Custom nodes execute Python inside
+# the container.
+
+https://github.com/cubiq/ComfyUI_IPAdapter_plus
+https://github.com/cubiq/ComfyUI_InstantID
+# Impact-Pack provides FaceDetailer + UltralyticsDetectorProvider used by the
+# two-pass workflow (composition first, then face inpaint with InstantID).
+https://github.com/ltdrdata/ComfyUI-Impact-Pack
+# Impact-Pack depends on Impact-Subpack for Ultralytics-based detectors.
+https://github.com/ltdrdata/ComfyUI-Impact-Subpack

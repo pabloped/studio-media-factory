@@ -1,0 +1,58 @@
+{
+  "personaHandle": "mara",
+  "durationTargetSec": 90,
+  "ideaTitle": "Why Rust is taking over backend",
+  "ideaSummary": "A short tech explainer arguing that Rust is replacing Node and Go for new backend services in 2026.",
+  "ideaThemes": ["rust", "backend", "tech"],
+  "structure": {
+    "hook": "In 2026 every serious backend engineer is at least curious about Rust. Here's why.",
+    "beats": [
+      "Rust gives you C-level performance without garbage collection pauses, which means predictable latency at the tail.",
+      "The ownership model catches whole classes of bugs at compile time — null pointers, data races, use-after-free — before they reach production.",
+      "The async ecosystem matured fast: tokio, hyper, axum and sqlx are now boring choices.",
+      "Companies that bet early are seeing the payoff: Discord, Cloudflare and Dropbox have rewritten core paths in Rust and reported significant resource savings.",
+      "The cost is a steeper learning curve, but the borrow checker pays off the first week your service stops crashing in production."
+    ],
+    "cta": "If you're starting a new service in 2026, at least benchmark it in Rust before you default to Node or Go.",
+    "aspect": "16:9",
+    "useIdentity": false,
+    "musicMood": "modern electronic, upbeat tech",
+    "shots": [
+      {
+        "order": 0,
+        "imagePrompt": "minimalist illustration of a Rust crab logo, dark gradient background with subtle orange accents, modern tech aesthetic, 16:9 cinematic composition",
+        "durationSec": 8
+      },
+      {
+        "order": 1,
+        "imagePrompt": "performance latency graph showing flat line vs spiky garbage-collected line, clean infographic style, dark theme with neon green and red, 16:9",
+        "durationSec": 14
+      },
+      {
+        "order": 2,
+        "imagePrompt": "code editor screenshot showing Rust ownership and borrowing syntax with type annotations, vscode dark theme, soft bokeh background, 16:9",
+        "durationSec": 14
+      },
+      {
+        "order": 3,
+        "imagePrompt": "abstract diagram of an async runtime as flowing arrows and tasks, dark background with cyan accents, modern infographic, 16:9",
+        "durationSec": 12
+      },
+      {
+        "order": 4,
+        "imagePrompt": "logos of Discord, Cloudflare and Dropbox arranged in a clean horizontal lineup on a dark gradient background, 16:9",
+        "durationSec": 16
+      },
+      {
+        "order": 5,
+        "imagePrompt": "developer at a desk with multiple monitors showing Rust code, warm desk lamp, modern home office, slight depth of field, 16:9",
+        "durationSec": 14
+      },
+      {
+        "order": 6,
+        "imagePrompt": "minimalist closing card with subtle Rust crab silhouette and abstract speed motion lines, dark background, 16:9",
+        "durationSec": 12
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+# Heavy model cache
+xtts_models/*
+!xtts_models/.gitkeep
+
+# Voice samples (persona-specific, may be PII)
+speakers/*
+!speakers/.gitkeep
+
+# Generated audio
+output/*
+!output/.gitkeep

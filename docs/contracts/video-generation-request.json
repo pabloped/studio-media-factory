@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/video-generation-request.json",
+  "title": "VideoGenerationRequest",
+  "type": "object",
+  "required": ["personaId", "mode", "durationSec", "aspectRatio"],
+  "properties": {
+    "tenantId": { "type": "string", "format": "uuid" },
+    "personaId": { "type": "string", "format": "uuid" },
+    "pipelineRunId": { "type": "string", "format": "uuid" },
+    "mode": { "enum": ["text2video", "image2video", "storyboard2video", "lipsync_avatar"] },
+    "scriptId": { "type": "string", "format": "uuid" },
+    "referenceImageAssetId": { "type": "string", "format": "uuid" },
+    "audioAssetId": { "type": "string", "format": "uuid" },
+    "storyboard": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["frameAssetId"],
+        "properties": {
+          "frameAssetId": { "type": "string", "format": "uuid" },
+          "holdMs": { "type": "integer" }
+        }
+      }
+    },
+    "durationSec": { "type": "integer", "minimum": 3, "maximum": 90 },
+    "aspectRatio": { "enum": ["9:16", "16:9", "1:1", "4:5"] },
+    "fps": { "type": "integer", "default": 30 },
+    "motion": {
+      "type": "object",
+      "properties": {
+        "camera": { "type": "string" },
+        "lighting": { "type": "string" }
+      }
+    },
+    "seed": { "type": "string" },
+    "tier": { "enum": ["draft", "standard", "premium"] },
+    "vendorHint": { "type": "string" }
+  },
+  "additionalProperties": false,
+  "examples": [
+    {
+      "personaId": "p_01HZX...",
+      "mode": "lipsync_avatar",
+      "scriptId": "s_01HZX...",
+      "referenceImageAssetId": "ia_01HZX...",
+      "audioAssetId": "aa_01HZX...",
+      "durationSec": 31,
+      "aspectRatio": "9:16",
+      "fps": 30,
+      "tier": "standard"
+    }
+  ]
+}

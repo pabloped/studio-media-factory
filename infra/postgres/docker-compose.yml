@@ -1,0 +1,51 @@
+# Postgres for Studio Media AI — local development persistence.
+#
+#   ./scripts/start.sh        — start container (creates DB on first run)
+#   ./scripts/stop.sh         — stop without removing data
+#   ./scripts/logs.sh         — tail logs
+#   ./scripts/psql.sh         — interactive psql shell
+#
+# Data lives in `./data` (bind mount) and survives `docker compose down`.
+# To wipe everything (factory reset), `rm -rf data/` after `down`.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: aivg-postgres
+    restart: unless-stopped
+    ports:
+      # Mapped to 5433 on the host (not 5432) to avoid colliding with a
+      # native Postgres install that may already be listening on 5432.
+      # Inside the container Postgres still listens on 5432.
+      - "127.0.0.1:5433:5432"   # loopback only — not exposed to network
+    environment:
+      POSTGRES_USER: aivg
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aivg-dev-password}
+      POSTGRES_DB: aivg
+      # data-checksums catches silent disk corruption — minor perf cost,
+      # high value in dev where you'll be running a lot of restarts.
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+      # Tuning for dev workload (small dataset, fast iteration).
+      # Don't copy these to prod blindly.
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+    volumes:
+      - ./data:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aivg -d aivg"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    cap_drop:
+      - ALL
+    cap_add:
+      # Postgres needs CAP_DAC_READ_SEARCH + CAP_FOWNER for the data dir
+      # owner check on first init.
+      - DAC_READ_SEARCH
+      - FOWNER
+      - CHOWN
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges:true

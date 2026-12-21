@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/image-generation-request.json",
+  "title": "ImageGenerationRequest",
+  "type": "object",
+  "required": ["personaId", "prompt", "aspectRatio", "count"],
+  "properties": {
+    "tenantId": { "type": "string", "format": "uuid" },
+    "personaId": { "type": "string", "format": "uuid" },
+    "pipelineRunId": { "type": "string", "format": "uuid" },
+    "prompt": { "type": "string" },
+    "negativePrompt": { "type": "string" },
+    "aspectRatio": { "enum": ["1:1", "9:16", "16:9", "4:5"] },
+    "count": { "type": "integer", "minimum": 1, "maximum": 8 },
+    "seed": { "type": "string" },
+    "identityRef": { "type": "string", "description": "Visual identity id or reference asset id" },
+    "tier": { "enum": ["draft", "standard", "premium"] },
+    "vendorHint": { "type": "string" }
+  },
+  "additionalProperties": false,
+  "examples": [
+    {
+      "tenantId": "t_01HZX...",
+      "personaId": "p_01HZX...",
+      "pipelineRunId": "r_01HZX...",
+      "prompt": "Subject in alpine forest at golden hour, technical trail gear, earth tones, cinematic.",
+      "negativePrompt": "no logos, no copyrighted characters, no text artifacts, no watermarks",
+      "aspectRatio": "9:16",
+      "count": 4,
+      "seed": "424242",
+      "identityRef": "vi_01HZX...",
+      "tier": "standard"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+# The application (API and workers) in a container.
+# NEW AND NOT YET TESTED. See README.md in this folder.
+#
+# Start it with ./scripts/start.sh, which sets the variables used below,
+# creates the shared network and connects the model containers to it.
+#
+# Security posture, same as the model containers:
+#   - the port is published on 127.0.0.1 only,
+#   - every Linux capability is dropped and privilege escalation is blocked,
+#   - the process runs as an unprivileged user,
+#   - only the folders it needs are mounted.
+name: aivg-app
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
+    image: aivg/app:local
+    container_name: aivg-app
+    user: "${AIVG_UID:-1000}:${AIVG_GID:-1000}"
+    env_file:
+      - ../../.env
+    environment:
+      SERVICE_NAME: all
+      HOME: /tmp
+      PORT: "3000"
+      FFMPEG_PATH: /usr/bin/ffmpeg
+      # The other containers are reached by name on the shared network.
+      DATABASE_URL: postgres://aivg:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@aivg-postgres:5432/aivg
+      OLLAMA_BASE_URL: http://aivg-ollama:11434
+      COMFYUI_BASE_URL: http://aivg-comfyui:8188
+      XTTS_BASE_URL: http://aivg-xtts:8020
+      WAV2LIP_BASE_URL: http://aivg-lipsync:8021
+      WHISPER_BASE_URL: http://aivg-whisper:8022
+      # Folders are mounted at the same path as on the host, so a path
+      # that works on the host also works inside the container.
+      LOCAL_ASSET_STORAGE_PATH: ${AIVG_DATA_DIR:?run scripts/start.sh}/storage
+      MANUAL_EXPORT_DIR: ${AIVG_DATA_DIR}/exports
+      PROMPT_LOG_DIR: ${AIVG_DATA_DIR}/logs
+      XTTS_SPEAKERS_DIR: ${AIVG_REPO_DIR:?run scripts/start.sh}/infra/xtts/speakers
+      WAV2LIP_OUTPUT_DIR: ${AIVG_REPO_DIR}/infra/lipsync/output
+    ports:
+      - "127.0.0.1:3000:3000"   # loopback only on the host
+    volumes:
+      - ${AIVG_DATA_DIR}:${AIVG_DATA_DIR}
+      - ${AIVG_REPO_DIR}/infra/xtts/speakers:${AIVG_REPO_DIR}/infra/xtts/speakers
+      - ${AIVG_REPO_DIR}/infra/lipsync/output:${AIVG_REPO_DIR}/infra/lipsync/output:ro
+      - ${AIVG_REPO_DIR}/infra/music/library:${AIVG_REPO_DIR}/infra/music/library:ro
+    networks:
+      - aivg
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+networks:
+  aivg:
+    external: true
+    name: aivg

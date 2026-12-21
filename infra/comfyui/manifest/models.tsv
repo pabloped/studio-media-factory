@@ -1,0 +1,51 @@
+# Models to download into infra/comfyui/models/<subfolder>/.
+# Tab-separated: subfolder<TAB>filename<TAB>url   (lines starting with # ignored)
+#
+# `sync-models.sh` reads this file and downloads each entry that's missing.
+# Existing files are skipped — never overwritten.
+#
+# Safety:
+#   - .safetensors are always allowed.
+#   - .bin / .pth are pickle-format and only allowed for entries explicitly
+#     listed here (operator vetted by adding the line). The script refuses
+#     ad-hoc .bin downloads outside this manifest.
+#
+# Every model below downloads without an account, but each has its own license
+# and some forbid commercial use. See "Model licenses" in the root README.
+# To add another SDXL-compatible model, use scripts/download-model.sh.
+
+# --- Stability AI base models (HuggingFace, no token required) ---
+checkpoints	sd_xl_base_1.0.safetensors	https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors
+checkpoints	sd_xl_refiner_1.0.safetensors	https://huggingface.co/stabilityai/stable-diffusion-xl-refiner-1.0/resolve/main/sd_xl_refiner_1.0.safetensors
+
+# --- IPAdapter weights + CLIP Vision encoder (HuggingFace, no token) ---
+ipadapter	ip-adapter-plus_sdxl_vit-h.safetensors	https://huggingface.co/h94/IP-Adapter/resolve/main/sdxl_models/ip-adapter-plus_sdxl_vit-h.safetensors
+clip_vision	CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors	https://huggingface.co/h94/IP-Adapter/resolve/main/models/image_encoder/model.safetensors
+
+# --- InstantID adapter + ControlNet (HuggingFace, no token) ---
+# .bin is pickle — only safe because we control the URL (InstantX official repo).
+instantid	ip-adapter.bin	https://huggingface.co/InstantX/InstantID/resolve/main/ip-adapter.bin
+controlnet	instantid_diffusion_pytorch_model.safetensors	https://huggingface.co/InstantX/InstantID/resolve/main/ControlNetModel/diffusion_pytorch_model.safetensors
+
+# --- FaceDetailer (Impact-Pack) bbox detector for face-region inpainting ---
+# YOLOv8m face-detection model. .pt is pickle — Bingsu's repo is the canonical
+# source used by the Impact-Pack ecosystem.
+ultralytics/bbox	face_yolov8m.pt	https://huggingface.co/Bingsu/adetailer/resolve/main/face_yolov8m.pt
+
+# --- SAM (Segment Anything) model for FaceDetailer mask refinement ---
+# The canonical InstantID + FaceDetailer workflow uses SAM to convert the
+# rectangular bbox mask into a face-shaped mask — this is what eliminates
+# the "paint cutout" boundary at the inpaint edges.
+#
+# Three sizes available; pick based on VRAM headroom:
+#  - vit_b (~370 MB): runs on any GPU; use this when VRAM-constrained
+#                     (8 GB cards: RTX 4060 Laptop, RTX 3060 8GB, etc.)
+#                     Quality is good for face masks (small target).
+#  - vit_l (~1.2 GB): mid-tier, good balance
+#  - vit_h (~2.4 GB): highest quality but requires ~2.4 GB headroom
+#                     in addition to SDXL+ControlNet+IPAdapter
+#
+# Default config sets `device_mode: 'CPU'` for SAM, so VRAM is not a
+# concern at runtime — pick the model based on quality you want.
+sams	sam_vit_b_01ec64.pth	https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth
+sams	sam_vit_h_4b8939.pth	https://dl.fbaipublicfiles.com/segment_anything/sam_vit_h_4b8939.pth

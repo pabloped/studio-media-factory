@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/render-job.json",
+  "title": "RenderJob",
+  "type": "object",
+  "required": ["id", "pipelineRunId", "stage", "status", "attempts"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "pipelineRunId": { "type": "string", "format": "uuid" },
+    "stage": {
+      "enum": [
+        "idea", "script", "image", "identity", "voice", "video",
+        "lipsync", "subtitle", "composite", "review", "publish", "analytics"
+      ]
+    },
+    "status": { "enum": ["queued", "running", "succeeded", "failed", "dead_letter", "cancelled"] },
+    "inputJson": { "type": "object" },
+    "outputAssetId": { "type": "string", "format": "uuid" },
+    "vendor": { "type": "string" },
+    "model": { "type": "string" },
+    "attempts": { "type": "integer", "minimum": 0 },
+    "lastError": {
+      "type": "object",
+      "properties": {
+        "errorClass": { "enum": ["RateLimited", "Transient", "Validation", "ContentRefused", "AuthExpired", "PolicyRejected", "NotFound", "Fatal"] },
+        "message": { "type": "string" },
+        "raw": { "type": "object" }
+      }
+    },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "finishedAt": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false,
+  "examples": [
+    {
+      "id": "rj_01HZX...",
+      "pipelineRunId": "r_01HZX...",
+      "stage": "video",
+      "status": "succeeded",
+      "inputJson": { "mode": "lipsync_avatar", "durationSec": 31 },
+      "outputAssetId": "va_01HZX...",
+      "vendor": "vendor-vid",
+      "model": "gen-2",
+      "attempts": 1,
+      "startedAt": "2026-04-30T10:11:00Z",
+      "finishedAt": "2026-04-30T10:13:14Z"
+    }
+  ]
+}

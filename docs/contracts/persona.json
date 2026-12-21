@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contracts/persona.json",
+  "title": "Persona",
+  "type": "object",
+  "required": ["id", "tenantId", "handle", "displayName", "status", "activeVersionId"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "tenantId": { "type": "string", "format": "uuid" },
+    "handle": { "type": "string" },
+    "displayName": { "type": "string", "maxLength": 80 },
+    "niche": { "type": "array", "items": { "type": "string" } },
+    "status": { "enum": ["draft", "active", "paused", "retired"] },
+    "activeVersionId": { "type": "string", "format": "uuid" },
+    "reviewPolicy": {
+      "type": "object",
+      "additionalProperties": { "enum": ["auto", "auto-if-confident", "manual", "block"] }
+    },
+    "vendorPolicy": {
+      "type": "object",
+      "properties": {
+        "image": { "type": "object" },
+        "video": { "type": "object" },
+        "voice": { "type": "object" },
+        "llm": { "type": "object" }
+      }
+    },
+    "fictionalDisclosure": { "type": "string" },
+    "createdAt": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false,
+  "examples": [
+    {
+      "id": "p_01HZX0000000000000000000",
+      "tenantId": "t_01HZX0000000000000000000",
+      "handle": "trail_mara",
+      "displayName": "Mara",
+      "niche": ["trail running", "outdoor wellness"],
+      "status": "active",
+      "activeVersionId": "pv_01HZX0000000000000000001",
+      "reviewPolicy": { "image": "auto-if-confident", "video": "manual" },
+      "vendorPolicy": { "image": { "tier": "standard" } },
+      "fictionalDisclosure": "Fictional, AI-generated persona. Not based on any real person.",
+      "createdAt": "2026-04-30T10:00:00Z"
+    }
+  ]
+}

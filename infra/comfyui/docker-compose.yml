@@ -1,0 +1,58 @@
+# Sandboxed ComfyUI for Studio Media AI.
+#
+#   ./scripts/start.sh        — build (first time) + start
+#   ./scripts/stop.sh         — stop without removing the container
+#   ./scripts/logs.sh         — tail logs
+#   ./scripts/shell.sh        — bash inside the container
+#   ./scripts/status.sh       — process + GPU snapshot
+#   ./scripts/download-model.sh <url>
+#                             — fetch a .safetensors into models/checkpoints/
+#
+# Volumes are bind-mounted to ./models, ./custom_nodes, ./output, ./input,
+# ./user — so what the container generates lives in your repo workspace and
+# survives `docker compose down`. To wipe everything, delete those folders
+# manually (the .gitignore protects them from being committed by accident).
+
+services:
+  comfyui:
+    build:
+      context: .
+      args:
+        # Pin a specific ComfyUI revision for reproducibility. Empty / "master"
+        # follows upstream HEAD. Override at build time:
+        #   docker compose build --build-arg COMFYUI_REF=v0.3.10
+        COMFYUI_REF: master
+        # Match host UID/GID so bind-mount file ownership is yours, not root.
+        UID: 1000
+        GID: 1000
+    image: aivg/comfyui:local
+    container_name: aivg-comfyui
+    ports:
+      - "127.0.0.1:8188:8188"     # only loopback on the host
+    volumes:
+      - ./models:/home/comfy/ComfyUI/models
+      - ./custom_nodes:/home/comfy/ComfyUI/custom_nodes
+      - ./output:/home/comfy/ComfyUI/output
+      - ./input:/home/comfy/ComfyUI/input
+      - ./user:/home/comfy/ComfyUI/user
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8188/system_stats',timeout=3).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s

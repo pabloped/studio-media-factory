@@ -1,0 +1,66 @@
+# Sandboxed XTTS-v2 (Coqui voice cloning TTS) for Studio Media AI.
+#
+#   ./scripts/start.sh        — start container (downloads model on first run)
+#   ./scripts/stop.sh         — stop without removing data
+#   ./scripts/logs.sh         — tail logs
+#   ./scripts/upload-voice.sh <name> <wav-path>
+#                              — register a voice clone from a WAV sample
+#
+# Volumes:
+#   - ./xtts_models  — XTTS-v2 weights (~2 GB), downloaded on first start
+#   - ./speakers     — voice sample WAVs (one per persona)
+#   - ./output       — generated audio (ephemeral)
+#
+# License heads-up: XTTS-v2 model weights are released under the
+# Coqui Public Model License (CPML) which restricts COMMERCIAL use.
+# Local dev / personal projects: fine. Commercial deployment: swap to
+# Piper (free) or ElevenLabs (commercial license).
+
+services:
+  xtts:
+    build:
+      context: .
+      args:
+        # Pinned commit (July 2024) — the upstream repo has been stable
+        # for ~a year, essentially no commits since. Pinning a SHA means
+        # the build is reproducible and immune to a future malicious
+        # commit on `main`. To pick up newer commits, update this SHA
+        # explicitly after reviewing the diff:
+        #   https://github.com/daswer123/xtts-api-server/commits/main
+        XTTS_API_REF: 5e8bc93d674fed0f5849e03db28f5e5216320d99
+        UID: 1000
+        GID: 1000
+    image: aivg/xtts:local
+    container_name: aivg-xtts
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8020:8020"     # loopback only on the host
+    volumes:
+      - ./xtts_models:/home/xtts/tts_models
+      - ./speakers:/home/xtts/speakers
+      - ./output:/home/xtts/output
+    # GPU passthrough is intentionally NOT requested — the Dockerfile CMD
+    # runs XTTS in CPU mode (-d cpu) to avoid VRAM contention with
+    # ComfyUI's SDXL+InstantID stack on 8 GB cards. To re-enable GPU:
+    # 1. Change `-d cpu` to `-d cuda` in the Dockerfile's CMD, AND
+    # 2. Uncomment the deploy/environment block below + rebuild.
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+    # environment:
+    #   - NVIDIA_VISIBLE_DEVICES=all
+    #   - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8020/docs',timeout=3).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s

@@ -1,0 +1,50 @@
+{
+  "name": "studio-media-ai",
+  "private": true,
+  "version": "0.1.0",
+  "description": "An open-source AI studio for image generation, digital personas, voice cloning and automated video production.",
+  "license": "Apache-2.0",
+  "author": "Pablo Di Vita",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pabloped/studio-media-ai.git"
+  },
+  "keywords": [
+    "ai-video",
+    "comfyui",
+    "sdxl",
+    "ollama",
+    "text-to-speech",
+    "ffmpeg",
+    "local-ai"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "services/*"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b",
+    "lint": "eslint \"packages/*/src/**/*.ts\" \"services/*/src/**/*.ts\"",
+    "format": "prettier --write \"packages/*/src/**/*.ts\" \"services/*/src/**/*.ts\"",
+    "test": "vitest run",
+    "dev:api": "npm run dev --workspace @aivg/api",
+    "dev:worker": "npm run dev --workspace @aivg/worker",
+    "dev:all": "npm run dev:all --workspace @aivg/api",
+    "clean": "tsc -b --clean && rm -rf packages/*/dist services/*/dist packages/*/*.tsbuildinfo services/*/*.tsbuildinfo"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@typescript-eslint/eslint-plugin": "^7.0.0",
+    "@typescript-eslint/parser": "^7.0.0",
+    "eslint": "^8.57.0",
+    "eslint-config-prettier": "^9.1.0",
+    "prettier": "^3.2.5",
+    "tsx": "^4.7.0",
+    "typescript": "^5.4.0",
+    "vitest": "^1.4.0"
+  }
+}

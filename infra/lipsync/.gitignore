@@ -1,0 +1,6 @@
+# Wav2Lip checkpoints (pulled at build time, ~440 MB) and per-job
+# output dirs are reproducible / regenerable; don't commit them.
+checkpoints/*
+!checkpoints/.gitkeep
+output/*
+!output/.gitkeep

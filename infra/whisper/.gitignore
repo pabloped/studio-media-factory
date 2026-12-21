@@ -1,0 +1,5 @@
+# Whisper models (~1.5 GB) downloaded at start time, not committed.
+models/*
+!models/.gitkeep
+output/*
+!output/.gitkeep

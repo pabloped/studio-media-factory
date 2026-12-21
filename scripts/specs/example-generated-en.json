@@ -1,0 +1,113 @@
+{
+  "personaHandle": "mara",
+  "durationTargetSec": 180,
+  "ideaTitle": "Agent Observability: Logs Are Not Enough Anymore",
+  "ideaSummary": "This video explains why traditional application logs are not enough to understand how AI agents actually behave in production. It shows how traces, state transitions, tool calls, decisions, and handoffs create a new observability layer for agentic systems.",
+  "ideaThemes": ["agent observability", "AI agents", "tracing", "tool calls", "production systems"],
+  "structure": {
+    "hook": "If an AI agent makes a bad decision through a perfectly valid API call, your logs may still tell you that everything worked.",
+    "beats": [
+      "That is the core observability problem in agent systems.",
+      "Traditional logs are great for errors, status codes, and request timing, but agents fail in more subtle ways.",
+      "An agent can choose the wrong tool, misread context, use stale state, or hand off a task too early, while every API call still returns success.",
+      "So from the perspective of classic monitoring, nothing looks broken.",
+      "But from the user’s perspective, the system made a bad decision.",
+      "That is why agent observability needs more than logs; it needs traces across thought flow, tool selection, state changes, and handoffs.",
+      "You want to see the full execution tree: what the agent knew, what it tried, what tools it called, what came back, and why it moved to the next step.",
+      "This makes debugging possible, because now you can find the exact moment the system went wrong even if no exception was thrown.",
+      "It also makes evaluation more practical, because repeated bad decisions can be grouped by pattern instead of treated like random failures.",
+      "In real systems, the most useful observability signals are usually step timelines, state snapshots, tool call metadata, latency by action, and human intervention points.",
+      "The goal is not just to know that an agent failed.",
+      "The goal is to know whether it failed because of retrieval, planning, permissions, tool output, bad memory, or a risky handoff.",
+      "As agents become part of real workflows, observability becomes a product requirement, not just an ops concern.",
+      "The teams that build this layer early will debug faster, trust their agents more, and scale automation with less chaos."
+    ],
+    "cta": "If you are building agents, comment with the hardest failure mode you want to trace, and subscribe for more practical AI system design videos.",
+    "aspect": "16:9",
+    "useIdentity": false,
+    "elaborateImagePrompts": true,
+    "refineImages": true,
+
+    "stylePreference": "comic book illustration, bold ink lines, vibrant flat colors, dynamic shading, halftone dot patterns, dramatic angles, graphic novel aesthetic",
+
+    "language": "en",
+
+    "captionStyle": "tiktok-yellow",
+
+    "musicMood": "modern electronic, analytical, slightly tense but clean tech atmosphere",
+    "musicVolume": 0.15,
+
+    "shots": [
+      {
+        "order": 0,
+        "imagePrompt": "tired developer alone at night staring at a giant wall of green status lights, one tiny red light pulsing in the corner unnoticed, cinematic close-up, dramatic rim lighting",
+        "durationSec": 18,
+        "motion": "zoom-in",
+        "transitionIn": "cut"
+      },
+      {
+        "order": 1,
+        "imagePrompt": "split panel comic: left side a developer happily reading boring log lines, right side the same developer terrified watching a giant glowing tree of agent decisions branching out of his laptop, dramatic contrast",
+        "durationSec": 18,
+        "motion": "pan-left",
+        "transitionIn": "fade"
+      },
+      {
+        "order": 2,
+        "imagePrompt": "robot AI agent standing at a workshop bench surrounded by floating glowing tools, reaching with confidence for the wrong tool while the right one glows softly behind, dramatic composition",
+        "durationSec": 18,
+        "motion": "zoom-in",
+        "transitionIn": "fade"
+      },
+      {
+        "order": 3,
+        "imagePrompt": "exhausted user at home holding a phone showing a giant green checkmark while the room behind her is on fire, ironic juxtaposition, low angle wide shot, dramatic shadows",
+        "durationSec": 18,
+        "motion": "zoom-out",
+        "transitionIn": "fade"
+      },
+      {
+        "order": 4,
+        "imagePrompt": "engineer climbing a giant glowing branching tree made of code and wires, headlamp lighting one specific broken branch deep inside the canopy, sense of discovery, wide shot",
+        "durationSec": 18,
+        "motion": "pan-right",
+        "transitionIn": "fade"
+      },
+      {
+        "order": 5,
+        "imagePrompt": "robot AI standing inside a glowing circular machine with five rotating gears labeled context planning tools memory handoff, one gear is broken and sparking, dramatic lighting from below",
+        "durationSec": 18,
+        "motion": "zoom-in",
+        "transitionIn": "fade"
+      },
+      {
+        "order": 6,
+        "imagePrompt": "futuristic mission control room with a single operator at a glowing console, multiple holographic timeline panels floating around her showing step durations and a human intervention button blinking, wide shot",
+        "durationSec": 18,
+        "motion": "pan-left",
+        "transitionIn": "fade"
+      },
+      {
+        "order": 7,
+        "imagePrompt": "detective board with red strings connecting six pinned cards labeled retrieval planning permissions tool output memory handoff, magnifying glass hovering over one card, dramatic side lighting",
+        "durationSec": 18,
+        "motion": "zoom-out",
+        "transitionIn": "fade"
+      },
+      {
+        "order": 8,
+        "imagePrompt": "scientist at a microscope looking down at a swirling galaxy of glowing failure events that are organizing themselves into clear color-coded clusters, sense of insight and order from chaos, close-up",
+        "durationSec": 18,
+        "motion": "zoom-in",
+        "transitionIn": "fade"
+      },
+      {
+        "order": 9,
+        "imagePrompt": "confident engineer standing at the top of a giant glowing tree of traces overlooking a city skyline at sunrise, hopeful heroic pose, low angle dramatic shot",
+        "durationSec": 18,
+        "motion": "zoom-out",
+        "transitionIn": "fade"
+      }
+    ]
+  }
+}

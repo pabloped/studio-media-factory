@@ -1,0 +1,28 @@
+import { defineConfig } from 'vitest/config';
+import { fileURLToPath } from 'node:url';
+
+const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
+
+export default defineConfig({
+  test: {
+    include: ['packages/*/src/**/*.test.ts', 'services/*/src/**/*.test.ts'],
+    environment: 'node',
+    globals: false,
+    testTimeout: 20_000,
+  },
+  resolve: {
+    alias: {
+      '@aivg/core': here('./packages/core/src/index.ts'),
+      '@aivg/domain': here('./packages/domain/src/index.ts'),
+      '@aivg/providers': here('./packages/providers/src/index.ts'),
+      '@aivg/queue': here('./packages/queue/src/index.ts'),
+      '@aivg/contracts': here('./packages/contracts/src/index.ts'),
+      '@aivg/persistence': here('./packages/persistence/src/index.ts'),
+      '@aivg/prompts': here('./packages/prompts/src/index.ts'),
+      '@aivg/routing': here('./packages/routing/src/index.ts'),
+      '@aivg/orchestrator': here('./packages/orchestrator/src/index.ts'),
+      '@aivg/runtime': here('./packages/runtime/src/index.ts'),
+      '@aivg/worker': here('./services/worker/src/workers/index.ts'),
+    },
+  },
+});
