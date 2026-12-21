@@ -1,4 +1,4 @@
-# Studio Media AI — Design documentation
+# Studio Media Factory — Design documentation
 
 > These documents describe the full design, including parts that are not built yet.
 > For what works today, read [current-state.md](current-state.md) and the root [README](../README.md).

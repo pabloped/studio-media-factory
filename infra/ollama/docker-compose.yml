@@ -1,4 +1,4 @@
-# Sandboxed Ollama (local LLM runtime) for Studio Media AI.
+# Sandboxed Ollama (local LLM runtime) for Studio Media Factory.
 #
 #   ./scripts/start.sh          — start container + pull default model
 #   ./scripts/stop.sh           — stop without removing data

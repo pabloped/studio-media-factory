@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.6
 #
-# ComfyUI sandboxed for Studio Media AI.
+# ComfyUI sandboxed for Studio Media Factory.
 # - CUDA 12.1 runtime base (matches PyTorch cu121 wheels).
 # - ComfyUI is cloned at build time; pin a SHA via --build-arg COMFYUI_REF.
 # - Runs as a non-root user; drops every Linux capability via compose.

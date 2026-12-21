@@ -1,4 +1,4 @@
-# Postgres for Studio Media AI — local development persistence.
+# Postgres for Studio Media Factory — local development persistence.
 #
 #   ./scripts/start.sh        — start container (creates DB on first run)
 #   ./scripts/stop.sh         — stop without removing data

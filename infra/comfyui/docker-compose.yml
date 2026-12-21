@@ -1,4 +1,4 @@
-# Sandboxed ComfyUI for Studio Media AI.
+# Sandboxed ComfyUI for Studio Media Factory.
 #
 #   ./scripts/start.sh        — build (first time) + start
 #   ./scripts/stop.sh         — stop without removing the container

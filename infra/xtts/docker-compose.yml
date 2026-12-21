@@ -1,4 +1,4 @@
-# Sandboxed XTTS-v2 (Coqui voice cloning TTS) for Studio Media AI.
+# Sandboxed XTTS-v2 (Coqui voice cloning TTS) for Studio Media Factory.
 #
 #   ./scripts/start.sh        — start container (downloads model on first run)
 #   ./scripts/stop.sh         — stop without removing data

@@ -1,9 +1,9 @@
-# Studio Media AI
+# Studio Media Factory
 
-[![CI](https://github.com/pabloped/studio-media-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/pabloped/studio-media-ai/actions/workflows/ci.yml)
+[![CI](https://github.com/pabloped/studio-media-factory/actions/workflows/ci.yml/badge.svg)](https://github.com/pabloped/studio-media-factory/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-**An open-source AI studio for image generation, digital personas, voice cloning and automated video production.** Create characters, generate images of any subject, and turn scripts into narrated videos. You choose the models, the look, the script and the voice, and everything runs on your own computer.
+**An open-source AI platform for image generation, digital personas, voice cloning and automated video production.** Create characters, generate images of any subject, and turn scripts into narrated videos. You choose the models, the look, the script and the voice, and everything runs on your own computer.
 
 | | What it does |
 | --- | --- |

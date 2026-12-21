@@ -1,13 +1,13 @@
 {
-  "name": "studio-media-ai",
+  "name": "studio-media-factory",
   "private": true,
   "version": "0.1.0",
-  "description": "An open-source AI studio for image generation, digital personas, voice cloning and automated video production.",
+  "description": "An open-source AI platform for image generation, digital personas, voice cloning and automated video production.",
   "license": "Apache-2.0",
   "author": "Pablo Di Vita",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pabloped/studio-media-ai.git"
+    "url": "git+https://github.com/pabloped/studio-media-factory.git"
   },
   "keywords": [
     "ai-video",

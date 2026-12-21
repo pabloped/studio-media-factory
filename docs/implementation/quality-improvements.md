@@ -263,7 +263,7 @@ music: {
 ## Env vars
 
 ```bash
-MUSIC_LIBRARY_DIR=/absolute/path/to/studio-media-ai/infra/music/library
+MUSIC_LIBRARY_DIR=/absolute/path/to/studio-media-factory/infra/music/library
 MUSIC_DEFAULT_VENDOR=local-music-library
 ```
 

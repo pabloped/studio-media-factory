@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.6
 #
-# XTTS-v2 (Coqui voice cloning TTS) sandboxed for Studio Media AI.
+# XTTS-v2 (Coqui voice cloning TTS) sandboxed for Studio Media Factory.
 # - CUDA 11.8 base (matches PyTorch 2.1 + Coqui TTS 0.22.0 wheel reqs).
 # - Builds daswer123/xtts-api-server from source (no public Docker image
 #   exists at the time of writing).
