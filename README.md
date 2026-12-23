@@ -137,7 +137,6 @@ Use one SDXL-compatible checkpoint at a time. SDXL Base is the default. You can 
 
 - **Explore the API** with Node.js 22 or later and placeholder providers.
 - **Generate locally** with Docker and an NVIDIA GPU. Development hardware was a laptop with 8 GB of VRAM. See [Setup](#setup) for all dependencies.
-- **Tested locally** on two single-image videos from topics and one six-image video from a JSON spec. All three were under a minute.
 - **Current output** uses animated stills. Generated footage is on the roadmap. Lip-sync is experimental. Publishing creates a package you post manually.
 - **Licensing** · The code is open source under [Apache-2.0](LICENSE). Check [model licenses](#model-licenses), especially XTTS-v2 and InstantID, before commercial use.
 
@@ -636,7 +635,7 @@ The limits today:
 
 ### Known limits
 
-- Image generation is the part used the most. The complete run with local models, from topic to finished video, was tested with short videos, under a minute each: two from a topic, with one image each, and one from a spec file, with six images. Longer videos are still to be verified.
+- Image generation is the part used the most. Longer videos are still to be verified.
 - It is built for local use. The login is a development placeholder, so do not expose the API to the internet.
 - The job queue lives in memory. Pending jobs are lost when the app stops.
 - Prompt versions live in memory too. Each start creates every template again as version 1.0.0, and the version used for a result is not recorded.
