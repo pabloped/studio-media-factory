@@ -186,6 +186,10 @@ Request:
 { "personaId": "p_...", "prompt": "...", "aspect": "9:16", "count": 4 }
 ```
 
+Optional fields: `seed` (integer) and `negativePrompt` (string). When
+`negativePrompt` is present it replaces the default negative prompt for
+that request.
+
 Response: `{ "jobId": "j_..." }`
 
 #### `POST /assets/voice`

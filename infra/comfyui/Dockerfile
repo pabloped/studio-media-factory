@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1.6
 #
 # ComfyUI sandboxed for Studio Media Factory.
-# - CUDA 12.1 runtime base (matches PyTorch cu121 wheels).
+# - CUDA runtime base. PyTorch brings its own CUDA libraries, so the host only
+#   needs a recent NVIDIA driver.
 # - ComfyUI is cloned at build time; pin a SHA via --build-arg COMFYUI_REF.
 # - Runs as a non-root user; drops every Linux capability via compose.
 # - Exposes only port 8188; bind locally in compose.
@@ -37,13 +38,20 @@ RUN git clone https://github.com/comfyanonymous/ComfyUI.git ComfyUI \
 
 WORKDIR /home/comfy/ComfyUI
 
-RUN pip install --user torch torchvision torchaudio \
-        --index-url https://download.pytorch.org/whl/cu121
+# PyTorch from PyPI (the Linux build includes CUDA), pinned to the version
+# tested with the ComfyUI revision in docker-compose.yml. Update both together.
+# Do not point this at a fixed index such as cu121: those stop getting
+# releases, and a newer ComfyUI then fails at start with an error from
+# torch.library.infer_schema.
+RUN pip install --user torch==2.14.1 torchvision torchaudio
 RUN pip install --user -r requirements.txt
 
 # InstantID runtime deps. Baked into the image so they survive container
 # rebuilds — without these the InstantIDFaceAnalysis node fails to load.
-# onnxruntime-gpu pulls CUDA-enabled ONNX kernels for InsightFace.
+# onnxruntime-gpu is meant to give InsightFace CUDA kernels. In the image as
+# built today the CPU package onnxruntime is installed too and is the one
+# Python loads, so InsightFace runs on the CPU. See step 2 of InstantID in
+# docs/setup/improving-image-generation-quality.md.
 RUN pip install --user insightface onnxruntime-gpu
 
 # Impact-Pack + Impact-Subpack runtime deps (FaceDetailer two-pass workflow).

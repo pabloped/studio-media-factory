@@ -29,6 +29,10 @@ T='Authorization: Bearer default:admin,operator'
 H='content-type: application/json'
 API=http://localhost:3000/api/v1
 
+# Stop with a message when the app is not running.
+source "$(cd "$(dirname "$0")" && pwd)/lib/require-api.sh"
+require_api
+
 echo "==> Persona: $HANDLE | duration: ${DURATION}s | shots: ${SHOT_COUNT:-auto}"
 PID=$(curl -s -H "$T" "$API/personas" \
   | jq -r --arg h "$HANDLE" '.items[] | select(.handle==$h) | .id')
@@ -123,12 +127,17 @@ echo "==> Generated assets:"
 curl -s -H "$T" "$API/assets?pipelineRunId=$RID" \
   | jq '.items[] | {type, stage, status, vendor: .source.vendor, shotIndex: .metadata.shotIndex, storagePath}'
 
-STORAGE_ROOT="${LOCAL_ASSET_STORAGE_PATH:-$HOME/aivg-storage}"
-[ ! -d "$STORAGE_ROOT" ] && STORAGE_ROOT=/tmp/aivg/storage
+# Find the mp4 in the storage folder: LOCAL_ASSET_STORAGE_PATH from this
+# terminal or, when it is not exported here, from .env.
+source "$(cd "$(dirname "$0")" && pwd)/lib/storage-root.sh"
+STORAGE_ROOT=$(storage_root)
 
-MP4=$(find "$STORAGE_ROOT" -path "*/$RID/subtitle/sub_*.mp4" 2>/dev/null | head -1)
-if [ -z "$MP4" ]; then
-  MP4=$(find "$STORAGE_ROOT" -path "*/$RID/composite/cmp_*.mp4" 2>/dev/null | head -1)
+MP4=""
+if [ -n "$STORAGE_ROOT" ]; then
+  MP4=$(find "$STORAGE_ROOT" -path "*/$RID/subtitle/sub_*.mp4" 2>/dev/null | head -1 || true)
+  if [ -z "$MP4" ]; then
+    MP4=$(find "$STORAGE_ROOT" -path "*/$RID/composite/cmp_*.mp4" 2>/dev/null | head -1 || true)
+  fi
 fi
 
 if [ -n "$MP4" ]; then
@@ -136,6 +145,8 @@ if [ -n "$MP4" ]; then
   echo "==> Video ready:"
   ls -lh "$MP4"
   file "$MP4"
+elif [ -z "$STORAGE_ROOT" ]; then
+  echo "==> LOCAL_ASSET_STORAGE_PATH is not set in .env, so the mp4 cannot be located"
 else
   echo "==> mp4 not found in $STORAGE_ROOT"
 fi

@@ -2,6 +2,10 @@
 # Idempotently download every model listed in manifest/models.tsv into
 # infra/comfyui/models/<subfolder>/.
 #
+# Your own list: if data/models.tsv exists at the repository root, its
+# models are downloaded too. Same format. data/ is ignored by git, so that
+# list stays out of the repository.
+#
 # Existing files are skipped — never overwritten. To force a refresh:
 # delete the file and re-run this script.
 #
@@ -10,7 +14,7 @@
 #
 # Safety:
 #   - .safetensors are always allowed.
-#   - .bin / .pth / .pt only allowed when listed in this manifest
+#   - .bin / .pth / .pt only allowed when listed in a manifest
 #     (operator vetted them by adding the line). The ad-hoc
 #     `download-model.sh` still refuses them.
 #
@@ -22,6 +26,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 MANIFEST="manifest/models.tsv"
+LOCAL_MANIFEST="../../data/models.tsv"
 DRY_RUN=0
 
 if [ "${1:-}" = "--dry-run" ]; then
@@ -37,6 +42,22 @@ if ! command -v wget >/dev/null 2>&1 && ! command -v curl >/dev/null 2>&1; then
   echo "[sync-models] Need wget or curl installed." >&2
   exit 2
 fi
+
+MANIFESTS=("$MANIFEST")
+if [ -f "$LOCAL_MANIFEST" ]; then
+  MANIFESTS+=("$LOCAL_MANIFEST")
+  echo "[sync-models] also reading your own list: data/models.tsv"
+fi
+
+# Print every manifest, with a line break after each one so that a file
+# without a final newline does not join the next file's first line.
+all_manifests() {
+  local m
+  for m in "${MANIFESTS[@]}"; do
+    cat "$m"
+    echo
+  done
+}
 
 downloaded=0
 skipped=0
@@ -101,7 +122,7 @@ while IFS=$'\t' read -r subfolder filename url || [ -n "${subfolder:-}" ]; do
       echo "[sync-models]        FAILED" >&2
     fi
   fi
-done < "$MANIFEST"
+done < <(all_manifests)
 
 echo "[sync-models] done — downloaded=$downloaded skipped=$skipped failed=$failed"
 exit $([ "$failed" -gt 0 ] && echo 1 || echo 0)

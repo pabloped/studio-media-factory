@@ -12,18 +12,18 @@ change improved what becomes impossible.
 
 | # | Option | Improves | Speed cost | Disk | Code change | How to install |
 |---|---|---|---|---|---|---|
-| 1 | Better prompt suffix (skin pores, 85mm lens, etc.) | Overall realism | 0 | 0 | No | Edit `localworks/prompts.txt`. No restart needed. |
+| 1 | Better prompt suffix (skin pores, 85mm lens, etc.) | Overall realism | 0 | 0 | No | Edit your prompts file. No restart needed. |
 | 2 | Stronger negative prompt | Less plastic skin, fewer duplicate persons | 0 | 0 | No | Set `COMFYUI_NEGATIVE_PROMPT="..."` in `.env`. Restart suite. |
 | 3 | Switch model (an SDXL fine-tune) | Face/skin photorealism | 0 | 6.6 GB | No | Download to `infra/comfyui/models/checkpoints/`, change `COMFYUI_MODEL`. |
-| 4 | Alternative VAE (sdxl-vae-fp16-fix) | Color, gradients, soft tones | 0 | 335 MB | Yes (~20 min) | Download to `models/vae/`, set `COMFYUI_VAE`. |
+| 4 | Alternative VAE (sdxl-vae-fp16-fix) — **not implemented** | Color, gradients, soft tones | 0 | 335 MB | Yes (~20 min) | Not available yet: the app has no setting for a separate VAE. |
 | 5 | Premium sampling profile (dpmpp_3m_sde_gpu, 35 steps) **✓ implemented** | Fine skin/texture detail | +50% | 0 | Done | Set `COMFYUI_PROFILE=premium` in `.env`, restart suite. |
 | 6 | Refiner pass (SDXL official refiner) **✓ implemented** | Skin, eyes, final polish — biggest single jump | +30% | 6 GB | Done | Download `sd_xl_refiner_1.0.safetensors` to `infra/comfyui/models/checkpoints/`, set `COMFYUI_REFINER_MODEL` in `.env`. |
 | 7 | Detail Tweaker XL LoRA (or any other) **✓ implemented** | Texture detail (skin, hair, fabric) | +5% | 150 MB | Done | Download a `.safetensors` LoRA to `infra/comfyui/models/loras/`. Set `COMFYUI_LORA` and (optional) `COMFYUI_LORA_STRENGTH` in `.env`. |
-| 8 | FaceDetailer (Impact Pack custom node) | Broken faces → regenerated faces | +50–100% | ~500 MB | Yes (~1.5 h) | Clone Impact Pack into `custom_nodes/`. Restart container + suite. |
-| 9 | Hi-res fix (low-res then upscale with denoise) | True 1080×1920 with extra detail | +80% | 0 | Yes (~30 min) | No download. Workflow change only. |
+| 8 | FaceDetailer (Impact Pack custom node) **✓ implemented** | Broken faces → regenerated faces | +50–100% | ~500 MB | Done | Set `COMFYUI_FACEDETAILER_ENABLED=true` in `.env`, restart suite. Works with or without InstantID (#12). |
+| 9 | Hi-res fix (low-res then upscale with denoise) **✓ implemented** | True 1080×1920 with extra detail | +80% | 0 | Done | No download. Set `COMFYUI_HIRESFIX_ENABLED=true` in `.env`, restart suite. |
 | 10 | ControlNet (pose, depth, etc.) | Composition + pose control | +20–40% | 1.5–3 GB per ControlNet model | Yes (~1 h) | Download to `models/controlnet/`. Optional preprocessor custom node. |
-| 11 | IPAdapter (consistent identity across images) **✓ implemented** | "Mara" looks like the same person every time | +20% | ~5 GB (CLIP Vision + IPAdapter weights) | Done | Install `ComfyUI_IPAdapter_plus` custom node, download CLIP Vision + IPAdapter weights, set 3 env vars, configure persona's `VisualIdentity` via `POST /personas/:id/visual-identity`. |
-| 12 | InstantID (state-of-the-art identity for real photos) **✓ implemented** | Even higher fidelity than IPAdapter, especially for real-photo refs | +30% | ~1.5 GB (InstantID weights + ControlNet + InsightFace antelopev2) | Done | Install `cubiq/ComfyUI_InstantID` custom node (InsightFace runtime is baked into the Docker image), download 2 models, set 4 env vars. Mutually exclusive with IPAdapter on a per-call basis (InstantID wins). |
+| 11 | IPAdapter (consistent identity across images) **✓ implemented** | "Mara" looks like the same person every time | +20% | ~5 GB (CLIP Vision + IPAdapter weights) | Done | Node and models come with `start.sh` and `sync-models.sh`. Set 3 env vars, configure persona's `VisualIdentity` via `POST /personas/:id/visual-identity`. |
+| 12 | InstantID (state-of-the-art identity for real photos) **✓ implemented** | Even higher fidelity than IPAdapter, especially for real-photo refs | +30% | ~1.5 GB (InstantID weights + ControlNet + InsightFace antelopev2) | Done | Node and models come with `start.sh` and `sync-models.sh` (InsightFace runtime is baked into the Docker image). Set 4 env vars. Mutually exclusive with IPAdapter on a per-call basis (InstantID wins). |
 
 Speed cost is relative to the current `sdxl` profile baseline (~12s per
 image on RTX 4060).
@@ -34,7 +34,8 @@ image on RTX 4060).
 
 #### #1 — Better prompt suffix
 
-Append to every prompt in `localworks/prompts.txt`:
+Append to every prompt in your prompts file (the one you pass to
+`scripts/run-batch.sh`):
 
 ```
 ..., skin pores, skin texture, subsurface scattering, natural skin imperfections,
@@ -57,6 +58,14 @@ COMFYUI_NEGATIVE_PROMPT="smooth skin, airbrushed, plastic skin, doll-like, perfe
 Restart the suite. With the `sdxl` profile (cfg 7) the negative prompt
 actually obeys, so this matters significantly.
 
+This value applies to images requested on their own (`run-batch.sh` or
+`POST /assets/image`). One request can replace it with its own negative
+prompt: the field `negativePrompt` in the request, or ` --neg <text>` at
+the end of a line of the prompt file. The images of a video use a fixed negative prompt,
+set in
+[`services/worker/src/workers/image.ts`](../../services/worker/src/workers/image.ts),
+and ignore it.
+
 #### #3 — Switch the model
 
 Drop a different `.safetensors` into `infra/comfyui/models/checkpoints/`,
@@ -72,14 +81,18 @@ Restart the suite. ComfyUI doesn't need a restart.
 
 ### Tier 2 — Small code changes, high ROI
 
-#### #4 — Alternative VAE
+#### #4 — Alternative VAE  *(not implemented)*
 
 The VAE handles the conversion between the model's internal latent
 representation and the final pixel image. The VAE bundled with most
 checkpoints is fine but the community has produced a better one:
 `sdxl-vae-fp16-fix` from `madebyollin`.
 
-Download (~335 MB):
+The app cannot load a separate VAE yet: it always uses the one bundled
+with the checkpoint, and there is no `COMFYUI_VAE` setting. Supporting it
+needs a change in the adapter (a `VAELoader` node and a new setting).
+
+The file, for when that exists (~335 MB):
 
 ```bash
 cd infra/comfyui
@@ -88,14 +101,8 @@ cd infra/comfyui
   vae
 ```
 
-Add to `.env`:
-
-```bash
-COMFYUI_VAE=sdxl_vae.safetensors
-```
-
-Improvement: more vibrant colors, less banding in soft gradients (skin,
-sky), slightly more detail in shadows.
+Expected improvement: more vibrant colors, less banding in soft gradients
+(skin, sky), slightly more detail in shadows.
 
 #### #5 — Premium sampling profile  *(implemented)*
 
@@ -118,13 +125,18 @@ To activate:
 COMFYUI_PROFILE=premium
 ```
 
-Then `npm run build && npm run dev:all` (rebuild because the `.ts` files in
-`packages/core` and `packages/providers` changed). ComfyUI itself does not
-need a restart.
+Then restart the suite (`npm run dev:all`). A change in `.env` does not need
+a rebuild. ComfyUI itself does not need a restart.
 
 The profile chooses sampling parameters only — it doesn't change the model.
 Use `premium` together with SDXL base or any SDXL fine-tune. Don't use it with Turbo / Lightning checkpoints, those
 are designed for cfg 1 and few steps.
+
+To change one value of a profile, set `COMFYUI_STEPS`, `COMFYUI_CFG`,
+`COMFYUI_SAMPLER` or `COMFYUI_SCHEDULER` in `.env`. Each one replaces the
+value in the table above. Use them when the page of a model recommends
+settings that no profile has. See
+[Image options](../../README.md#image-options) in the README.
 
 #### #6 — Refiner pass  *(implemented)*
 
@@ -148,14 +160,14 @@ COMFYUI_REFINER_MODEL=sd_xl_refiner_1.0.safetensors
 COMFYUI_REFINER_RATIO=0.2     # optional; default 0.2 = 20% of steps for refiner
 ```
 
-**Step 3 — Rebuild + restart suite**:
+**Step 3 — Restart the suite**:
 
 ```bash
-npm run build
 npm run dev:all
 ```
 
-ComfyUI itself doesn't need a restart.
+A change in `.env` does not need a rebuild. ComfyUI itself doesn't need a
+restart.
 
 **How it works**: when refiner is configured AND the profile is not `turbo`,
 the adapter generates an 11-node workflow instead of the standard 7-node one.
@@ -224,14 +236,14 @@ Common strengths:
 - `0.8–1.0` for character LoRAs (need higher to actually capture identity).
 - `Negative` (e.g. `-0.5`) inverts the LoRA effect (occasionally useful).
 
-**Step 3 — Rebuild + restart suite**
+**Step 3 — Restart the suite**
 
 ```bash
-npm run build
 npm run dev:all
 ```
 
-ComfyUI itself does not need a restart.
+A change in `.env` does not need a rebuild. ComfyUI itself does not need a
+restart.
 
 **How it works**: when `COMFYUI_LORA` is set, the adapter inserts a
 `LoraLoader` node (id `'12'`) between the `CheckpointLoaderSimple` and the
@@ -250,33 +262,60 @@ refiner pass.
 chains) but requires changing the env from a single string to a structured
 list. Open a follow-up if you need it.
 
-#### #8 — FaceDetailer (Impact Pack)
+#### #8 — FaceDetailer (Impact Pack)  *(implemented)*
 
 A custom node that automatically detects faces in the generated image,
 re-renders them at higher resolution, and pastes them back in. Solves the
 "the picture is great but the face is broken" case.
 
-Install the custom node:
-
-```bash
-cd infra/comfyui/custom_nodes
-git clone https://github.com/ltdrdata/ComfyUI-Impact-Pack
-cd ..
-docker compose restart
-```
+Nothing to install by hand: `infra/comfyui/scripts/start.sh` clones
+`ComfyUI-Impact-Pack` and `ComfyUI-Impact-Subpack` from
+[`manifest/custom-nodes.txt`](../../infra/comfyui/manifest/custom-nodes.txt),
+and `sync-models.sh` downloads the face detector and the SAM models.
 
 Impact Pack is well-audited, widely used, but it's still third-party Python
 running inside the container. The Docker sandbox keeps the blast radius
-limited; review the project before installing.
+limited; review the project before you use it.
 
-#### #9 — Hi-res fix
+To activate, in `.env`:
+
+```bash
+COMFYUI_FACEDETAILER_ENABLED=true
+```
+
+Then restart the suite (`npm run dev:all`).
+
+**Constraints**:
+
+- It does not need InstantID. With InstantID (#12) and a persona with a
+  reference image, the face is made again with the identity of the persona.
+  Without them, it is made again with the same model and prompt as the
+  image, so the same face gets more detail. An image with no face is left
+  as it is.
+- With FaceDetailer and InstantID on, `.env.example` suggests
+  `COMFYUI_INSTANTID_CN_STRENGTH=0.4` and `COMFYUI_INSTANTID_END_AT=0.5`, so
+  the reference photo does not also dictate the framing of the body.
+
+The detector model, the SAM model and the denoise have their own variables
+(`COMFYUI_FACEDETAILER_*`), documented in `.env.example`.
+
+#### #9 — Hi-res fix  *(implemented)*
 
 Generate at native resolution (768×1344), then upscale + re-render with a
 denoise factor in the 0.3–0.5 range. The re-render step adds detail that
 plain upscaling cannot. Result: true 1080×1920 with extra detail injected
 during the second pass.
 
-No downloads required — workflow change only.
+No downloads required. To activate, in `.env`:
+
+```bash
+COMFYUI_HIRESFIX_ENABLED=true
+COMFYUI_HIRESFIX_SCALE=1.5      # optional; default 1.5; range 1.05 to 2.5
+COMFYUI_HIRESFIX_DENOISE=0.4    # optional; default 0.4; range 0.05 to 1.0
+```
+
+Then restart the suite (`npm run dev:all`). A GPU with 8 GB can run out of
+memory at scale 2.0; stay between 1.25 and 1.5.
 
 #### #10 — ControlNet
 
@@ -298,42 +337,17 @@ subsequent generation matches that face.
 This is the single feature that makes the platform's "AI persona" concept
 viable — without it, there is no consistent persona across content pieces.
 
-**Step 1 — Install the custom node** (in your ComfyUI sandbox):
+**Step 1 — Custom node and models**:
 
-```bash
-cd infra/comfyui/custom_nodes
-git clone https://github.com/cubiq/ComfyUI_IPAdapter_plus
-docker compose -f ../docker-compose.yml restart
-```
+Nothing to install by hand. `infra/comfyui/scripts/start.sh` clones
+`ComfyUI_IPAdapter_plus` from
+[`manifest/custom-nodes.txt`](../../infra/comfyui/manifest/custom-nodes.txt),
+and `infra/comfyui/scripts/sync-models.sh` downloads the IPAdapter weights
+(~700 MB, into `models/ipadapter/`) and the CLIP Vision encoder (~3.9 GB,
+into `models/clip_vision/`) listed in
+[`manifest/models.tsv`](../../infra/comfyui/manifest/models.tsv).
 
-**Step 2 — Download the IPAdapter weights** (~700 MB) into
-`infra/comfyui/models/ipadapter/`:
-
-```bash
-mkdir -p infra/comfyui/models/ipadapter
-cd infra/comfyui
-./scripts/download-model.sh \
-  https://huggingface.co/h94/IP-Adapter/resolve/main/sdxl_models/ip-adapter-plus_sdxl_vit-h.safetensors \
-  ipadapter
-```
-
-(If `download-model.sh` doesn't accept `ipadapter` as a type, drop it
-manually into `infra/comfyui/models/ipadapter/` — same result.)
-
-**Step 3 — Download the CLIP Vision encoder** (~3.9 GB) into
-`infra/comfyui/models/clip_vision/`:
-
-```bash
-mkdir -p infra/comfyui/models/clip_vision
-./scripts/download-model.sh \
-  https://huggingface.co/h94/IP-Adapter/resolve/main/models/image_encoder/model.safetensors \
-  clip_vision
-# rename to a clearer name:
-mv infra/comfyui/models/clip_vision/model.safetensors \
-   infra/comfyui/models/clip_vision/CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors
-```
-
-**Step 4 — Configure the suite via `.env`**:
+**Step 2 — Configure the suite via `.env`**:
 
 ```bash
 COMFYUI_IPADAPTER_MODEL=ip-adapter-plus_sdxl_vit-h.safetensors
@@ -341,14 +355,13 @@ COMFYUI_CLIP_VISION_MODEL=CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors
 COMFYUI_IPADAPTER_WEIGHT=0.7
 ```
 
-**Step 5 — Rebuild + restart suite**:
+**Step 3 — Restart the suite** (a change in `.env` does not need a rebuild):
 
 ```bash
-npm run build
 npm run dev:all
 ```
 
-**Step 6 — Configure the persona's identity**:
+**Step 4 — Configure the persona's identity**:
 
 Generate 2–3 "good" images of the persona with the existing pipeline (random
 seeds, pick the ones you like best). They become assets in the suite. Then
@@ -378,8 +391,9 @@ generation. The `/history` endpoint will show node IDs `13`, `14`, `15`,
 
 - IPAdapter applies only to the **base model** in the refiner workflow.
   The refiner stage stays clean (canonical recipe).
-- Multi-image IPAdapter: only the first reference image is used in this
-  iteration. Multi-reference is a follow-up.
+- Multi-image IPAdapter: every reference image whose role is `body` or
+  `any` is used, and their embeddings are averaged. Images with role `face`
+  are not used by IPAdapter.
 - Weight clamped to `[0, 1.5]`. Sweet spot: 0.5–0.85.
 - If the IPAdapter / CLIP Vision env vars are not set, the workflow falls
   back to text-only (logged warning).
@@ -394,14 +408,16 @@ extracted face landmarks to guide the generation toward the same facial
 geometry. The result is significantly higher face fidelity than
 IPAdapter, especially for real-photo references.
 
-**Step 1 — Install the custom node**:
+**Step 1 — Custom node and models**:
 
-```bash
-cd infra/comfyui/custom_nodes
-git clone https://github.com/cubiq/ComfyUI_InstantID
-cd ..
-docker compose restart
-```
+Nothing to install by hand. `infra/comfyui/scripts/start.sh` clones
+`ComfyUI_InstantID` from
+[`manifest/custom-nodes.txt`](../../infra/comfyui/manifest/custom-nodes.txt),
+and `infra/comfyui/scripts/sync-models.sh` downloads the InstantID adapter
+(`models/instantid/ip-adapter.bin`, ~700 MB) and its ControlNet
+(`models/controlnet/instantid_diffusion_pytorch_model.safetensors`,
+~800 MB) listed in
+[`manifest/models.tsv`](../../infra/comfyui/manifest/models.tsv).
 
 **Step 2 — InsightFace runtime**:
 
@@ -420,20 +436,18 @@ docker compose up -d
 (If you don't have an NVIDIA GPU, replace `onnxruntime-gpu` with
 `onnxruntime` in the Dockerfile and rebuild.)
 
-**Step 3 — Download the InstantID models** (~1.5 GB):
+In the image as it is built today, InsightFace runs on the CPU. The image
+has both `onnxruntime` and `onnxruntime-gpu`, and the CPU package is the
+one Python loads, so the only providers are `AzureExecutionProvider` and
+`CPUExecutionProvider`. The ComfyUI log shows it with two warnings:
 
-```bash
-mkdir -p infra/comfyui/models/instantid
-mkdir -p infra/comfyui/models/controlnet
-
-# InstantID adapter (~700 MB)
-wget -O infra/comfyui/models/instantid/ip-adapter.bin \
-  https://huggingface.co/InstantX/InstantID/resolve/main/ip-adapter.bin
-
-# InstantID ControlNet (~800 MB)
-wget -O infra/comfyui/models/controlnet/instantid_diffusion_pytorch_model.safetensors \
-  https://huggingface.co/InstantX/InstantID/resolve/main/ControlNetModel/diffusion_pytorch_model.safetensors
+```text
+WARNING: onnxruntime is not built with CUDA 12.x support.
+UserWarning: Specified provider 'CUDAExecutionProvider' is not in available provider names.
 ```
+
+Both can be ignored. InsightFace only finds the face in the reference
+image, once per image, and on the CPU it uses no video memory.
 
 The antelopev2 InsightFace model (~280 MB) downloads automatically on first
 use to `models/insightface/`.
@@ -456,7 +470,7 @@ use to `models/insightface/`.
 > `scrfd_10g_bnkps.onnx`) and InstantID loads cleanly. See the development log entry
 > "Gotcha: antelopev2 auto-extracts into a nested subdir".
 
-**Step 4 — Configure the suite via `.env`**:
+**Step 3 — Configure the suite via `.env`**:
 
 ```bash
 COMFYUI_INSTANTID_MODEL=ip-adapter.bin
@@ -465,10 +479,9 @@ COMFYUI_INSTANTID_WEIGHT=0.8
 COMFYUI_INSTANTID_CN_STRENGTH=0.65
 ```
 
-**Step 5 — Rebuild + restart**:
+**Step 4 — Restart the suite** (a change in `.env` does not need a rebuild):
 
 ```bash
-npm run build
 npm run dev:all
 ```
 
@@ -506,7 +519,7 @@ ids `40`, `41`, `42`, `43`, `44`.
 | Stage | Change | Goal |
 |---|---|---|
 | Now | #1 + #2 | Free quality boost from prompt engineering |
-| Next code session | #4 + #5 + #6 | Bundled "quality pack": better VAE, premium sampling, refiner |
+| Next | #5 + #6 | "Quality pack": premium sampling, refiner |
 | Product-critical | #11 | Identity consistency — without this the project doesn't have personas |
 | When faces break | #8 | FaceDetailer for selective regeneration |
 | When you need true 1080×1920 | #9 | Hi-res fix |

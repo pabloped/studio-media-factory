@@ -18,10 +18,12 @@ services:
     build:
       context: .
       args:
-        # Pin a specific ComfyUI revision for reproducibility. Empty / "master"
-        # follows upstream HEAD. Override at build time:
-        #   docker compose build --build-arg COMFYUI_REF=v0.3.10
-        COMFYUI_REF: master
+        # ComfyUI revision, pinned so a new build gives the same ComfyUI.
+        # This commit was tested on 2026-12-21 with PyTorch 2.14.1 (pinned in
+        # the Dockerfile). "master" follows upstream HEAD and can break the
+        # build at any time. To try another revision:
+        #   docker compose build --build-arg COMFYUI_REF=<tag or commit>
+        COMFYUI_REF: 12bf1e33532edacf827724735dc40bfe3d306632
         # Match host UID/GID so bind-mount file ownership is yours, not root.
         UID: 1000
         GID: 1000

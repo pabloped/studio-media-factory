@@ -49,7 +49,8 @@ jq -e '.personaHandle and .durationTargetSec and .ideaTitle and .structure.hook 
 PERSONA_HANDLE=$(jq -r .personaHandle "$SPEC")
 SHOT_COUNT=$(jq -r '.structure.shots | length' "$SPEC")
 ASPECT=$(jq -r '.structure.aspect // "9:16"' "$SPEC")
-USE_IDENTITY=$(jq -r '.structure.useIdentity // true' "$SPEC")
+# `// true` would also replace an explicit false, so test for null.
+USE_IDENTITY=$(jq -r '.structure.useIdentity | if . == null then true else . end' "$SPEC")
 DURATION=$(jq -r .durationTargetSec "$SPEC")
 
 echo "==> Spec: $SPEC"
@@ -147,12 +148,17 @@ echo "==> Generated assets:"
 curl -s -H "$T" "$API/assets?pipelineRunId=$RID" \
   | jq '.items[] | {type, stage, status, vendor: .source.vendor, shotIndex: .metadata.shotIndex, storagePath}'
 
-STORAGE_ROOT="${LOCAL_ASSET_STORAGE_PATH:-$HOME/aivg-storage}"
-[ ! -d "$STORAGE_ROOT" ] && STORAGE_ROOT=/tmp/aivg/storage
+# Find the mp4 in the storage folder: LOCAL_ASSET_STORAGE_PATH from this
+# terminal or, when it is not exported here, from .env.
+source "$(cd "$(dirname "$0")" && pwd)/lib/storage-root.sh"
+STORAGE_ROOT=$(storage_root)
 
-MP4=$(find "$STORAGE_ROOT" -path "*/$RID/subtitle/sub_*.mp4" 2>/dev/null | head -1)
-if [ -z "$MP4" ]; then
-  MP4=$(find "$STORAGE_ROOT" -path "*/$RID/composite/cmp_*.mp4" 2>/dev/null | head -1)
+MP4=""
+if [ -n "$STORAGE_ROOT" ]; then
+  MP4=$(find "$STORAGE_ROOT" -path "*/$RID/subtitle/sub_*.mp4" 2>/dev/null | head -1 || true)
+  if [ -z "$MP4" ]; then
+    MP4=$(find "$STORAGE_ROOT" -path "*/$RID/composite/cmp_*.mp4" 2>/dev/null | head -1 || true)
+  fi
 fi
 
 if [ -n "$MP4" ]; then
@@ -160,6 +166,9 @@ if [ -n "$MP4" ]; then
   echo "==> Video ready:"
   ls -lh "$MP4"
   file "$MP4"
+elif [ -z "$STORAGE_ROOT" ]; then
+  echo "==> LOCAL_ASSET_STORAGE_PATH is not set in .env, so the mp4 cannot be located" >&2
+  exit 6
 else
   echo "==> mp4 not found in $STORAGE_ROOT" >&2
   exit 6

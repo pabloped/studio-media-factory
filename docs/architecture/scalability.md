@@ -1,5 +1,10 @@
 # Scalability
 
+> **Status.** This page describes the target design. So far the project has
+> only been run on one computer, as a single process with the queue in
+> memory. Running more workers or more machines has not been tested. See
+> [current-state.md](../current-state.md) for what is built today.
+
 ## Overview
 
 The platform is designed to scale from one persona producing a few videos a week to many personas producing many videos a day, on shared infrastructure. Scaling is achieved through statelessness, queue-based decoupling, vendor routing, and multi-tenant isolation.

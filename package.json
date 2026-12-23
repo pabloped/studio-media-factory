@@ -2,7 +2,7 @@
   "name": "studio-media-factory",
   "private": true,
   "version": "0.1.0",
-  "description": "An open-source AI platform for image generation, digital personas, voice cloning and automated video production.",
+  "description": "An open-source suite that connects local AI tools to automate image, persona, voice and video production.",
   "license": "Apache-2.0",
   "author": "Pablo Di Vita",
   "repository": {

@@ -18,8 +18,13 @@ Then in the project root `.env`:
 
 ```bash
 DATABASE_URL=postgres://aivg:aivg-dev-password@localhost:5433/aivg
-POSTGRES_PASSWORD=aivg-dev-password   # or override via env
+POSTGRES_PASSWORD=aivg-dev-password
 ```
+
+`start.sh` reads `POSTGRES_PASSWORD` from that file, and the password in
+`DATABASE_URL` must be the same. Postgres only applies it when it first
+creates the database (empty `data/`). To use another password, change both
+lines before the first `start.sh`.
 
 Restart the suite (`Ctrl+C` in `npm run dev:all`, then start again). The
 suite now reads/writes Postgres instead of in-memory.

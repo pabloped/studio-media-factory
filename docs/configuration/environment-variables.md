@@ -42,8 +42,8 @@ flowchart TB
 
 | Var | Required | Description |
 |---|---|---|
-| `NODE_ENV` | yes | `development`, `staging`, `production`. |
-| `SERVICE_NAME` | yes | `api` or `worker`. |
+| `NODE_ENV` | no | `development`, `staging`, `production`, `test`. Default `development`. |
+| `SERVICE_NAME` | yes | `api`, `worker`, or `all` (API and workers in one process, the local setup). `npm run dev:all` also starts the workers with any of these values. |
 | `LOG_LEVEL` | no | `debug`, `info`, `warn`, `error`. Default `info`. |
 | `PORT` | conditional | API only. |
 | `BASE_URL` | yes | Public URL (e.g. `https://api.example.com`). |
@@ -60,11 +60,27 @@ flowchart TB
 
 ## Queue / Redis
 
+For local use nothing has to run behind `REDIS_URL`, the `STORAGE_*` values
+or `SECRETS_BACKEND`. The variables marked "yes" must still have a value, and
+`.env.example` gives each one a placeholder that works.
+
 | Var | Required | Description |
 |---|---|---|
-| `REDIS_URL` | yes | Redis connection string. |
+| `REDIS_URL` | yes | Redis connection string. Not used while `QUEUE_BACKEND=in-memory`. |
+| `QUEUE_BACKEND` | no | `in-memory` (default) or `redis`. |
 | `QUEUE_PREFIX` | no | Prefix for queue keys (per env). |
 | `QUEUE_DEFAULT_ATTEMPTS` | no | Default max retry attempts. |
+
+## Local storage and export
+
+| Var | Required | Description |
+|---|---|---|
+| `LOCAL_ASSET_STORAGE_PATH` | no | Absolute folder for images, audio and videos. Needed for real files on your machine. The shell scripts read it from `.env` to print where a finished video is; a value exported in the terminal takes priority. |
+| `MANUAL_EXPORT_DIR` | no | Folder where publishing writes the package you post by hand. When unset, the manual export provider is not registered. |
+| `PUBLISHING_DEFAULT_VENDOR` | no | Default `manual-export`. |
+| `ANALYTICS_DEFAULT_VENDOR` | no | Default `mock`. |
+| `IDENTITY_SCORE_THRESHOLD` | no | Face-match score below which an image goes to review. Default 0.65. The check itself is still a placeholder. |
+| `COMPOSITE_INITIAL_DELAY_MS` | no | How long the lip-sync stage waits before its first try, so the image and voice can finish. Default 30000. |
 
 ## Object Storage
 
@@ -130,12 +146,16 @@ suite registers `LocalComfyImageProvider` and routes through it. See
 | `COMFYUI_BASE_URL` | conditional | E.g. `http://localhost:8188`. Required when local provider enabled. |
 | `COMFYUI_MODEL` | conditional | Exact filename of the SDXL checkpoint in `models/checkpoints/`. |
 | `COMFYUI_PROFILE` | no | `sdxl` (default), `turbo`, or `premium`. |
-| `COMFYUI_NEGATIVE_PROMPT` | no | Override the built-in default negative prompt. |
+| `COMFYUI_STEPS` | no | Sampling steps, from 1 to 150. Replaces the value of the profile. |
+| `COMFYUI_CFG` | no | CFG scale, from 0 to 30. Replaces the value of the profile. |
+| `COMFYUI_SAMPLER` | no | ComfyUI sampler name, for example `dpmpp_2m_sde`. Replaces the value of the profile. |
+| `COMFYUI_SCHEDULER` | no | ComfyUI scheduler name, for example `karras`. Replaces the value of the profile. |
+| `COMFYUI_NEGATIVE_PROMPT` | no | Override the built-in default negative prompt. Applies to images requested on their own, unless the request sends its own `negativePrompt`; the images of a video use a fixed negative prompt and ignore it. |
 | `COMFYUI_REFINER_MODEL` | no | Activates the SDXL refiner two-stage workflow. |
 | `COMFYUI_REFINER_RATIO` | no | Fraction of steps the refiner takes. Default 0.2. |
 | `COMFYUI_LORA` | no | LoRA filename in `models/loras/`. |
 | `COMFYUI_LORA_STRENGTH` | no | Default 0.8. |
-| `COMFYUI_TIMEOUT_MS` | no | HTTP+poll timeout for ComfyUI calls. Default 300000 (5 min). |
+| `COMFYUI_TIMEOUT_MS` | no | HTTP+poll timeout for ComfyUI calls. Default 300000 (5 min). Set it higher than the time one image takes: when it fires, the image is requested again and the one ComfyUI finishes late is not saved. |
 
 #### IPAdapter (multi-image identity / style transfer)
 
@@ -159,7 +179,7 @@ suite registers `LocalComfyImageProvider` and routes through it. See
 
 | Var | Required | Description |
 |---|---|---|
-| `COMFYUI_FACEDETAILER_ENABLED` | no | Default false. Activates the two-pass FaceDetailer + SAM workflow. |
+| `COMFYUI_FACEDETAILER_ENABLED` | no | Default false. Activates the FaceDetailer + SAM pass, which makes each face again with more detail. Works with or without InstantID. |
 | `COMFYUI_FACEDETAILER_BBOX_MODEL` | no | YOLO bbox detector model. Default `bbox/face_yolov8m.pt`. |
 | `COMFYUI_FACEDETAILER_SAM_MODEL` | no | SAM model for mask refinement. Default `sam_vit_b_01ec64.pth`. |
 | `COMFYUI_FACEDETAILER_DENOISE` | no | Inpaint denoise. Default 0.5. |
@@ -197,28 +217,68 @@ See [`/docs/setup/local-voice-xtts.md`](../setup/local-voice-xtts.md).
 | `XTTS_BASE_URL` | conditional | E.g. `http://localhost:8020`. Required when local provider enabled. |
 | `XTTS_DEFAULT_LANGUAGE` | no | ISO language code (`en`, `es`, `fr`, etc.). Default `en`. |
 | `XTTS_TIMEOUT_MS` | no | HTTP timeout for synthesis. Default 60000 (60 s). Increase for very long lines. |
+| `XTTS_SPEAKERS_DIR` | conditional | Absolute path of `infra/xtts/speakers`, the folder of voice samples. Required to clone a voice: the app saves the sample there for XTTS to read. |
+| `XTTS_MAX_CHARS_PER_CHUNK` | no | Longest text sent to XTTS in one call. Longer text is split by sentence and joined again. Default 220. |
+| `XTTS_CHUNK_SILENCE_MS` | no | Silence between the joined pieces. Default 80. |
+| `VOICE_POSTPROCESS_ENABLED` | no | Default false. Evens out the loudness of the voice with ffmpeg; adds about 1 s per clip. |
 
 ## Video Providers
 
 | Var | Required | Description |
 |---|---|---|
 | `VIDEO_VENDOR_W_API_KEY` | conditional | |
-| `VIDEO_DEFAULT_VENDOR` | yes | |
+| `VIDEO_DEFAULT_VENDOR` | yes | Leave on `mock`. There is no real video provider; videos are built from still images. |
 
 ## Avatar / Lipsync Providers
 
 | Var | Required | Description |
 |---|---|---|
 | `LIPSYNC_VENDOR_L_API_KEY` | conditional | |
-| `LIPSYNC_DEFAULT_VENDOR` | yes | |
+| `LIPSYNC_DEFAULT_VENDOR` | yes | `mock`, or `local-wav2lip` to make Wav2Lip the first choice. |
+
+### Local: Wav2Lip
+
+See [`infra/lipsync/README.md`](../../infra/lipsync/README.md).
+
+| Var | Required | Description |
+|---|---|---|
+| `LOCAL_LIPSYNC_PROVIDER_ENABLED` | no | Default false. Turns the lip-sync stage on, together with `WAV2LIP_BASE_URL`. |
+| `WAV2LIP_BASE_URL` | conditional | E.g. `http://localhost:8021`. Required when the provider is on. |
+| `WAV2LIP_OUTPUT_DIR` | no | Folder where the container writes its videos. Default `infra/lipsync/output`. |
+| `WAV2LIP_TIMEOUT_MS` | no | Default 600000 (10 minutes). |
 
 ## Subtitle / Editing Providers
 
 | Var | Required | Description |
 |---|---|---|
 | `SUBTITLE_VENDOR_S_API_KEY` | conditional | |
+| `SUBTITLE_DEFAULT_VENDOR` | yes | `mock`, or `local-ffmpeg-subtitle` for real captions. |
+| `EDITING_DEFAULT_VENDOR` | yes | `mock`, or `local-ffmpeg` for real video assembly. |
 | `EDITING_VENDOR_E_BASE_URL` | conditional | Remote renderer if not local ffmpeg. |
-| `FFMPEG_PATH` | no | Local fallback path. |
+| `FFMPEG_PATH` | no | Path of the ffmpeg binary, e.g. `/usr/bin/ffmpeg`. Needed by the two local ffmpeg vendors. |
+| `FFMPEG_VIDEO_CODEC` | no | `auto` (default: NVIDIA, then Intel, then CPU), `h264_nvenc`, `h264_qsv` or `libx264`. |
+| `FFMPEG_PRESET` | no | Encoder preset. Empty uses a fast default for the codec. |
+| `FFMPEG_THREADS` | no | Default 0 (automatic). |
+| `FFMPEG_QUALITY` | no | Lower is better; 18 to 28 is typical. Default 23. |
+
+### Local: whisper.cpp (word-by-word captions)
+
+See [`infra/whisper/README.md`](../../infra/whisper/README.md).
+
+| Var | Required | Description |
+|---|---|---|
+| `LOCAL_WHISPER_PROVIDER_ENABLED` | no | Default false. |
+| `WHISPER_BASE_URL` | conditional | E.g. `http://localhost:8022`. Required when the provider is on. |
+| `WHISPER_TIMEOUT_MS` | no | Default 600000 (10 minutes). |
+
+## Background music
+
+See [`infra/music/README.md`](../../infra/music/README.md).
+
+| Var | Required | Description |
+|---|---|---|
+| `MUSIC_DEFAULT_VENDOR` | no | Default `mock`. Set `local-music-library` to use your tracks. |
+| `MUSIC_LIBRARY_DIR` | conditional | Absolute path of the folder with tracks and their tag files. Required for `local-music-library`. |
 
 ## Publishing Platforms (illustrative)
 
@@ -260,7 +320,7 @@ See [`/docs/setup/local-voice-xtts.md`](../setup/local-voice-xtts.md).
 | Var | Required | Description |
 |---|---|---|
 | `FEATURE_OPTIMIZATION_AUTO_APPLY` | no | Default `false`. |
-| `FEATURE_VOICE_CLONING` | no | Default `false`. |
+| `FEATURE_VOICE_CLONING` | no | Default `false`. Not read by any code yet: voice cloning with XTTS works whatever the value is. |
 | `FEATURE_MULTI_TENANT_POOLED` | no | Default `true`. |
 
 ## Validation

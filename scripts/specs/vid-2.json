@@ -1,6 +1,6 @@
 {
   "personaHandle": "mara",
-  "durationTargetSec": 18,
+  "durationTargetSec": 44,
   "ideaTitle": "State of the Art AI Is Becoming Real Infrastructure",
   "ideaSummary": "A fast, cinematic snapshot of how modern AI is moving from chat demos into agents, multimodal systems, local models, and real production workflows.",
   "ideaThemes": ["ai", "agents", "multimodal", "automation", "technology"],
@@ -26,35 +26,35 @@
       {
         "order": 0,
         "imagePrompt": "engineer standing in a dark server room, glowing AI terminal reflected on glass panels, tense and powerful mood, low angle neon rim light",
-        "durationSec": 4.5,
+        "durationSec": 6.5,
         "motion": "zoom-in",
         "transitionIn": "cut"
       },
       {
         "order": 1,
         "imagePrompt": "robotic assistant at a workbench choosing between glowing digital tools, focused atmosphere, close-up camera with dramatic side lighting",
-        "durationSec": 4.5,
+        "durationSec": 9.5,
         "motion": "pan-left",
         "transitionIn": "fade"
       },
       {
         "order": 2,
         "imagePrompt": "creator in a studio surrounded by floating screens showing voice waves, images, code, and video frames, amazed mood, soft blue backlight",
-        "durationSec": 4.5,
+        "durationSec": 6.5,
         "motion": "zoom-out",
         "transitionIn": "cut"
       },
       {
         "order": 3,
         "imagePrompt": "small private server glowing on a desk inside a quiet home office, calm confident mood, close-up shot with warm monitor light",
-        "durationSec": 2.5,
+        "durationSec": 7,
         "motion": "pan-right",
         "transitionIn": "fade"
       },
       {
         "order": 4,
         "imagePrompt": "business operator connecting glowing cables into a transparent machine labeled only with symbols, decisive mood, cinematic overhead light",
-        "durationSec": 2,
+        "durationSec": 14,
         "motion": "zoom-in",
         "transitionIn": "cut"
       }

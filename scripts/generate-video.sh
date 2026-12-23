@@ -22,6 +22,10 @@ T='Authorization: Bearer default:admin,operator'
 H='content-type: application/json'
 API=http://localhost:3000/api/v1
 
+# Stop with a message when the app is not running.
+source "$(cd "$(dirname "$0")" && pwd)/lib/require-api.sh"
+require_api
+
 echo "==> Persona: $HANDLE"
 PID=$(curl -s -H "$T" "$API/personas" \
   | jq -r --arg h "$HANDLE" '.items[] | select(.handle==$h) | .id')
@@ -29,18 +33,54 @@ PID=$(curl -s -H "$T" "$API/personas" \
   && { echo "Persona '$HANDLE' does not exist"; exit 1; }
 echo "    PID=$PID"
 
-echo "==> Idea about: \"$THEME\""
-curl -s -X POST -H "$T" -H "$H" "$API/content-ideas" \
-  -d "$(jq -n --arg pid "$PID" --arg t "$THEME" \
-    '{personaId:$pid,count:1,themes:[$t]}')" >/dev/null
+# A video needs the cloned voice of the persona. Stop here if there is none,
+# instead of failing later in the voice stage.
+VOICE_HTTP=$(curl -s -o /dev/null -w '%{http_code}' -H "$T" "$API/personas/$PID/voice-profile")
+if [ "$VOICE_HTTP" != "200" ]; then
+  echo "Persona '$HANDLE' has no voice, and a video needs one."
+  echo "Create the persona with ./scripts/create-persona.sh, or add a voice to this one:"
+  echo "  curl -X POST -H '$T' -H '$H' \\"
+  echo "    $API/personas/$PID/voice-profile-from-path \\"
+  echo "    -d '{\"path\":\"/absolute/path/to/voice.wav\",\"language\":\"en\"}'"
+  exit 1
+fi
 
-# Wait until the idea is stored. Poll every 3 s, 90 s at most.
+# The newest idea of the persona before this run, to tell a new idea from an
+# old one.
+last_idea_id() {
+  curl -s -H "$T" "$API/content-ideas?personaId=$PID" \
+    | jq -r '[.items[]] | sort_by(.createdAt) | last | .id // empty'
+}
+PREV_IID=$(last_idea_id)
+
+echo "==> Idea about: \"$THEME\""
+IDEA_RUN=$(curl -s -X POST -H "$T" -H "$H" "$API/content-ideas" \
+  -d "$(jq -n --arg pid "$PID" --arg t "$THEME" \
+    '{personaId:$pid,count:1,themes:[$t]}')" | jq -r '.pipelineRunId // empty')
+[ -z "$IDEA_RUN" ] && { echo "    the API did not accept the idea request"; exit 2; }
+
+# Wait until the new idea is stored. Poll every 3 s, 90 s at most, and stop
+# early if the idea job fails.
+IID=""
+IDEA_STATUS=""
 for i in $(seq 1 30); do
-  IID=$(curl -s -H "$T" "$API/content-ideas?personaId=$PID" \
-    | jq -r '[.items[]] | sort_by(.createdAt) | last | .id')
-  [ -n "$IID" ] && [ "$IID" != "null" ] && break
+  IID=$(last_idea_id)
+  [ -n "$IID" ] && [ "$IID" != "$PREV_IID" ] && break
+  IID=""
+  IDEA_STATUS=$(curl -s -H "$T" "$API/render-jobs/$IDEA_RUN" \
+    | jq -r '[(.stages // [])[] | select(.stage=="idea") | .status] | last // empty')
+  if [ "$IDEA_STATUS" = "failed" ] || [ "$IDEA_STATUS" = "dead_letter" ]; then
+    break
+  fi
   sleep 3
 done
+if [ -z "$IID" ]; then
+  echo "    no idea was created (idea job: ${IDEA_STATUS:-no answer in 90 s}). Last error of the idea stage:"
+  docker exec aivg-postgres psql -U aivg -d aivg -t -c \
+    "SELECT stage, status, attempts, substring(coalesce(last_error::text,'-'),1,300) FROM render_jobs WHERE stage='idea' ORDER BY created_at DESC LIMIT 1;" \
+    2>/dev/null || echo "    (could not query the database; check the app log)"
+  exit 2
+fi
 echo "    IID=$IID"
 curl -s -H "$T" "$API/content-ideas?personaId=$PID" \
   | jq --arg id "$IID" '.items[] | select(.id==$id) | {title, summary, vendor: .source.vendor}'
@@ -110,23 +150,28 @@ echo "==> Generated assets:"
 curl -s -H "$T" "$API/assets?pipelineRunId=$RID" \
   | jq '.items[] | {type, status, vendor: .source.vendor, storagePath}'
 
-# Find the mp4. Standard path: $LOCAL_ASSET_STORAGE_PATH (or /tmp/aivg/storage)
-STORAGE_ROOT="${LOCAL_ASSET_STORAGE_PATH:-$HOME/aivg-storage}"
-[ ! -d "$STORAGE_ROOT" ] && STORAGE_ROOT=/tmp/aivg/storage
+# Find the mp4 in the storage folder: LOCAL_ASSET_STORAGE_PATH from this
+# terminal or, when it is not exported here, from .env.
+source "$(cd "$(dirname "$0")" && pwd)/lib/storage-root.sh"
+STORAGE_ROOT=$(storage_root)
 
 # Prefer the mp4 with burned-in captions (subtitle stage). If that stage did
 # not run, use the plain composite.
-MP4=$(find "$STORAGE_ROOT" -path "*/$RID/subtitle/sub_*.mp4" 2>/dev/null | head -1)
-if [ -z "$MP4" ]; then
-  MP4=$(find "$STORAGE_ROOT" -path "*/$RID/composite/cmp_*.mp4" 2>/dev/null | head -1)
+MP4=""
+if [ -n "$STORAGE_ROOT" ]; then
+  MP4=$(find "$STORAGE_ROOT" -path "*/$RID/subtitle/sub_*.mp4" 2>/dev/null | head -1 || true)
+  if [ -z "$MP4" ]; then
+    MP4=$(find "$STORAGE_ROOT" -path "*/$RID/composite/cmp_*.mp4" 2>/dev/null | head -1 || true)
+  fi
 fi
-touch /tmp/.aivg-marker
 
 if [ -n "$MP4" ]; then
   echo ""
   echo "==> Video ready:"
   ls -lh "$MP4"
   file "$MP4"
+elif [ -z "$STORAGE_ROOT" ]; then
+  echo "==> LOCAL_ASSET_STORAGE_PATH is not set in .env, so the mp4 cannot be located"
 else
   echo "==> mp4 not found in $STORAGE_ROOT"
 fi

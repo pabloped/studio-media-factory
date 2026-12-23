@@ -47,7 +47,7 @@ export type PipelineStage =
 
 export type AssetType = 'image' | 'audio' | 'video' | 'subtitle' | 'composite';
 
-export type AspectRatio = '9:16' | '1:1' | '16:9' | '4:5';
+export type AspectRatio = '9:16' | '1:1' | '16:9' | '4:5' | '2:3';
 
 export interface AuditMeta {
   createdAt: string;

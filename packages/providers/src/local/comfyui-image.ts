@@ -21,6 +21,16 @@ export interface LocalComfyImageProviderOptions {
    */
   profile?: ComfyProfile;
   /**
+   * Sampling values that replace the ones of the profile, each one on its
+   * own. Use them for what the author of a model recommends. `sampler` and
+   * `scheduler` are ComfyUI names (for example `dpmpp_2m_sde` and `karras`);
+   * ComfyUI rejects the image when it does not know the name.
+   */
+  steps?: number;
+  cfg?: number;
+  sampler?: string;
+  scheduler?: string;
+  /**
    * Default negative prompt applied when the caller doesn't pass one. Designed
    * to suppress the most common SDXL failure modes: extra limbs, multiple
    * people, mangled faces, low quality.
@@ -246,6 +256,9 @@ const PROFILES: Record<ComfyProfile, ProfileSettings> = {
   premium: { steps: 35, cfg: 6.0, samplerName: 'dpmpp_3m_sde_gpu', scheduler: 'karras' },
 };
 
+/** Checkpoint used when COMFYUI_MODEL is not set. */
+const DEFAULT_CHECKPOINT = 'sd_xl_base_1.0.safetensors';
+
 const DEFAULT_NEGATIVE =
   'deformed, distorted, bad anatomy, extra limbs, multiple people, two people, ' +
   'twins, duplicate, mutation, asymmetric face, extra eyes, malformed nose, ' +
@@ -287,6 +300,50 @@ export class LocalComfyImageProvider implements ImageProvider {
     };
   }
 
+  /**
+   * The image settings this provider was started with, for the startup log
+   * line. `instantid` and `ipadapter` say whether each one is configured;
+   * whether an image uses them also depends on the persona's references.
+   */
+  settingsSummary(): Record<string, string | number | boolean> {
+    const profile = this.options.profile ?? 'sdxl';
+    const sampling = this.sampling();
+    return {
+      model: this.options.model ?? DEFAULT_CHECKPOINT,
+      profile,
+      steps: sampling.steps,
+      cfg: sampling.cfg,
+      sampler: sampling.samplerName,
+      scheduler: sampling.scheduler,
+      refiner:
+        this.options.refinerModel !== undefined && profile !== 'turbo'
+          ? this.options.refinerModel
+          : 'off',
+      lora: this.options.lora ?? 'off',
+      instantid: Boolean(this.options.instantidModel && this.options.instantidControlNet),
+      ipadapter: Boolean(this.options.ipadapterModel && this.options.clipVisionModel),
+      hiresfix: this.options.hiresfixEnabled ?? false,
+      facedetailer: this.options.facedetailerEnabled ?? false,
+    };
+  }
+
+  /**
+   * The sampling values in use: the ones of the profile, each one replaced
+   * by its own setting (`steps`, `cfg`, `sampler`, `scheduler`) when set.
+   */
+  private sampling(): ProfileSettings {
+    const base = PROFILES[this.options.profile ?? 'sdxl'];
+    const sampler = this.options.sampler?.trim();
+    const scheduler = this.options.scheduler?.trim();
+    const { steps, cfg } = this.options;
+    return {
+      steps: steps === undefined ? base.steps : clampSteps(steps, base.steps),
+      cfg: cfg === undefined ? base.cfg : clampCfg(cfg, base.cfg),
+      samplerName: sampler ? sampler : base.samplerName,
+      scheduler: scheduler ? scheduler : base.scheduler,
+    };
+  }
+
   async healthCheck(): Promise<ProviderHealth> {
     try {
       const res = await this.fetch('/system_stats', { method: 'GET' });
@@ -324,7 +381,7 @@ export class LocalComfyImageProvider implements ImageProvider {
     //     (body/style consistency), InstantID runs only in the face inpaint.
     //   - No InstantID: IPAdapter handles everything as before.
     const instantid = await this.resolveInstantID(identity);
-    const facedetailer = this.resolveFaceDetailer(instantid);
+    const facedetailer = this.resolveFaceDetailer();
     // Per-call `refine: true` (from script.structure.refineImages) forces
     // the hi-res-fix pass on regardless of the env default.
     const hiresfix = this.resolveHiResFix(input.refine);
@@ -366,7 +423,7 @@ export class LocalComfyImageProvider implements ImageProvider {
           width,
           height,
           seed: input.seed ?? i,
-          model: this.options.model ?? 'sd_xl_base_1.0.safetensors',
+          model: this.options.model ?? DEFAULT_CHECKPOINT,
         })),
       },
       telemetry: {
@@ -548,8 +605,7 @@ export class LocalComfyImageProvider implements ImageProvider {
     // without changing global env config.
     const enabled = refineOverride ?? this.options.hiresfixEnabled ?? false;
     if (!enabled) return undefined;
-    const profileName = this.options.profile ?? 'sdxl';
-    const profile = PROFILES[profileName];
+    const profile = this.sampling();
     return {
       scale: clampHiresfixScale(this.options.hiresfixScale ?? 1.5),
       denoise: clampDenoise(this.options.hiresfixDenoise ?? 0.4),
@@ -560,20 +616,17 @@ export class LocalComfyImageProvider implements ImageProvider {
   }
 
   /**
-   * Build a FaceDetailer spec when (a) operator enabled it AND (b) InstantID
-   * resolved. Without InstantID the FaceDetailer pass would just re-render
-   * the face with the base model — useful but not the use case here.
+   * Build a FaceDetailer spec when the operator enabled it. It does not
+   * depend on InstantID:
+   *   - with InstantID, the face is made again with the InstantID-modified
+   *     model and conditioning, so the identity of the persona is kept;
+   *   - without it, the face is made again with the checkpoint (or LoRA)
+   *     model and the conditioning of the prompt, so the same face gets
+   *     more detail.
+   * An image with no face is returned as it is: the detector finds nothing.
    */
-  private resolveFaceDetailer(
-    instantid: InstantIDSpec | undefined,
-  ): FaceDetailerSpec | undefined {
+  private resolveFaceDetailer(): FaceDetailerSpec | undefined {
     if (!this.options.facedetailerEnabled) return undefined;
-    if (!instantid) {
-      this.options.logger?.warn(
-        'FaceDetailer enabled but InstantID not configured/resolved; skipping two-pass',
-      );
-      return undefined;
-    }
     return {
       bboxModel: this.options.facedetailerBboxModel ?? 'bbox/face_yolov8m.pt',
       samModel: this.options.facedetailerSamModel ?? 'sam_vit_b_01ec64.pth',
@@ -668,8 +721,10 @@ export class LocalComfyImageProvider implements ImageProvider {
         class_type: 'FaceDetailer',
         inputs: {
           image: imageInput,
-          // SAME InstantID-modified outputs from pass 1 — identity is
-          // preserved without re-applying InstantID.
+          // Same model and conditioning as pass 1. With InstantID these
+          // are its modified outputs, so identity is preserved without
+          // re-applying it; without InstantID they are the checkpoint
+          // (or LoRA) model and the encoded prompt.
           model: modelInput,
           clip: clipInput,
           vae: vaeInput,
@@ -805,10 +860,10 @@ export class LocalComfyImageProvider implements ImageProvider {
   ): Record<string, unknown> {
     const [width, height] = sdxlDims(input.aspect);
     const seed = input.seed ?? Math.floor(Math.random() * 2 ** 31);
-    const ckpt = this.options.model ?? 'sd_xl_base_1.0.safetensors';
+    const ckpt = this.options.model ?? DEFAULT_CHECKPOINT;
     const batch = Math.max(1, input.count);
     const profileName = this.options.profile ?? 'sdxl';
-    const profile = PROFILES[profileName];
+    const profile = this.sampling();
     const negative =
       input.negativePrompt ?? this.options.defaultNegativePrompt ?? DEFAULT_NEGATIVE;
     // If an identity was passed but neither IPAdapter nor InstantID could
@@ -836,6 +891,27 @@ export class LocalComfyImageProvider implements ImageProvider {
       ? { name: this.options.lora, strength: clampLoraStrength(this.options.loraStrength ?? 0.8) }
       : undefined;
 
+    // One line per image with what this image really uses, so the operator
+    // can check in the console that the settings in .env were picked up.
+    this.options.logger?.info(
+      {
+        model: ckpt,
+        profile: profileName,
+        steps: profile.steps,
+        cfg: profile.cfg,
+        sampler: profile.samplerName,
+        scheduler: profile.scheduler,
+        size: `${width}x${height}`,
+        refiner: refinerActive ? (this.options.refinerModel as string) : 'off',
+        lora: lora?.name ?? 'off',
+        instantid: instantid !== undefined,
+        ipadapter: ipadapter !== undefined,
+        hiresfix: hiresfix !== undefined,
+        facedetailer: facedetailer !== undefined,
+      },
+      'ComfyUI: generating image',
+    );
+
     // FaceDetailer mode: InstantID is applied ONCE upstream of the body
     // KSampler (canonical pattern from community workflows and cubiq). The body
     // is generated with InstantID-modified MODEL+POSITIVE+NEGATIVE — the
@@ -845,8 +921,21 @@ export class LocalComfyImageProvider implements ImageProvider {
     // "release" from the reference framing by setting `cn_strength` low
     // (0.3-0.5) and `end_at` early (0.4-0.5) on InstantID — that lets
     // the model freely compose the body in the second half of sampling.
-    const twoPass = facedetailer !== undefined && instantid !== undefined;
+    //
+    // Without InstantID the FaceDetailer still runs: it then uses the
+    // checkpoint (or LoRA) model and the conditioning of the prompt.
     const passOneInstantID = instantid;
+
+    // Model and conditioning for the stages after pass 1 (hi-res fix and
+    // FaceDetailer). When InstantID is active they come from node 44;
+    // otherwise from the LoRA/checkpoint chain and the prompt encoders.
+    const stageModel: [string, number] = instantid
+      ? ['44', 0]
+      : lora
+        ? ['12', 0]
+        : ['1', 0];
+    const stagePositive: [string, number] = instantid ? ['44', 1] : ['2', 0];
+    const stageNegative: [string, number] = instantid ? ['44', 2] : ['3', 0];
 
     let workflow: Record<string, unknown>;
     if (refinerActive) {
@@ -889,15 +978,6 @@ export class LocalComfyImageProvider implements ImageProvider {
     let imageSource: [string, number] = ['6', 0];
     if (hiresfix) {
       // Hi-res KSampler uses the same model+conditioning as pass 1.
-      // When InstantID is active, those come from node 44; otherwise
-      // from the LoRA/checkpoint chain.
-      const hiresModel: [string, number] = instantid
-        ? ['44', 0]
-        : lora
-          ? ['12', 0]
-          : ['1', 0];
-      const hiresPositive: [string, number] = instantid ? ['44', 1] : ['2', 0];
-      const hiresNegative: [string, number] = instantid ? ['44', 2] : ['3', 0];
       workflow['60'] = {
         class_type: 'ImageScaleBy',
         inputs: {
@@ -923,9 +1003,9 @@ export class LocalComfyImageProvider implements ImageProvider {
           sampler_name: profile.samplerName,
           scheduler: profile.scheduler,
           denoise: hiresfix.denoise,
-          model: hiresModel,
-          positive: hiresPositive,
-          negative: hiresNegative,
+          model: stageModel,
+          positive: stagePositive,
+          negative: stageNegative,
           latent_image: ['61', 0],
         },
       };
@@ -936,20 +1016,21 @@ export class LocalComfyImageProvider implements ImageProvider {
       imageSource = ['63', 0];
     }
 
-    if (twoPass) {
-      // FaceDetailer reuses pass-1's InstantID-modified MODEL+POS+NEG
-      // (nodes 44 outputs) — that's the canonical pattern. The image
-      // input is whatever the upstream stage produced (pass-1 VAEDecode
-      // or hi-res VAEDecode).
+    if (facedetailer) {
+      // With InstantID, FaceDetailer reuses pass-1's InstantID-modified
+      // MODEL+POS+NEG (nodes 44 outputs) — that's the canonical pattern.
+      // Without it, it uses the same model and conditioning as pass 1.
+      // The image input is whatever the upstream stage produced (pass-1
+      // VAEDecode or hi-res VAEDecode).
       const clipInput: [string, number] = lora ? ['12', 1] : ['1', 1];
       Object.assign(
         workflow,
         this.faceDetailerNodes({
           facedetailer,
           imageInput: imageSource,
-          modelInput: ['44', 0],
-          positiveInput: ['44', 1],
-          negativeInput: ['44', 2],
+          modelInput: stageModel,
+          positiveInput: stagePositive,
+          negativeInput: stageNegative,
           clipInput,
           vaeInput: ['1', 2],
           seed,
@@ -961,7 +1042,7 @@ export class LocalComfyImageProvider implements ImageProvider {
 
     // Final SaveImage routing — only override the default node 7 (which
     // points at ['6', 0]) if a downstream stage produced a new image.
-    if (twoPass || hiresfix) {
+    if (facedetailer || hiresfix) {
       workflow['7'] = {
         class_type: 'SaveImage',
         inputs: { filename_prefix: 'aivg', images: imageSource },
@@ -1262,6 +1343,24 @@ export class LocalComfyImageProvider implements ImageProvider {
 }
 
 /**
+ * Sampling steps: a whole number from 1 to 150. More than that only adds
+ * time. `fallback` is the value of the profile.
+ */
+function clampSteps(value: number, fallback: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(150, Math.max(1, Math.round(value)));
+}
+
+/**
+ * CFG scale, from 0 to 30. Most SDXL models want 3 to 8; Turbo and
+ * Lightning models want 1 to 2. `fallback` is the value of the profile.
+ */
+function clampCfg(value: number, fallback: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(30, Math.max(0, value));
+}
+
+/**
  * Clamp the refiner ratio to a safe range. Below 0.05 the refiner barely
  * fires; above 0.5 the base model can't establish composition properly.
  */
@@ -1355,6 +1454,8 @@ function sdxlDims(aspect: string): [number, number] {
       return [1344, 768];
     case '4:5':
       return [832, 1024];
+    case '2:3':
+      return [832, 1216];
     default:
       return [1024, 1024];
   }

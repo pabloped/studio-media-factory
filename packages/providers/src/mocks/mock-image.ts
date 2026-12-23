@@ -69,6 +69,8 @@ function parseAspect(aspect: string): [number, number] {
       return [1920, 1080];
     case '4:5':
       return [1080, 1350];
+    case '2:3':
+      return [1080, 1620];
     default:
       return [1080, 1080];
   }

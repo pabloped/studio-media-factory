@@ -8,6 +8,11 @@ if ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
+# Create the bind-mount folders as the current user. If one is missing when
+# the container starts, Docker creates it owned by root, and then neither
+# sync-models.sh nor ComfyUI (which runs as UID 1000) can write to it.
+mkdir -p models custom_nodes output input user
+
 echo "[start] Building image (first run takes ~5–10 min for PyTorch + InsightFace)…"
 docker compose build
 

@@ -9,6 +9,13 @@ const numberFromString = z
   .transform((value) => (typeof value === 'number' ? value : Number(value)))
   .refine((value) => Number.isFinite(value), { message: 'must be a finite number' });
 
+// For a number with no default. An empty value (`NAME=` in .env) counts as
+// not set; without this it would be read as 0.
+const optionalNumberFromString = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  numberFromString.optional(),
+);
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'staging', 'production', 'test']).default('development'),
   SERVICE_NAME: z.enum(['api', 'worker', 'all']),
@@ -56,6 +63,12 @@ export const envSchema = z.object({
   COMFYUI_BASE_URL: z.string().url().optional(),
   COMFYUI_MODEL: z.string().optional(),
   COMFYUI_PROFILE: z.enum(['turbo', 'sdxl', 'premium']).default('sdxl'),
+  // Each one replaces the value of the profile when it is set. Use them for
+  // the sampling settings that the author of a model recommends.
+  COMFYUI_STEPS: optionalNumberFromString,
+  COMFYUI_CFG: optionalNumberFromString,
+  COMFYUI_SAMPLER: z.string().optional(),
+  COMFYUI_SCHEDULER: z.string().optional(),
   COMFYUI_NEGATIVE_PROMPT: z.string().optional(),
   COMFYUI_REFINER_MODEL: z.string().optional(),
   COMFYUI_REFINER_RATIO: numberFromString.default(0.2),

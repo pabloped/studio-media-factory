@@ -655,6 +655,9 @@ export async function registerAllRoutes(
         personaId: persona.id,
         pipelineRunId,
         prompt: parsed.data.prompt,
+        ...(parsed.data.negativePrompt !== undefined && {
+          negativePrompt: parsed.data.negativePrompt,
+        }),
         aspect: parsed.data.aspect,
         count: parsed.data.count,
         ...(parsed.data.seed !== undefined && { seed: parsed.data.seed }),

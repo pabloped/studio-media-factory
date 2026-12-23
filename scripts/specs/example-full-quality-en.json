@@ -1,6 +1,6 @@
 {
   "personaHandle": "mara",
-  "durationTargetSec": 90,
+  "durationTargetSec": 58,
   "ideaTitle": "Why Rust is taking over backend (full quality demo)",
   "ideaSummary": "Demonstrates EVERY quality feature: Ken Burns motion, cross-fade transitions, LLM-elaborated prompts, img2img refine, background music, TikTok-style word-by-word captions.",
   "ideaThemes": ["rust", "backend", "tech", "quality-demo"],
@@ -30,49 +30,49 @@
       {
         "order": 0,
         "imagePrompt": "minimalist Rust crab logo on dark gradient",
-        "durationSec": 6,
+        "durationSec": 5.5,
         "motion": "zoom-in",
         "transitionIn": "cut"
       },
       {
         "order": 1,
         "imagePrompt": "performance latency graph, flat line vs spiky garbage-collected line",
-        "durationSec": 14,
+        "durationSec": 8,
         "motion": "pan-left",
         "transitionIn": "fade"
       },
       {
         "order": 2,
         "imagePrompt": "code editor showing Rust ownership and borrowing syntax",
-        "durationSec": 14,
+        "durationSec": 7.5,
         "motion": "zoom-in",
         "transitionIn": "fade"
       },
       {
         "order": 3,
         "imagePrompt": "abstract tokio runtime as flowing arrows and tasks",
-        "durationSec": 12,
+        "durationSec": 7,
         "motion": "pan-right",
         "transitionIn": "fade"
       },
       {
         "order": 4,
         "imagePrompt": "logos of Discord Cloudflare Dropbox in horizontal lineup on dark gradient",
-        "durationSec": 16,
+        "durationSec": 7.5,
         "motion": "zoom-out",
         "transitionIn": "fade"
       },
       {
         "order": 5,
         "imagePrompt": "developer at desk with multiple monitors showing Rust code",
-        "durationSec": 14,
+        "durationSec": 9.5,
         "motion": "zoom-in",
         "transitionIn": "fade"
       },
       {
         "order": 6,
         "imagePrompt": "minimalist closing card with subtle Rust crab silhouette",
-        "durationSec": 14,
+        "durationSec": 13.5,
         "motion": "zoom-out",
         "transitionIn": "fade"
       }

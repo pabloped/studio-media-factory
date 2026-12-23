@@ -1,11 +1,17 @@
 import { z } from 'zod';
 
-export const aspectRatioSchema = z.enum(['9:16', '1:1', '16:9', '4:5']);
+export const aspectRatioSchema = z.enum(['9:16', '1:1', '16:9', '4:5', '2:3']);
 
 export const generateImageRequest = z
   .object({
     personaId: z.string(),
     prompt: z.string().min(1).max(2000),
+    /**
+     * Optional negative prompt for this request. When present it replaces
+     * the default one (COMFYUI_NEGATIVE_PROMPT or the built-in); it is not
+     * added to it.
+     */
+    negativePrompt: z.string().min(1).max(2000).optional(),
     aspect: aspectRatioSchema.default('9:16'),
     count: z.number().int().min(1).max(8).default(1),
     /**

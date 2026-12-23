@@ -1,7 +1,8 @@
 # Sandboxed XTTS-v2 (voice cloning TTS)
 
 XTTS-v2 (Coqui's text-to-speech with zero-shot voice cloning) running as
-a Docker container with NVIDIA GPU passthrough. The suite reads
+a Docker container. It runs on the CPU by default; see
+[CPU or GPU](#cpu-or-gpu). The suite reads
 `XTTS_BASE_URL` from the project root `.env` and routes voice generation
 to this service via HTTP. Wrapper:
 [`daswer123/xtts-api-server`](https://github.com/daswer123/xtts-api-server).
@@ -20,6 +21,21 @@ your connection. Subsequent starts: ~30 s.
 When ready you'll see `[start] XTTS ready: http://127.0.0.1:8020`.
 Open the API docs at http://127.0.0.1:8020/docs to explore endpoints.
 
+## CPU or GPU
+
+The container does not ask for the GPU. On a card with 8 GB, XTTS and
+ComfyUI together need more memory than the card has, which slows image
+generation and can end in CUDA errors. On the CPU the voice is slower:
+several minutes for a 40-second narration.
+
+To run XTTS on the GPU, when the card has memory to spare:
+
+1. In [`Dockerfile`](Dockerfile), change `"-d", "cpu"` to `"-d", "cuda"`
+   in the `CMD`.
+2. In [`docker-compose.yml`](docker-compose.yml), uncomment the `deploy`
+   and `environment` blocks.
+3. Rebuild and start: `docker compose build && docker compose up -d`.
+
 ## Day-to-day
 
 | Command | What it does |
@@ -33,7 +49,7 @@ Open the API docs at http://127.0.0.1:8020/docs to explore endpoints.
 
 XTTS does **zero-shot cloning** — no training step. To register a voice:
 
-1. Record (or extract from an existing audio) **6-30 seconds** of clean
+1. Record (or extract from an existing audio) **10-30 seconds** of clean
    speech of the target speaker.
 2. Convert to **WAV, mono, 22050 Hz** (the canonical format):
    ```bash

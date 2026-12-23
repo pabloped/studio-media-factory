@@ -61,6 +61,10 @@ LANG_CODE=en ./scripts/create-persona.sh mara "Mara" "$PWD/data/inputs/face.jpg"
 ./scripts/generate-video.sh "why small AI models matter" mara
 ```
 
+The `export` tells the scripts where the containerized app saves its files.
+Without it they look in the folder set as `LOCAL_ASSET_STORAGE_PATH` in the
+root `.env`, which can be a different one.
+
 To use background music, set `MUSIC_LIBRARY_DIR` in `.env` to the absolute
 path of `infra/music/library`.
 

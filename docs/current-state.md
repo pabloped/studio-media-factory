@@ -62,8 +62,10 @@ POST /render-jobs
                                       across audio duration (no STT)
 ```
 
-**Final deliverable**: `subtitle/sub_*.mp4` in the storage backend
-(default `~/aivg-storage/<tenant>/<persona>/<runId>/subtitle/`).
+**Final deliverable**: `subtitle/sub_*.mp4` in the storage backend, in
+the folder set by `LOCAL_ASSET_STORAGE_PATH`, under
+`tenants/<tenant>/personas/<persona>/<runId>/subtitle/`. There is no
+default folder: without that setting no real files are saved.
 
 **Typical timings** (single persona, 8 GB VRAM laptop, CPU for everything except image):
 
@@ -213,7 +215,7 @@ By the phases in [`docs/implementation/implementation-roadmap.md`](implementatio
 | P1 — Docs | ✅ Done | All `/docs` content present |
 | P2 — Backend & data model | ✅ Done (with caveat) | Hybrid persistence (8 entities in Postgres, the rest in memory) |
 | P3 — Vendor abstraction | ✅ Done | Registry + router + fallback + circuit breaker + cost ledger |
-| P4 — Prompt system | ✅ Done | Templates + render + seed prompts |
+| P4 — Prompt system | ✅ Done (with caveat) | Templates + render + seed prompts. Versions are kept in memory and the version used is not recorded (see Known Limits) |
 | P5 — Asset generation workers | ✅ Done (with caveat) | `face-consistency` (identity-validation) is mock — score is always 0.95 |
 | P6 — Video rendering pipeline | 🟡 Partial | `composite` and `subtitle` are real; `video-generation` and `lipsync` exist as stubs (lipsync wired with Wav2Lip CPU but unstable; video-gen has no real adapter) |
 | P7 — Review workflow | 🟡 Skeleton | Routes exist; no real reject→regenerate, sampling, or SLAs |
@@ -243,6 +245,14 @@ By the phases in [`docs/implementation/implementation-roadmap.md`](implementatio
    `format:'json'` occasionally emits malformed structures. The script
    worker now parses leniently (missing CTA → fallback, beats overflow
    → slice to 5) but the underlying LLM is the quality ceiling.
+7. **Prompt versions do not survive a restart** — templates and
+   versions are kept in memory, so each start creates every template
+   again as version 1.0.0. The automatic bump to the next version when
+   a seed prompt changes compares against the stored version, so it
+   never happens across restarts. The workers also drop the version
+   and hash of the prompt they render, so a result cannot be traced to
+   a prompt version. Pending: store versions in Postgres and record
+   the version used with each result.
 
 ---
 

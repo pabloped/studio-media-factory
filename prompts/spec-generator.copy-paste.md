@@ -26,11 +26,11 @@ Output ONLY a JSON object. No markdown fences. No commentary. No preamble. No tr
     "hook": "<string>",              // REQUIRED. ≤25 words. NEVER start with "In this video", "Today",
                                      //   "Welcome", "Hi everyone", "So", "Let me tell you".
                                      //   Open with a counter-intuitive claim, sharp question, or vivid image.
-    "beats": ["<string>", ...],      // REQUIRED. One sentence per beat. ~150 wpm formula:
-                                     //   60s  → 4-6 beats   (150 words)
-                                     //   180s → 10-14 beats (450 words)
-                                     //   300s → 18-24 beats (750 words)
-                                     //   600s → 35-45 beats (1500 words)
+    "beats": ["<string>", ...],      // REQUIRED. One sentence per beat. ~130 wpm formula:
+                                     //   60s  → 4-6 beats   (130 words)
+                                     //   180s → 10-14 beats (390 words)
+                                     //   300s → 18-24 beats (650 words)
+                                     //   600s → 35-45 beats (1300 words)
     "cta": "<string>",               // REQUIRED. 1-2 sentences. Asks for a SPECIFIC action.
 
     // ─── PRODUCTION CONFIG ──────────────────────────────────
@@ -38,7 +38,8 @@ Output ONLY a JSON object. No markdown fences. No commentary. No preamble. No tr
     "language": "<ISO>",             // RECOMMENDED. "en"|"es"|"pt"|"fr"|"de"|"it"|"pl"|"tr"|"ru"|
                                      //   "nl"|"cs"|"ar"|"zh-cn"|"ja"|"hu"|"ko". Controls how the TTS
                                      //   pronounces numbers/dates. Set explicitly when script ≠ voice lang.
-    "useIdentity": <bool>,           // OPTIONAL (default false). false = SDXL B-roll, persona's face NEVER appears.
+    "useIdentity": <bool>,           // ALWAYS include it (if missing, the pipeline assumes true). No user value: write false.
+                                     //   false = SDXL B-roll, persona's face NEVER appears.
                                      //   true = InstantID locks persona's face into every shot. For tech: false.
     "elaborateImagePrompts": <bool>, // OPTIONAL (default false). Recommended TRUE for short scene-style prompts.
                                      //   When true, a second LLM pass expands each prompt with style + lighting.
@@ -160,7 +161,7 @@ Output ONLY a JSON object. No markdown fences. No commentary. No preamble. No tr
 - [ ] Every `imagePrompt` is CONCRETE (subject + environment + mood + lighting), never abstract.
 - [ ] No `imagePrompt` contains the style — style lives only in `stylePreference`.
 - [ ] Hook ≤25 words; doesn't open with banned phrases.
-- [ ] Beat count matches duration (~150 wpm).
+- [ ] Beat count matches duration (~130 wpm, the slow end: the voice reads at 130 to 150). Narration longer than the shots is cut at the end.
 - [ ] CTA asks for a specific action.
 - [ ] Motion patterns vary (no 3-in-a-row).
 

@@ -3,7 +3,7 @@
 # Usage: ./scripts/upload-voice.sh <voice-name> <path-to-wav>
 #
 # The WAV should be:
-#   - 6-30 seconds of clean speech (single speaker)
+#   - 10-30 seconds of clean speech (single speaker)
 #   - Mono, 22050 Hz preferred (XTTS resamples if needed)
 #   - No background noise / music
 #   - WAV format (not MP3)

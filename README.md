@@ -3,7 +3,9 @@
 [![CI](https://github.com/pabloped/studio-media-factory/actions/workflows/ci.yml/badge.svg)](https://github.com/pabloped/studio-media-factory/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-**An open-source AI platform for image generation, digital personas, voice cloning and automated video production.** Create characters, generate images of any subject, and turn scripts into narrated videos. You choose the models, the look, the script and the voice, and everything runs on your own computer.
+**An open-source suite of AI tools for image generation, digital personas, voice cloning and video production, built to automate the whole job.** It is not one more tool: it connects the ones that already exist. ComfyUI draws the images, XTTS-v2 clones the voice, Ollama writes the script, FFmpeg assembles the video and whisper.cpp times the captions. Studio Media Factory runs them as one pipeline, from a topic to a finished video, with the same character and the same voice all the way through. Each tool sits behind an interface, so you can replace one, or add another with a new adapter, without changing the rest.
+
+Create characters, generate images of any subject, and turn scripts into narrated videos. You choose the models, the look, the script and the voice, and everything runs on your own computer.
 
 | | What it does |
 | --- | --- |
@@ -17,16 +19,14 @@ Three examples:
 - **A presentation.** Write five points about how solar panels work. Get a landscape video with one illustration per point, a narrator and captions, and no character on screen.
 - **A trip.** Describe three days in Patagonia. Get a one-minute vertical video with a shot for each place, slow pans, music and word-by-word captions.
 
-> **Project status** · Image generation is the most used part. Video assembly has been tested with sample images and audio. A full run from topic to MP4 with all local models still needs verification. Videos are animated stills; generated footage is on the roadmap.
+> **Project status** · Image generation is the most used part. The full run from a topic to an MP4 with local models has been tested with short videos, under a minute each: two from a topic, with one image each, and one from a spec file, with six images. Longer videos still need verification. Videos are animated stills; generated footage is on the roadmap.
 
 [Setup](#setup) · [Images and characters](#images-and-characters) · [Run a video](#run-a-video) · [Architecture](#architecture) · [Known limits](#known-limits) · [Model licenses](#model-licenses)
 
-<!-- GALLERY 1 — One character, many worlds. Remove this line and the closing one below once the file exists in docs/assets/
 <p align="center">
   <img src="docs/assets/character-worlds.jpg" alt="The same invented character in four scenes: studio, market, mountain trail and café" width="100%">
 </p>
-<p align="center"><em>One character, many worlds. One invented person in four scenes, generated locally with this project.</em></p>
-END GALLERY 1 -->
+<p align="center"><em>One character, many worlds. One invented person in four scenes, kept with one reference image, generated locally with this project.</em></p>
 
 ## What can you create?
 
@@ -49,12 +49,10 @@ What comes out depends on the model, the LoRA, the prompts and the settings you 
 
 These show how the options combine. They are not presets.
 
-<!-- GALLERY 2 — Beyond portraits. Remove this line and the closing one below once the file exists in docs/assets/
 <p align="center">
   <img src="docs/assets/beyond-portraits.jpg" alt="A landscape, a product, a building, an animal and a fantasy environment" width="100%">
 </p>
 <p align="center"><em>Beyond portraits. Other subjects from the same setup.</em></p>
-END GALLERY 2 -->
 
 ## Bring your own models
 
@@ -72,12 +70,10 @@ The image model decides what the app can draw and how it looks. You choose it; t
 
 These settings apply to standalone images and to videos alike. Reference images help keep a face; how close the result is depends on the model and the scene.
 
-<!-- GALLERY 3 — One prompt, different models. Remove this line and the closing one below once the file exists in docs/assets/
 <p align="center">
-  <img src="docs/assets/one-prompt-models.jpg" alt="The same prompt and seed with different models or LoRA settings" width="100%">
+  <img src="docs/assets/one-prompt-models.jpg" alt="The same prompt and seed with three different models" width="100%">
 </p>
-<p align="center"><em>One prompt, different models. Same prompt and seed; only the model or the LoRA changes. Models: (name them here).</em></p>
-END GALLERY 3 -->
+<p align="center"><em>One prompt, three models. Same prompt, seed and sampling settings; only the model changes. From left to right: SDXL Base 1.0, epiCRealism XL pureFix and Juggernaut XL v11.</em></p>
 
 ## Features and tools
 
@@ -105,12 +101,10 @@ All three paths lead to the same **script and shot list**. Choose how much contr
 | **A chatbot** | Give Claude, ChatGPT or Gemini your topic and [this prompt](prompts/spec-generator.copy-paste.md). Save the response as a JSON file. Your topic goes to that service; everything else stays local. |
 | **Your own script** | Edit an [example JSON file](scripts/specs/) to specify each line, shot, motion and transition. |
 
-<!-- GALLERY 4 — From script to video. Remove this line and the closing one below once the file exists in docs/assets/
 <p align="center">
-  <img src="docs/assets/script-to-video.gif" alt="A short script, its generated images and the finished video" width="100%">
+  <img src="docs/assets/script-to-video.gif" alt="A video assembled from six generated images, with motion and fades, shown at double speed" width="100%">
 </p>
-<p align="center"><em>From script to video. A short script, the images made for it, and the assembled video.</em></p>
-END GALLERY 4 -->
+<p align="center"><em>From script to video. Six generated images, assembled with motion and fades from <a href="scripts/specs/example-project-intro-en.json">one spec file</a>. Shown at double speed; the video itself has a cloned voice and captions.</em></p>
 
 **Before you start** · You can explore the API with Node.js 22 or later alone. Real images and videos need Docker and an NVIDIA GPU; the project was developed on a laptop with 8 GB of video memory. The models run locally once they are downloaded. Check the [model licenses](#model-licenses) before commercial use, especially XTTS-v2 and InstantID.
 
@@ -120,12 +114,17 @@ END GALLERY 4 -->
 
 ### Setup
 
-From the repository root, install dependencies with Node.js 22 or later. If you already have a `.env` file, keep it.
+From the repository root, install dependencies with Node.js 22 or later and build the packages. If you already have a `.env` file, keep it.
 
 ```bash
 npm install
+npm run build
 test -f .env || cp .env.example .env
 ```
+
+The app does not start without the build. Run `npm run build` again after you update the code.
+
+Check your version with `node --version`. With an older Node.js, `npm run dev:all` fails with `node: bad option: --env-file`. If you use nvm, run `nvm use` in each new terminal: the `.nvmrc` file selects Node.js 22.
 
 #### Explore the API without models
 
@@ -139,7 +138,7 @@ In a second terminal, check that the API is running.
 curl http://localhost:3000/healthz
 ```
 
-This mode uses placeholder providers and keeps everything in memory. It runs the whole workflow but produces no real video. Stop the dev server before switching to local models.
+This mode uses placeholder providers and keeps everything in memory. It runs the whole workflow but produces no real video, so the video scripts end with `subtitle failed` and `mp4 not found`. That is expected here. Stop the dev server before switching to local models.
 
 #### Configure local models
 
@@ -155,6 +154,8 @@ infra/comfyui/scripts/sync-models.sh
 infra/xtts/scripts/start.sh
 (cd infra/comfyui && docker compose restart)
 ```
+
+`sync-models.sh` downloads every model in [the manifest](infra/comfyui/manifest/models.tsv). The total size depends on which models it lists and on their versions. Only `sd_xl_base_1.0.safetensors` is needed to generate an image; the others serve the refiner and the face options.
 
 **2. Set these values in `.env`.** Change the lines that already exist instead of adding them twice:
 
@@ -177,11 +178,23 @@ IMAGE_DEFAULT_VENDOR=local-comfy
 
 LOCAL_VOICE_PROVIDER_ENABLED=true
 XTTS_BASE_URL=http://localhost:8020
+XTTS_SPEAKERS_DIR=/absolute/path/to/studio-media-factory/infra/xtts/speakers
+XTTS_TIMEOUT_MS=300000
 VOICE_DEFAULT_VENDOR=local-xtts
 
 EDITING_DEFAULT_VENDOR=local-ffmpeg
 SUBTITLE_DEFAULT_VENDOR=local-ffmpeg-subtitle
 ```
+
+`SERVICE_NAME=all` runs the API and the workers in one process. `npm run dev:all` does the same whatever the value is, so this line only matters if you start the API with `npm run dev:api`.
+
+`POSTGRES_PASSWORD` is the password Postgres sets when it first creates the database, and `DATABASE_URL` is how the app connects, so the password must be the same in both. `infra/postgres/scripts/start.sh` reads `POSTGRES_PASSWORD` from `.env`. To use another password, change both lines before you run that script for the first time; after that, the database keeps the password it was created with.
+
+`XTTS_SPEAKERS_DIR` is the folder where the app saves each voice sample so that XTTS can find it. Write the absolute path of `infra/xtts/speakers` in your copy of the repository. Without this line, cloning a voice fails.
+
+`XTTS_TIMEOUT_MS` is how long the app waits for each piece of narration, in milliseconds. The default is 60000. XTTS runs on the CPU by default, and there one piece can take longer than that. It takes longer still while images are generated at the same time: in one test video a single piece was still not ready after 180 seconds. When the time runs out, the app starts the narration again.
+
+Leave `VIDEO_DEFAULT_VENDOR`, `LIPSYNC_DEFAULT_VENDOR` and `ANALYTICS_DEFAULT_VENDOR` on `mock`. There is no real video provider (videos are animated stills), lip-sync is one of the optional features below, and analytics is still a placeholder.
 
 **3. Create the tables and start the app:**
 
@@ -196,11 +209,51 @@ Each one is off until you set it up.
 
 | Feature | What to do |
 | --- | --- |
-| Same face in every image | Set the IP-Adapter or InstantID values in `.env`. Without them, the reference photos are ignored. See the [image guide](docs/setup/improving-image-generation-quality.md). |
-| Word-by-word captions | Run `infra/whisper/scripts/start.sh`, then set `LOCAL_WHISPER_PROVIDER_ENABLED=true` and `WHISPER_BASE_URL=http://localhost:8022`. The default model is English only. |
-| Background music | Add tracks and their tags as described in [infra/music](infra/music/README.md), then set `MUSIC_LIBRARY_DIR` and `MUSIC_DEFAULT_VENDOR=local-music-library`. |
+| Same face in every image | Set the InstantID values in `.env`. Without them, the reference photos are ignored. The first image made with InstantID downloads one more face model (about 280 MB) and fails until you move its files up one folder: see step 2 of [InstantID in the image guide](docs/setup/improving-image-generation-quality.md#12--instantid--implemented). IP-Adapter is the alternative, but it only uses photos saved with role `body` or `any`, and `create-persona.sh` saves them with role `face`. See the [image guide](docs/setup/improving-image-generation-quality.md). |
+| Sharper images | Set `COMFYUI_PROFILE=premium`, `COMFYUI_REFINER_MODEL`, `COMFYUI_HIRESFIX_ENABLED` or `COMFYUI_FACEDETAILER_ENABLED` in `.env`. Each one makes an image slower. With several at once, an image can take longer than the 5 minutes the app waits for ComfyUI, and then it is not saved: see "When an image takes too long" under Image options. See [Image options](#image-options) and the [image guide](docs/setup/improving-image-generation-quality.md). |
+| Word-by-word captions | Run `infra/whisper/scripts/start.sh`, then set `LOCAL_WHISPER_PROVIDER_ENABLED=true` and `WHISPER_BASE_URL=http://localhost:8022`. The default model is English only. See [infra/whisper](infra/whisper/README.md). |
+| Background music | Create `infra/music/library`, add tracks and their tags as described in [infra/music](infra/music/README.md), then set `MUSIC_LIBRARY_DIR` and `MUSIC_DEFAULT_VENDOR=local-music-library`. |
 | Even voice loudness | Set `VOICE_POSTPROCESS_ENABLED=true`. |
 | Lip-sync (beta) | See [infra/lipsync](infra/lipsync/README.md). |
+
+### Your first image
+
+This is the shortest test that the local models work. It needs the setup above, with the app running (`npm run dev:all`). Open a second terminal at the repository root.
+
+**1. Write one prompt in a file:**
+
+```bash
+mkdir -p data
+echo 'a quiet mountain lake at sunrise, mist over the water' > data/prompts.txt
+```
+
+The `data/` folder is ignored by git, so your own files stay out of the repository.
+
+**2. Send it:**
+
+```bash
+./scripts/run-batch.sh data/prompts.txt 60 scenery
+```
+
+The script creates a persona named `scenery`, sends the prompt and waits 60 seconds. The image is made in the background, so it can finish after the script ends. The first image takes longer, because ComfyUI has to load the model.
+
+For each image, the terminal that runs the app prints a line with the message `ComfyUI: generating image`, the model and the profile.
+
+**3. Watch it in ComfyUI.** ComfyUI has its own web page. Open `http://localhost:8188` in a browser to see the queue. Each finished image appears in its Media Assets panel, under Generated.
+
+That page also offers workflow templates. The app does not use them: it builds its own workflow. The templates marked "API" call paid cloud services and do not run on your machine.
+
+**4. Find the file.** The image is saved in two places:
+
+- `infra/comfyui/output/`, with a name that starts with `aivg_`. This is the file ComfyUI wrote.
+- The folder you set in `LOCAL_ASSET_STORAGE_PATH`, under `tenants/<tenant>/personas/<persona id>/<run id>/image/`. This is the copy the app keeps and the API lists.
+
+```bash
+ls infra/comfyui/output/
+find /absolute/path/for/your/videos -name '*.png'
+```
+
+The next section explains the script, the API request and the image options.
 
 ### Images and characters
 
@@ -211,10 +264,32 @@ Every image belongs to a persona, which here is just a named profile. A persona 
 **Many images from a file of prompts.** One prompt per line. The script creates the persona if it does not exist.
 
 ```bash
-./scripts/run-batch.sh prompts.txt 20 mara
+./scripts/run-batch.sh data/prompts.txt 20 scenery
 ```
 
-**One request through the API.** `personaId` comes from `GET /api/v1/personas`.
+The arguments are the prompt file, the pause in seconds between prompts, and the persona handle. Images are made one at a time, so use a pause about as long as one image takes on your machine. A persona with reference images needs a longer pause: with InstantID, the higher resolution pass and the face detail pass, one image can take several minutes. The script makes one vertical (`9:16`) image per prompt.
+
+To get another format, add it as a fourth argument: `9:16`, `1:1`, `16:9`, `4:5` or `2:3`.
+
+```bash
+./scripts/run-batch.sh data/prompts.txt 20 scenery 2:3
+```
+
+To give one prompt its own negative prompt, write it after ` --neg ` on the same line. It replaces the default negative prompt for that image. A line without it uses the default.
+
+```text
+a red fox standing in fresh snow, soft overcast light --neg people, text, watermark
+a quiet mountain lake at sunrise, mist over the water
+```
+
+A persona created this way has no voice, and `create-persona.sh` cannot add one later. For a character you also want in videos, create the persona first as shown in [Run a video](#run-a-video), then pass its handle here.
+
+**One request through the API.** List your personas to get the `personaId`:
+
+```bash
+curl -s http://localhost:3000/api/v1/personas \
+  -H 'Authorization: Bearer default:admin,operator' | jq -r '.items[] | "\(.handle)  \(.id)"'
+```
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/assets/image \
@@ -223,7 +298,20 @@ curl -X POST http://localhost:3000/api/v1/assets/image \
   -d '{"personaId":"<id>","prompt":"portrait of a travel photographer in a studio, soft light","aspect":"4:5","count":4,"seed":42}'
 ```
 
-**Keep the same face.** Pick the image you like and save it as the reference of the persona. With IP-Adapter or InstantID set up, later images keep that face.
+Add `"negativePrompt":"…"` to the request to replace the default negative prompt for those images.
+
+The response is `{"jobId":"…","pipelineRunId":"…"}`. The images are made in the background. Use the `pipelineRunId` to follow the job and list its images:
+
+```bash
+curl -s http://localhost:3000/api/v1/render-jobs/<pipelineRunId> \
+  -H 'Authorization: Bearer default:admin,operator'
+curl -s "http://localhost:3000/api/v1/assets?pipelineRunId=<pipelineRunId>" \
+  -H 'Authorization: Bearer default:admin,operator' | jq -r '.items[].storagePath'
+```
+
+**Find the images.** Each `storagePath` is relative to `LOCAL_ASSET_STORAGE_PATH`, in the form `tenants/<tenant>/personas/<persona id>/<run id>/image/`.
+
+**Keep the same face.** Pick the image you like and save it as the reference of the persona. With InstantID set up, later images keep that face. IP-Adapter ignores an image saved with role `face`: if you use IP-Adapter, send `"roles":["any"]` instead.
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/personas/<id>/visual-identity-from-paths \
@@ -232,37 +320,140 @@ curl -X POST http://localhost:3000/api/v1/personas/<id>/visual-identity-from-pat
   -d '{"paths":["/absolute/path/to/the-image.png"],"roles":["face"]}'
 ```
 
+Choose the reference with its framing in mind. InstantID repeats the position and the size of the face of the reference in every image: a tight portrait gives close-ups, and a reference where the face is smaller gives wider shots with less detail in the face. Saving a new reference replaces the one before. See "When every image is a close-up" under [Image options](#image-options).
+
+The four images at the top of this page are one persona with one reference image, in four prompts.
+
+<p align="center">
+  <img src="docs/assets/invented-people.jpg" alt="Four different invented people in four scenes" width="100%">
+</p>
+<p align="center"><em>Invented people. Four different people, none of them real, made with a persona that has no reference image.</em></p>
+
 #### Image options
 
 | Option | Status | How |
 | --- | --- | --- |
 | Image from a text description | Available | Prompt in the request |
-| Format | Available | `9:16`, `1:1`, `16:9` or `4:5` in the request. Images are generated at sizes SDXL handles well, such as 832×1024 for `4:5` |
+| Format | Available | `9:16`, `1:1`, `16:9`, `4:5` or `2:3` in the request, or as the fourth argument of `run-batch.sh`. Images are generated at sizes SDXL handles well: 768×1344, 1024×1024, 1344×768, 832×1024 and 832×1216, in that order. The higher resolution pass makes them larger |
 | Number of images and seed | Available | `count` from 1 to 8, and `seed`, in the request |
 | Another SDXL model | Needs configuration | `COMFYUI_MODEL` and `COMFYUI_PROFILE` (`sdxl`, `premium` or `turbo`) |
+| Steps, CFG, sampler and scheduler | Needs configuration | `COMFYUI_STEPS`, `COMFYUI_CFG`, `COMFYUI_SAMPLER` and `COMFYUI_SCHEDULER`. Each one replaces the value of the profile |
 | SDXL refiner | Needs configuration | `COMFYUI_REFINER_MODEL` |
 | One LoRA | Needs configuration | `COMFYUI_LORA` and `COMFYUI_LORA_STRENGTH`. It applies to every image, not to one persona. Training a LoRA is not part of this project |
-| Negative prompt | Needs configuration | `COMFYUI_NEGATIVE_PROMPT`, for every image |
-| Same face from reference images | Needs configuration | IP-Adapter uses all the reference images; InstantID uses one |
-| Face detail pass | Needs configuration | `COMFYUI_FACEDETAILER_ENABLED`. Requires InstantID |
+| Negative prompt | Available | `COMFYUI_NEGATIVE_PROMPT` sets the default for every image you request on its own (`run-batch.sh` or the image request). To use another one for a single image, send `negativePrompt` in the request, or write it after ` --neg ` on a line of the prompt file. It replaces the default; it is not added to it. The images of a video use a fixed negative prompt instead |
+| Same face from reference images | Needs configuration | IP-Adapter uses every reference image with role `body` or `any`; InstantID uses one, with role `face` or `any` |
+| Face detail pass | Needs configuration | `COMFYUI_FACEDETAILER_ENABLED`. It finds each face in the finished image and makes it again with more detail. It works with or without reference images: with InstantID and a persona that has a reference image, the face keeps the identity of the persona; without them, the same face gets more detail. An image with no face is left as it is |
 | Higher resolution pass | Needs configuration | `COMFYUI_HIRESFIX_ENABLED` |
 | Check that a face matches its persona | Placeholder | Always passes |
 | Your own ComfyUI workflow file | Not supported | The workflow is built in code, in [comfyui-image.ts](packages/providers/src/local/comfyui-image.ts) |
 
 How real a face looks depends on the model you load. The [image guide](docs/setup/improving-image-generation-quality.md) explains each option.
 
+**Use the settings a model recommends.** The page of a model often lists the steps, CFG, sampler and scheduler that work best with it. A profile sets all four. To change one, set its own value in `.env` and restart the app:
+
+```bash
+COMFYUI_STEPS=30
+COMFYUI_CFG=3.5
+COMFYUI_SAMPLER=dpmpp_2m_sde
+COMFYUI_SCHEDULER=karras
+```
+
+The sampler and the scheduler use the names ComfyUI knows, which differ from the names on most model pages: "DPM++ 2M SDE" is `dpmpp_2m_sde`. ComfyUI rejects the image when it does not know a name. List the valid names while ComfyUI is running:
+
+```bash
+curl -s http://127.0.0.1:8188/object_info/KSampler \
+  | jq '.KSampler.input.required | {samplers: .sampler_name[0], schedulers: .scheduler[0]}'
+```
+
+**Check which model is used.** Look at the terminal that runs the app:
+
+- When the app starts, it prints one line with the message `image provider: ComfyUI settings`. The line has the model, the profile, the steps, CFG, sampler and scheduler, the refiner, the LoRA, and whether InstantID, IP-Adapter, the higher resolution pass and the face detail pass are set up. Use it to check a change in `.env` right after a restart.
+- For each image, it prints one line with the message `ComfyUI: generating image` and what that image uses.
+
+When an image is finished, its model is also written to `tmp/model-calls.jsonl`. The time in that file is UTC:
+
+```bash
+grep '"capability":"image"' tmp/model-calls.jsonl | tail -1 | jq -c '{ts, model, latencyMs}'
+```
+
+**When an image takes too long.** The app waits 5 minutes for ComfyUI to finish an image. InstantID, the higher resolution pass and the face detail pass together can take longer: on the 8 GB laptop this project was developed on, one image with all three at 30 steps took about 11 minutes. When the wait ends, the app asks for the same image again. ComfyUI still finishes the first one, but the app does not save it, so the file is only in `infra/comfyui/output/`.
+
+Check the last image call:
+
+```bash
+grep '"capability":"image"' tmp/model-calls.jsonl | tail -1 | jq -c '{ts, latencyMs, error: .error.message}'
+```
+
+The error `ComfyUI poll timeout after 300000ms` means the wait ended. Set a longer wait in `.env`, in milliseconds, and restart the app. This one is 20 minutes:
+
+```bash
+COMFYUI_TIMEOUT_MS=1200000
+```
+
+To make each image faster instead, find the slowest pass and turn it off. The ComfyUI log has the time of each pass:
+
+```bash
+docker logs --tail 200 aivg-comfyui 2>&1 | tr '\r' '\n' | grep -E '100%\||Prompt executed|Requested to load'
+```
+
+Each pass prints its line twice, with the number of steps, the time it took and the seconds per step:
+
+```text
+100%|██████████| 30/30 [00:54<00:00,  1.83s/it]
+100%|██████████| 18/18 [02:52<00:00,  9.59s/it]
+100%|██████████| 30/30 [04:38<00:00,  9.29s/it]
+[INFO] Prompt executed in 00:10:55
+```
+
+- The first line with all the steps (`30/30` here) is the base image.
+- The line with fewer steps (`18/18`, 60% of them) is the higher resolution pass.
+- A second line with all the steps is the face detail pass.
+- `Prompt executed in` is the total for one image.
+
+**When every image is a close-up.** InstantID copies two things from the reference image: the features of the face, and where the face is and how large. With a reference that is a tight portrait, each new image puts the face at the same size, so the prompt has no room for the body or the scene. Two values in `.env` loosen this. Restart the app after you change them:
+
+```bash
+COMFYUI_INSTANTID_CN_STRENGTH=0.4
+COMFYUI_INSTANTID_END_AT=0.5
+```
+
+- `COMFYUI_INSTANTID_CN_STRENGTH` is how strongly the position and size of the face are copied. The default is 0.65.
+- `COMFYUI_INSTANTID_END_AT` is the part of the steps where InstantID is active. The default is 1.0, which is all of them.
+
+Lower values give the prompt more freedom and a face that matches less. The face detail pass makes the face again at the end, so it gets some of the match back.
+
+**Two warnings from ComfyUI you can ignore.** With InstantID, the ComfyUI log prints `onnxruntime is not built with CUDA 12.x support` and `Specified provider 'CUDAExecutionProvider' is not in available provider names`. They mean that InsightFace, which finds the face in the reference image, runs on the CPU. The images are not affected. The samplers with `sde` in the name also print `Should have tb<=t1`, which is a rounding message.
+
 ### Run a video
 
-In a second terminal, use the same storage path you set in `.env`. Replace the sample paths with your own files. Only use a face and voice you have permission to use.
+Run these commands in a second terminal, from the repository folder. Replace the sample paths with your own files. Only use a face and voice you have permission to use.
 
 **1. Create a reusable persona.**
 
 ```bash
-export LOCAL_ASSET_STORAGE_PATH=/absolute/path/for/your/videos
 LANG_CODE=en ./scripts/create-persona.sh mara "Mara" /path/to/face.jpg /path/to/voice.wav "travel"
 ```
 
-Set `LANG_CODE` to the recording language, such as `es` for Spanish.
+The arguments are the handle, the display name, the face photo, the voice recording, and the persona's niche. The niche is a topic tag and is optional. Set `LANG_CODE` to the recording language, such as `es` for Spanish.
+
+- **Face:** a photo, or an image you made with the app. For several photos of the same face, separate the paths with commas.
+- **Voice:** 10–30 seconds of clean speech from one speaker, with no music or background noise, as a mono WAV file at 22050 Hz. Convert any recording with ffmpeg:
+
+  ```bash
+  ffmpeg -i recording.m4a -ar 22050 -ac 1 voice.wav
+  ```
+
+  [infra/xtts](infra/xtts/README.md) explains what makes a good sample.
+
+The handle must be new. If a persona with that handle exists, the script stops with `could not create the persona`.
+
+The script needs both files. To add a voice to a persona that has none, call the API. `GET /api/v1/personas` lists the persona ids.
+
+```bash
+curl -s -X POST -H 'Authorization: Bearer default:admin,operator' -H 'content-type: application/json' \
+  http://localhost:3000/api/v1/personas/<personaId>/voice-profile-from-path \
+  -d '{"path":"/absolute/path/to/voice.wav","language":"en"}'
+```
 
 **2. Choose one input.**
 
@@ -284,17 +475,49 @@ Videos made from a topic show the persona on screen. For a video with no charact
 
 Motion, fades, caption style, music and visual style are set in the spec file. [scripts/specs](scripts/specs/README.md) documents every field, and `example-full-quality-en.json` uses all of them.
 
-For a batch, put one topic per line in `topics.txt` and run `./scripts/batch-videos.sh topics.txt mara`.
+For a batch, put one topic per line in `data/themes.txt` and run `./scripts/batch-videos.sh data/themes.txt mara`.
 
-**3. Find the result.** Each script prints the path of the MP4, under `LOCAL_ASSET_STORAGE_PATH`. Check the narration, the face and the caption timing yourself.
+A video takes several minutes. The voice is the slowest step, because XTTS runs on the CPU by default: in one test it needed about 4.5 minutes for 40 seconds of narration. While a script waits on the voice, `infra/xtts/scripts/logs.sh` shows the progress.
+
+**3. Find the result.** Each script prints the path of the MP4. It looks in the folder you set as `LOCAL_ASSET_STORAGE_PATH` in `.env`; you do not need to export the variable in the terminal. Check the narration, the face and the caption timing yourself.
+
+While they run, the scripts that start from a topic print the idea and the script the model wrote (hook, beats and call to action). Every script prints the script id as `SID=…`. To read the script again later:
+
+```bash
+curl -s http://localhost:3000/api/v1/scripts/<scriptId> \
+  -H 'Authorization: Bearer default:admin,operator' | jq '.structure'
+```
 
 The scripts stop there. The API goes further: each finished video gets a review task (`/api/v1/reviews`), and the publishing step refuses a video whose review is pending or rejected. Publishing writes a package for you to post by hand, in the folder set by `MANUAL_EXPORT_DIR`. These steps run in the automated test with placeholder providers. Analytics is still a placeholder.
+
+**4. Review and publish (optional).** Set `MANUAL_EXPORT_DIR` in `.env` and restart the app first. Each command returns an `id` that the next one needs.
+
+```bash
+H='Authorization: Bearer default:admin,operator'
+J='content-type: application/json'
+API=http://localhost:3000/api/v1
+
+# List the pending reviews, then approve the one for your video
+curl -s -H "$H" $API/reviews | jq '.items[] | {id, stage, assetId}'
+curl -s -X POST -H "$H" -H "$J" $API/reviews/<reviewId>/approve -d '{"note":"looks good"}'
+
+# Create a publishing account for the persona (once)
+curl -s -X POST -H "$H" -H "$J" $API/publishing-accounts \
+  -d '{"personaId":"<personaId>","platform":"manual","accountHandle":"mara"}'
+
+# Schedule the reviewed video, then publish it
+curl -s -X POST -H "$H" -H "$J" $API/schedules \
+  -d '{"accountId":"<accountId>","assetId":"<assetId>","caption":"Three days in Patagonia","hashtags":["#travel"],"scheduledFor":"2027-01-15T12:00:00Z"}'
+curl -s -X POST -H "$H" -H "$J" $API/posts -d '{"scheduleId":"<scheduleId>"}'
+```
+
+To reject a review instead, send `{"reason":"..."}` to `$API/reviews/<reviewId>/reject`.
 
 There is a guide for each service in [docs/setup](docs/setup/README.md), and every setting is listed in [docs/configuration](docs/configuration/environment-variables.md).
 
 ### Containers
 
-Every model runs in its own Docker container, published on `127.0.0.1` only. ComfyUI, XTTS and Postgres also drop all Linux capabilities, and ComfyUI and XTTS run as an unprivileged user.
+Every model runs in its own Docker container, published on `127.0.0.1` only. ComfyUI and XTTS also drop all Linux capabilities, and Postgres keeps only the five it needs to manage its data folder. ComfyUI and XTTS run as an unprivileged user.
 
 The application itself runs on your machine with `npm run dev:all`. A container for it is in [infra/app](infra/app/README.md). **It is new and has not been tested yet.**
 
@@ -320,7 +543,7 @@ Each step is a job on a queue. A worker picks it up, calls the provider through 
 
 It is a TypeScript monorepo. `packages/` holds the logic and the adapters, `services/` the API and the workers, and `infra/` one Docker setup per model. [docs/current-state.md](docs/current-state.md) describes it in detail, and the [development log](docs/development-log.md) records each problem and how it was solved.
 
-With `DATABASE_URL` set, personas, scripts, jobs and assets are stored in Postgres. Reviews, schedules and the audit log are kept in memory for now.
+With `DATABASE_URL` set, personas, scripts, jobs and assets are stored in Postgres. Reviews, schedules, the audit log, the cost records and the prompt templates are kept in memory for now.
 
 #### Provider routing
 
@@ -339,12 +562,38 @@ flowchart LR
 
 Today every real provider is local and records a cost of zero. The routing, the caps and the cost records are in place for when you connect a paid service; no paid provider ships with the project. The shell scripts call the HTTP API.
 
+#### What the app records
+
+The app keeps a record of what it does in four places. Run these in a second terminal while the app is running.
+
+| Record | Where | What it has |
+| --- | --- | --- |
+| Model calls | `tmp/model-calls.jsonl` | One line for each call to a provider: the provider, the model, the input with its prompt, the time it took and the error, if any |
+| Image prompts of a video | `tmp/image-prompts.jsonl` | One line for each image of a video: the scene from the script and the final prompt sent to the image model. An image you request on its own is not written here; its prompt is in the model calls |
+| Audit log | `GET /api/v1/audit` | One entry when an asset is generated and one when it is checked. Needs the `admin` role |
+| Costs | `GET /api/v1/costs/summary` and `/costs/records` | One record for each call, and the total for the last 30 days |
+
+```bash
+tail -1 tmp/model-calls.jsonl | jq '{ts, capability, vendor, model, latencyMs}'
+tail -1 tmp/image-prompts.jsonl | jq '{ts, scene, finalPrompt}'
+curl -s http://localhost:3000/api/v1/audit \
+  -H 'Authorization: Bearer default:admin' | jq '.items[-3:]'
+curl -s http://localhost:3000/api/v1/costs/summary \
+  -H 'Authorization: Bearer default:admin,operator'
+```
+
+The limits today:
+
+- The two files stay on disk. The audit log and the cost records are kept in memory, so they are empty after each restart.
+- The total cost is always zero, because every real provider is local.
+- The state of a job is in `GET /api/v1/render-jobs/<pipelineRunId>`, and the terminal that runs the app prints its log. There are no metrics, traces or alerts.
+
 ### AI implementation map
 
 | What | Where |
 | --- | --- |
 | A prompt that turns a topic into a complete video spec: narration, shots, style, music and captions | [prompts/spec-generator.system.md](prompts/spec-generator.system.md) |
-| Prompts as versioned artifacts: each change gets a new version by content hash, and variables are validated | [packages/prompts/src/registry.ts](packages/prompts/src/registry.ts) |
+| Prompt templates with versions, a status for each version and validated variables. They are kept in memory for now, so each start creates them again as version 1.0.0 | [packages/prompts/src/registry.ts](packages/prompts/src/registry.ts) |
 | The prompts the application runs for ideas, scripts and image descriptions | [packages/prompts/src/seed.ts](packages/prompts/src/seed.ts) |
 | Recovering usable output when a small model returns malformed JSON | [services/worker/src/workers/script.ts](services/worker/src/workers/script.ts) |
 | Keeping the same face across images, built as a ComfyUI workflow in code | [packages/providers/src/local/comfyui-image.ts](packages/providers/src/local/comfyui-image.ts) |
@@ -352,9 +601,10 @@ Today every real provider is local and records a cost of zero. The routing, the 
 
 ### Known limits
 
-- Image generation is the part used the most. Assembly into an mp4 was tested with sample images and audio. A complete run with all the models, from topic to finished video, is still to be verified.
+- Image generation is the part used the most. The complete run with local models, from topic to finished video, was tested with short videos, under a minute each: two from a topic, with one image each, and one from a spec file, with six images. Longer videos are still to be verified.
 - It is built for local use. The login is a development placeholder, so do not expose the API to the internet.
 - The job queue lives in memory. Pending jobs are lost when the app stops.
+- Prompt versions live in memory too. Each start creates every template again as version 1.0.0, and the version used for a result is not recorded.
 - The check that a face matches its persona is a placeholder that always passes.
 - Automatic content checks are not implemented. Review every video before you publish it.
 - Lip-sync failed about half the time during development, on CPU. That figure comes from the development notes, not from a measured test.
@@ -390,6 +640,7 @@ Read each license before you use a model in your own work.
 - A lip-sync model that works reliably.
 - Generated footage, using a rented GPU.
 - A web interface.
+- Store prompt versions in Postgres, and record which version produced each result.
 
 This is a personal project, shared as is. Feel free to fork it.
 

@@ -41,7 +41,8 @@ const SEEDS: SeedSpec[] = [
     description: 'Generate short-form content ideas for a persona.',
     systemPrompt:
       'You produce content ideas for short vertical video. ' +
-      'Output ONLY a JSON array of objects { "title": string, "summary": string, "themes": string[] }. ' +
+      'Output ONLY a JSON object of the form { "items": [ { "title": string, "summary": string, "themes": string[] } ] }, ' +
+      'with one entry in "items" for each idea. ' +
       'No markdown, no extra keys. Title and summary must be in the requested language.',
     userTemplate:
       'Language: {{language}}\n' +

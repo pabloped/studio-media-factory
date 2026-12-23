@@ -8,7 +8,7 @@ if ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "[start] Building XTTS image (first run: ~10 min — installs PyTorch 2.1 cu118, TTS 0.22, DeepSpeed)…"
+echo "[start] Building XTTS image (first run: ~10 min — installs PyTorch 2.1 cu118, TTS 0.22)…"
 docker compose build
 
 echo "[start] Starting XTTS-v2 (first run also downloads ~2 GB of model weights)…"

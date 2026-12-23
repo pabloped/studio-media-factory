@@ -37,6 +37,15 @@ documents **the manual procedures** an operator runs once.
 |---|---|
 | [Local lipsync (Wav2Lip)](local-lipsync-wav2lip.md) | Image + audio → mp4 of the persona's face talking. Wav2Lip in a CPU-mode container; ~30–90 s per 5 s clip. License caveat: weights are non-commercial — guide covers the swap to D-ID / HeyGen / MuseTalk. **Currently unstable on CPU**; works as a best-effort stage that doesn't block the rest of the pipeline. |
 
+## Captions and music
+
+These two have no guide in this folder. Their README is the guide.
+
+| Guide | When to use |
+|---|---|
+| [Word-by-word captions (whisper.cpp)](../../infra/whisper/README.md) | Captions that light up each word as it is spoken. whisper.cpp in a CPU-mode container; the default model is English only. |
+| [Background music library](../../infra/music/README.md) | Mix one of your own tagged tracks under the voice, picked by the `musicMood` of each video. |
+
 ## Conventions
 
 If you add a new guide:

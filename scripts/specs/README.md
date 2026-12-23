@@ -15,7 +15,7 @@ Run any of them with:
 ```jsonc
 {
   "personaHandle": "mara",            // persona handle for voice clone
-  "durationTargetSec": 180,           // total — composite trims to audio
+  "durationTargetSec": 180,           // target length. The video ends when the narration or the shots end, whichever comes first
   "ideaTitle": "Title for browse UI", // operator-defined; not used in video
   "ideaSummary": "...",               // optional; for browse only
   "ideaThemes": ["tag1", "tag2"],     // optional; for browse only
@@ -29,19 +29,31 @@ Run any of them with:
     "cta": "Closing call to action.",
 
     // Output format
-    "aspect": "16:9",          // "9:16" (Shorts) | "16:9" (YouTube) | "1:1"
+    "aspect": "16:9",          // "9:16" (Shorts, default) | "16:9" (YouTube) | "1:1"
     "useIdentity": false,      // false = pure SDXL B-roll (no persona face)
-                               // true  = InstantID locks persona's face on every shot
+                               // true  = the persona's face on every shot (default)
+    "language": "en",          // narration language. Default: the language of the persona's voice
 
-    // Optional. Picks a track from your music library, if one is set up
+    // Image quality. All optional
+    "stylePreference": "clean flat vector illustration", // one visual style for every shot
+    "elaborateImagePrompts": true,  // the local LLM expands each imagePrompt. Default false
+    "refineImages": true,           // a second pass cleans each image; slower. Default false
+
+    // Captions. "classic" (default) | "tiktok-yellow" | "tiktok-cyan" | "tiktok-green" | "none"
+    // The three tiktok styles are word by word and need the whisper service
+    "captionStyle": "classic",
+
+    // Music. Optional. Picks a track from your music library, if one is set up
     "musicMood": "modern electronic, upbeat tech",
+    "musicVolume": 0.15,       // 0 to 1, relative to the voice. Default 0.15
 
-    // The visual timeline. Sum of durationSec ≈ narration audio length.
+    // The visual timeline. Make the sum of durationSec a few seconds longer than the narration.
     "shots": [
       {
-        "order": 0,
+        "order": 0,             // starts at 0, no gaps
         "imagePrompt": "Full SDXL prompt — scene, lighting, framing, style.",
-        "durationSec": 8,
+        "durationSec": 8,       // 0.5 to 60
+        "motion": "zoom-in",    // "static" (default) | "zoom-in" | "zoom-out" | "pan-left" | "pan-right"
         "transitionIn": "cut"   // "cut" (default) | "fade" (needs ffmpeg 4.3 or later)
       },
       // ...
@@ -49,6 +61,10 @@ Run any of them with:
   }
 }
 ```
+
+Required: `personaHandle`, `durationTargetSec` (5 to 1800), `ideaTitle`, and `hook`, `beats` and `cta` inside `structure`. Everything else is optional. An unknown field makes the import fail.
+
+The persona named in `personaHandle` must exist and have a voice. The examples use `mara`; create it with `create-persona.sh` or change the handle.
 
 ## Provided examples
 
@@ -59,14 +75,28 @@ Run any of them with:
 | `example-talking-head-es.json` | Persona habla, modo Shorts | 9:16 | true (mara face every shot) | mara |
 | `example-full-quality-en.json` | Why Rust is taking over backend, with every quality option on: motion, fades, music, word-by-word captions | 16:9 | false (B-roll only) | mara (voice only) |
 | `example-generated-en.json` | Agent observability, 3 minutes. Written by an LLM with the spec generator in [`prompts/`](../../prompts/README.md), not by hand | 16:9 | false (B-roll only) | mara (voice only) |
-| `vid-2.json` | A short 18-second test, also from the spec generator | 16:9 | false (B-roll only) | mara (voice only) |
+| `vid-2.json` | A short test of about 40 seconds, also from the spec generator | 16:9 | false (B-roll only) | mara (voice only) |
+| `example-project-intro-en.json` | What this project is, in about 40 seconds and six images, with fades between them | 16:9 | false (B-roll only) | mara (voice only) |
 
 ## Tips for writing your own
 
 1. **Narration first**. Write `hook + beats + cta` as if reading them out loud.
-   Count words: ~150 words/min. So 180 s ≈ 450 words across hook+beats+cta.
+   Count words: 130 words a minute, a little over 2 words a second. The pace
+   changes from one run to the next: the example voice read 108 words in 49
+   seconds in one run (132 words a minute) and 99 words in 40 seconds in the
+   next (150). It also depends on the cloned voice. Count with 130, the slow
+   end, so that the narration is not cut. So 180 s ≈ 390 words across
+   hook+beats+cta.
 
-2. **Then shots**. One shot = one image. Sum of `durationSec` ≈ narration length.
+2. **Then shots**. One shot = one image. Make the shots last a few seconds
+   longer than the narration:
+   - The video ends when the narration or the shots end, whichever comes
+     first. When the narration is longer than the shots, its last sentences
+     are cut, with no warning. When it is shorter, the last shot is cut short.
+   - Each `"transitionIn": "fade"` takes half a second from the total. Six
+     shots that add up to 45 s, with five fades, give a video of 42.5 s.
+   - After the first run, compare the length of the `.wav` in the `voice`
+     folder of the run with the length of the mp4, and adjust.
    For tech: 6-12 shots over 3 min works (avg 15-30 s each so the eye can read).
    For dynamic content: 15-25 shots over 3 min (faster cuts).
 
@@ -85,5 +115,5 @@ Run any of them with:
    - "outdoor cafe, warm golden hour, casual setting"
    - SDXL renders the persona's face into each via InstantID.
 
-6. **Iterate cheap**: comment-out shots with `"_disabled": true` in JSON to skip them
-   between iterations (TODO — not implemented; today: edit shots array).
+6. **Iterate cheap**: to skip a shot between iterations, remove it from the
+   `shots` array and renumber `order`.

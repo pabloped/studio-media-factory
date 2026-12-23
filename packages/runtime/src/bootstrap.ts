@@ -166,50 +166,56 @@ function registerProviders(
   registry.register(storage);
 
   if (config.LOCAL_IMAGE_PROVIDER_ENABLED && config.COMFYUI_BASE_URL) {
-    registry.register(
-      new LocalComfyImageProvider({
-        baseUrl: config.COMFYUI_BASE_URL,
-        ...(config.COMFYUI_MODEL !== undefined && { model: config.COMFYUI_MODEL }),
-        profile: config.COMFYUI_PROFILE,
-        ...(config.COMFYUI_NEGATIVE_PROMPT !== undefined && {
-          defaultNegativePrompt: config.COMFYUI_NEGATIVE_PROMPT,
-        }),
-        ...(config.COMFYUI_REFINER_MODEL !== undefined && {
-          refinerModel: config.COMFYUI_REFINER_MODEL,
-        }),
-        refinerRatio: config.COMFYUI_REFINER_RATIO,
-        ...(config.COMFYUI_LORA !== undefined && { lora: config.COMFYUI_LORA }),
-        loraStrength: config.COMFYUI_LORA_STRENGTH,
-        ...(config.COMFYUI_IPADAPTER_MODEL !== undefined && {
-          ipadapterModel: config.COMFYUI_IPADAPTER_MODEL,
-        }),
-        ...(config.COMFYUI_CLIP_VISION_MODEL !== undefined && {
-          clipVisionModel: config.COMFYUI_CLIP_VISION_MODEL,
-        }),
-        ipadapterWeight: config.COMFYUI_IPADAPTER_WEIGHT,
-        ...(config.COMFYUI_INSTANTID_MODEL !== undefined && {
-          instantidModel: config.COMFYUI_INSTANTID_MODEL,
-        }),
-        ...(config.COMFYUI_INSTANTID_CONTROLNET !== undefined && {
-          instantidControlNet: config.COMFYUI_INSTANTID_CONTROLNET,
-        }),
-        instantidWeight: config.COMFYUI_INSTANTID_WEIGHT,
-        instantidCnStrength: config.COMFYUI_INSTANTID_CN_STRENGTH,
-        instantidEndAt: config.COMFYUI_INSTANTID_END_AT,
-        facedetailerEnabled: config.COMFYUI_FACEDETAILER_ENABLED,
-        facedetailerBboxModel: config.COMFYUI_FACEDETAILER_BBOX_MODEL,
-        facedetailerSamModel: config.COMFYUI_FACEDETAILER_SAM_MODEL,
-        facedetailerDenoise: config.COMFYUI_FACEDETAILER_DENOISE,
-        ...(config.COMFYUI_FACEDETAILER_WILDCARD !== undefined && {
-          facedetailerWildcard: config.COMFYUI_FACEDETAILER_WILDCARD,
-        }),
-        hiresfixEnabled: config.COMFYUI_HIRESFIX_ENABLED,
-        hiresfixScale: config.COMFYUI_HIRESFIX_SCALE,
-        hiresfixDenoise: config.COMFYUI_HIRESFIX_DENOISE,
-        timeoutMs: config.COMFYUI_TIMEOUT_MS,
-        logger,
+    const comfyImage = new LocalComfyImageProvider({
+      baseUrl: config.COMFYUI_BASE_URL,
+      ...(config.COMFYUI_MODEL !== undefined && { model: config.COMFYUI_MODEL }),
+      profile: config.COMFYUI_PROFILE,
+      ...(config.COMFYUI_STEPS !== undefined && { steps: config.COMFYUI_STEPS }),
+      ...(config.COMFYUI_CFG !== undefined && { cfg: config.COMFYUI_CFG }),
+      ...(config.COMFYUI_SAMPLER !== undefined && { sampler: config.COMFYUI_SAMPLER }),
+      ...(config.COMFYUI_SCHEDULER !== undefined && { scheduler: config.COMFYUI_SCHEDULER }),
+      ...(config.COMFYUI_NEGATIVE_PROMPT !== undefined && {
+        defaultNegativePrompt: config.COMFYUI_NEGATIVE_PROMPT,
       }),
-    );
+      ...(config.COMFYUI_REFINER_MODEL !== undefined && {
+        refinerModel: config.COMFYUI_REFINER_MODEL,
+      }),
+      refinerRatio: config.COMFYUI_REFINER_RATIO,
+      ...(config.COMFYUI_LORA !== undefined && { lora: config.COMFYUI_LORA }),
+      loraStrength: config.COMFYUI_LORA_STRENGTH,
+      ...(config.COMFYUI_IPADAPTER_MODEL !== undefined && {
+        ipadapterModel: config.COMFYUI_IPADAPTER_MODEL,
+      }),
+      ...(config.COMFYUI_CLIP_VISION_MODEL !== undefined && {
+        clipVisionModel: config.COMFYUI_CLIP_VISION_MODEL,
+      }),
+      ipadapterWeight: config.COMFYUI_IPADAPTER_WEIGHT,
+      ...(config.COMFYUI_INSTANTID_MODEL !== undefined && {
+        instantidModel: config.COMFYUI_INSTANTID_MODEL,
+      }),
+      ...(config.COMFYUI_INSTANTID_CONTROLNET !== undefined && {
+        instantidControlNet: config.COMFYUI_INSTANTID_CONTROLNET,
+      }),
+      instantidWeight: config.COMFYUI_INSTANTID_WEIGHT,
+      instantidCnStrength: config.COMFYUI_INSTANTID_CN_STRENGTH,
+      instantidEndAt: config.COMFYUI_INSTANTID_END_AT,
+      facedetailerEnabled: config.COMFYUI_FACEDETAILER_ENABLED,
+      facedetailerBboxModel: config.COMFYUI_FACEDETAILER_BBOX_MODEL,
+      facedetailerSamModel: config.COMFYUI_FACEDETAILER_SAM_MODEL,
+      facedetailerDenoise: config.COMFYUI_FACEDETAILER_DENOISE,
+      ...(config.COMFYUI_FACEDETAILER_WILDCARD !== undefined && {
+        facedetailerWildcard: config.COMFYUI_FACEDETAILER_WILDCARD,
+      }),
+      hiresfixEnabled: config.COMFYUI_HIRESFIX_ENABLED,
+      hiresfixScale: config.COMFYUI_HIRESFIX_SCALE,
+      hiresfixDenoise: config.COMFYUI_HIRESFIX_DENOISE,
+      timeoutMs: config.COMFYUI_TIMEOUT_MS,
+      logger,
+    });
+    registry.register(comfyImage);
+    // Shown once at startup, so a change in .env can be checked without
+    // generating an image.
+    logger.info(comfyImage.settingsSummary(), 'image provider: ComfyUI settings');
   }
 
   if (config.LOCAL_LLM_PROVIDER_ENABLED && config.OLLAMA_BASE_URL) {

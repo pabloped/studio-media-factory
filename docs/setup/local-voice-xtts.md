@@ -1,7 +1,7 @@
 # Local voice generation (XTTS-v2)
 
 Coqui XTTS-v2 ships sandboxed in Docker as the local voice provider.
-It does **zero-shot voice cloning**: upload a 6-30 second WAV sample of
+It does **zero-shot voice cloning**: upload a 10-30 second WAV sample of
 a target speaker, and synthesize unlimited new lines with that voice.
 Adapter:
 [`packages/providers/src/local/xtts-voice.ts`](../../packages/providers/src/local/xtts-voice.ts).
@@ -143,16 +143,26 @@ rm -rf xtts_models/* speakers/* output/*
 
 ## Performance characteristics
 
-On an RTX 4060 Laptop (8 GB):
+**Default setup: CPU.** The container runs XTTS on the CPU and without
+DeepSpeed. In one test, 40 seconds of narration took about 4.5 minutes,
+split in three pieces; the slowest piece took 143 s. That is longer than
+the default `XTTS_TIMEOUT_MS` (60 s), which is why the root README sets
+`XTTS_TIMEOUT_MS=300000`.
+
+**On the GPU.** These figures were taken on an RTX 4060 Laptop (8 GB),
+with XTTS on the GPU and DeepSpeed enabled:
 
 - **First call after container boot**: ~10 s (model warmup).
-- **Subsequent synthesize**: ~0.3-0.5x realtime with DeepSpeed enabled
-  (default). A 30-second line takes 10-15 s.
+- **Subsequent synthesize**: ~0.3-0.5x realtime. A 30-second line takes
+  10-15 s.
 - **VRAM usage**: ~3-4 GB. Coexists with SDXL+InstantID if you stagger
   calls; concurrent calls will OOM.
 
-DeepSpeed is enabled in the default `docker-compose.yml` command.
-Disable it (remove `--deepspeed`) if you have <6 GB VRAM.
+To move XTTS to the GPU, see
+[CPU or GPU](../../infra/xtts/README.md#cpu-or-gpu). DeepSpeed is not
+installed by default; the comments in
+[`infra/xtts/Dockerfile`](../../infra/xtts/Dockerfile) explain how to
+enable it.
 
 ## Troubleshooting
 

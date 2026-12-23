@@ -35,6 +35,10 @@ for f in $(echo "$FACES" | tr ',' ' '); do
 done
 [ ! -f "$VOICE" ] && { echo "not found: $VOICE"; exit 1; }
 
+# Stop with a message when the app is not running.
+source "$(cd "$(dirname "$0")" && pwd)/lib/require-api.sh"
+require_api
+
 echo "==> Creating persona $HANDLE"
 PID=$(curl -s -X POST -H "$T" -H "$H" "$API/personas" \
   -d "$(jq -n --arg h "$HANDLE" --arg d "$DISPLAY" --argjson n "$NICHE_JSON" \

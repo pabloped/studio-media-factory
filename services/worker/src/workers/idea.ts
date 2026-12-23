@@ -14,9 +14,9 @@ interface IdeaJob extends BaseJobPayload {
 }
 
 // Shape we expect from the LLM. The prompt template asks for a JSON
-// array; we wrap it in `{ items: [...] }` so generateStructured (which
-// expects an object) can parse it. The parse function below handles
-// both wrapped and bare-array responses since 3B models flip-flop.
+// object `{ items: [...] }`, which is what generateStructured expects and
+// what Ollama's JSON mode tends to produce. The parse function below also
+// accepts a bare array, since 3B models flip-flop.
 const ideaItemSchema = z.object({
   title: z.string().min(1),
   summary: z.string().min(1),

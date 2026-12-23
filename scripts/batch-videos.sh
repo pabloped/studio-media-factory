@@ -3,7 +3,7 @@
 # Each line = one complete video (idea → script → image+voice → mp4).
 #
 # Usage:
-#   ./scripts/batch-videos.sh                                      # localworks/themes.txt, persona "mara"
+#   ./scripts/batch-videos.sh                                      # data/themes.txt, persona "mara"
 #   ./scripts/batch-videos.sh path/to/themes.txt                   # another file
 #   ./scripts/batch-videos.sh path/to/themes.txt mara              # explicit persona
 #   ./scripts/batch-videos.sh path/to/themes.txt mara 30           # gap between videos (default 10 s)
@@ -20,7 +20,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-THEMES_FILE="${1:-$SCRIPT_DIR/../localworks/themes.txt}"
+# data/ is ignored by git, so your own topics stay out of the repository.
+THEMES_FILE="${1:-$SCRIPT_DIR/../data/themes.txt}"
 HANDLE="${2:-mara}"
 GAP="${3:-10}"
 

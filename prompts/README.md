@@ -9,10 +9,17 @@ This folder contains the prompts that turn a topic into a full `vid-N.json` spec
 | [spec-generator.system.md](spec-generator.system.md) | The system prompt. Defines the contract and the schema. Goes into `system` (Anthropic / Gemini) or `messages[0].content` with `role: "system"` (OpenAI). |
 | [spec-generator.user-template.md](spec-generator.user-template.md) | The user message template. Fill in topic + persona + duration + style and send. |
 | [spec-generator.examples.md](spec-generator.examples.md) | Three full input → output examples. Include them as few-shot context for stricter alignment. |
+| [spec-generator.copy-paste.md](spec-generator.copy-paste.md) | The system prompt and the user template in one file, for pasting into a chat. Edit only the bottom section and send it. |
+
+Model names and costs in this file are examples from when it was written. Use the current models of each provider.
+
+Save your own specs under a new name, such as `scripts/specs/my-video.json`. `vid-2.json` and the `example-*.json` files ship with the repository.
 
 ## Three ways to use them
 
 ### Option 1 — Paste in claude.ai / chat.openai.com / gemini.google.com (zero-code, fastest)
+
+The shortest path is one file: paste [spec-generator.copy-paste.md](spec-generator.copy-paste.md) with its bottom section filled in, then go to step 4. With the separate files:
 
 1. Open a new chat with Claude Sonnet 4.6, GPT-5/4o, or Gemini 2.5 Pro.
 2. Copy the entire content of [spec-generator.system.md](spec-generator.system.md) and paste it as your first message.
@@ -84,10 +91,12 @@ curl https://api.anthropic.com/v1/messages \
       messages: [{role: "user", content: $user}]
     }')" \
   | jq -r '.content[0].text' \
-  > scripts/specs/vid-2.json
+  > scripts/specs/my-video.json
 ```
 
 #### OpenAI (GPT-5 / GPT-4o)
+
+For this example and the Gemini one, first fill in [spec-generator.user-template.md](spec-generator.user-template.md) and save the result as `prompts/my-request.txt`.
 
 ```bash
 SYSTEM=$(cat prompts/spec-generator.system.md)
@@ -108,7 +117,7 @@ curl https://api.openai.com/v1/chat/completions \
       ]
     }')" \
   | jq -r '.choices[0].message.content' \
-  > scripts/specs/vid-2.json
+  > scripts/specs/my-video.json
 ```
 
 > OpenAI's `response_format: {type: "json_object"}` guarantees valid JSON output.
@@ -130,7 +139,7 @@ curl "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:gen
       generationConfig: {responseMimeType: "application/json"}
     }')" \
   | jq -r '.candidates[0].content.parts[0].text' \
-  > scripts/specs/vid-2.json
+  > scripts/specs/my-video.json
 ```
 
 ### Option 3 — Native integration (when implemented in this repo)
@@ -166,7 +175,7 @@ POST /scripts/generate-spec
   --aspect 16:9 \
   --style "comic book illustration, bold ink lines" \
   --captions tiktok-yellow \
-  > scripts/specs/vid-2.json
+  > scripts/specs/my-video.json
 ```
 
 The provider used is selected by env var: `LLM_PROVIDER_FOR_script=anthropic-sonnet-4-6`.
@@ -191,14 +200,14 @@ Before running the spec through the pipeline, sanity-check it:
 
 ```bash
 # Valid JSON?
-jq . scripts/specs/vid-2.json > /dev/null && echo "✓ valid JSON"
+jq . scripts/specs/my-video.json > /dev/null && echo "✓ valid JSON"
 
 # Sum of shot durations close to target?
-jq '.structure.shots | map(.durationSec) | add' scripts/specs/vid-2.json
-jq '.durationTargetSec' scripts/specs/vid-2.json
+jq '.structure.shots | map(.durationSec) | add' scripts/specs/my-video.json
+jq '.durationTargetSec' scripts/specs/my-video.json
 
 # Word count of narration matches duration?
-jq -r '.structure | [.hook, (.beats | join(" ")), .cta] | join(" ")' scripts/specs/vid-2.json | wc -w
+jq -r '.structure | [.hook, (.beats | join(" ")), .cta] | join(" ")' scripts/specs/my-video.json | wc -w
 # Should be roughly: durationTargetSec / 60 * 150
 ```
 

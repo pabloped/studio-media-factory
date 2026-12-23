@@ -1,0 +1,67 @@
+{
+  "personaHandle": "mara",
+  "durationTargetSec": 51,
+  "ideaTitle": "What is Studio Media Factory",
+  "ideaSummary": "A short introduction to the project: from a topic to a finished video, on one computer.",
+  "ideaThemes": ["open source", "local ai", "video"],
+  "structure": {
+    "hook": "What if one sentence could become a finished video, made on your own computer?",
+    "beats": [
+      "That is Studio Media Factory, an open-source suite that connects existing tools.",
+      "It starts with a topic. A local language model writes the script.",
+      "Then an image model draws each scene: people, places, anything you can describe.",
+      "A cloned voice reads the script, the same voice in every video.",
+      "Finally, everything is put together: motion, narration and captions.",
+      "Every tool can be replaced, and the models run locally."
+    ],
+    "cta": "The pictures and the voice here were made with it. Read the guide, and make your own.",
+    "aspect": "16:9",
+    "language": "en",
+    "useIdentity": false,
+    "captionStyle": "classic",
+    "shots": [
+      {
+        "order": 0,
+        "imagePrompt": "cozy home studio at night, a single laptop glowing on a wooden desk, warm lamp light, colorful light flowing out of the screen into the room, cinematic wide shot, photorealistic",
+        "durationSec": 11.5,
+        "motion": "zoom-in",
+        "transitionIn": "cut"
+      },
+      {
+        "order": 1,
+        "imagePrompt": "close-up of a vintage typewriter with a blank sheet of paper on a wooden desk, soft window light, shallow depth of field, photorealistic",
+        "durationSec": 5.5,
+        "motion": "pan-right",
+        "transitionIn": "fade"
+      },
+      {
+        "order": 2,
+        "imagePrompt": "artist workshop with many framed paintings of mountains, animals and buildings covering the wall, an easel in the center, warm daylight, wide shot, photorealistic",
+        "durationSec": 6,
+        "motion": "pan-left",
+        "transitionIn": "fade"
+      },
+      {
+        "order": 3,
+        "imagePrompt": "studio condenser microphone with a pop filter in a dark recording booth, soft blue rim light, close-up, shallow depth of field, photorealistic",
+        "durationSec": 5.5,
+        "motion": "zoom-in",
+        "transitionIn": "fade"
+      },
+      {
+        "order": 4,
+        "imagePrompt": "film editing room with strips of film hanging in front of a glowing light table, warm and teal light, cinematic medium shot, photorealistic",
+        "durationSec": 8.5,
+        "motion": "pan-right",
+        "transitionIn": "fade"
+      },
+      {
+        "order": 5,
+        "imagePrompt": "small open-air cinema on a hill at dusk, a large bright screen showing a mountain landscape, string lights, empty chairs, wide cinematic shot, photorealistic",
+        "durationSec": 14,
+        "motion": "zoom-out",
+        "transitionIn": "fade"
+      }
+    ]
+  }
+}

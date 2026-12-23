@@ -18,6 +18,12 @@ script has `musicMood` set.
 
 ## Library structure
 
+The folder is not in the repository. Create it first, from the repository root:
+
+```bash
+mkdir -p infra/music/library
+```
+
 ```
 infra/music/library/
 ├── upbeat-tech-01.mp3
@@ -41,6 +47,15 @@ Each audio file (`.mp3`/`.wav`/`.m4a`/`.ogg`/`.flac`) needs a same-named
 
 Tracks **without a sidecar are silently skipped** — opt-in by writing the
 JSON.
+
+To create the missing sidecars for you, run this from the repository root.
+It needs `ffprobe`, takes the tags from each filename, and never overwrites
+an existing sidecar. Check the tags and the license afterwards.
+
+```bash
+./scripts/init-music-sidecars.sh                    # infra/music/library
+./scripts/init-music-sidecars.sh /path/to/library   # another folder
+```
 
 ## Where to get free tracks
 

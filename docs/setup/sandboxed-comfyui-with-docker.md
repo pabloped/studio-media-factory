@@ -189,16 +189,23 @@ infra/comfyui/
 
 ## Pin a specific ComfyUI version
 
-The default Dockerfile clones `master` of ComfyUI. To freeze a specific
-revision (recommended for reproducibility once you have a working setup):
+ComfyUI and PyTorch are pinned to a pair that was tested together:
+
+- the ComfyUI commit, in `COMFYUI_REF` in `infra/comfyui/docker-compose.yml`
+- the PyTorch version, in `infra/comfyui/Dockerfile`
+
+Update both together. A new ComfyUI with an old PyTorch fails at start.
+
+To try another ComfyUI revision without editing the files:
 
 ```bash
 cd infra/comfyui
-docker compose build --build-arg COMFYUI_REF=v0.3.10
+docker compose build --build-arg COMFYUI_REF=<tag or commit>
 docker compose up -d --force-recreate
 ```
 
-Use `--build-arg COMFYUI_REF=master` to go back to upstream HEAD.
+`--build-arg COMFYUI_REF=master` follows upstream HEAD. It can break the
+build at any time.
 
 ## Troubleshooting
 

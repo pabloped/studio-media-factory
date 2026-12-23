@@ -328,12 +328,17 @@ adapter (a separate ComfyUI workflow with `UpscaleModelLoader`).
 
 ## Choosing a sampling profile
 
-The adapter ships two profiles selected via `COMFYUI_PROFILE`:
+The adapter ships three profiles selected via `COMFYUI_PROFILE`:
 
 | Profile | Steps | cfg | Sampler | Scheduler | Use for | Speed (RTX 4060) |
 |---|---|---|---|---|---|---|
 | `turbo` | 4 | 1.0 | euler_ancestral | normal | SDXL Turbo, SDXL Lightning | ~3 s/image |
 | `sdxl` | 25 | 7.0 | dpmpp_2m | karras | SDXL base and any SDXL fine-tune | ~10–15 s/image |
+| `premium` | 35 | 6.0 | dpmpp_3m_sde_gpu | karras | The same models as `sdxl`, with finer skin, hair and fabric detail | About 50% slower than `sdxl` |
+
+To change one value of a profile, set `COMFYUI_STEPS`, `COMFYUI_CFG`,
+`COMFYUI_SAMPLER` or `COMFYUI_SCHEDULER` in `.env`. See
+[Image options](../../README.md#image-options) in the README.
 
 The profile and the checkpoint are independent — pick the profile that
 matches the **kind** of model you loaded. Common combinations:
@@ -343,7 +348,7 @@ matches the **kind** of model you loaded. Common combinations:
 | `sd_xl_turbo_1.0_fp16.safetensors` | `turbo` |
 | `sd_xl_base_1.0.safetensors` | `sdxl` |
 | Any other SDXL fine-tune | `sdxl` |
-| `Hyper-SDXL-1step.safetensors` | `turbo` (also try `steps: 1` manually) |
+| `Hyper-SDXL-1step.safetensors` | `turbo` (also try `COMFYUI_STEPS=1`) |
 
 Switching profile requires only an `.env` edit and a suite restart — no
 rebuild and no ComfyUI restart needed.
@@ -356,7 +361,10 @@ The `sdxl` profile is significantly better for portraits and human anatomy.
 A built-in default targets the most common SDXL failure modes
 (duplicate persons, deformed faces, extra limbs, watermarks). Override per
 deployment via `COMFYUI_NEGATIVE_PROMPT`, or per call via
-`input.negativePrompt` if you ever extend the API to accept it.
+`input.negativePrompt` if you ever extend the API to accept it. The
+images of a video already use that per-call value: the video pipeline
+sends its own fixed negative prompt, so `COMFYUI_NEGATIVE_PROMPT` only
+applies to images requested on their own.
 
 The `turbo` profile mostly **ignores** negative prompts because cfg=1
 disables classifier-free guidance. Negative prompts are effective only with

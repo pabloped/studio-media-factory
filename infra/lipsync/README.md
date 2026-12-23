@@ -110,7 +110,7 @@ resolution upstream (or use a tighter framing / closer crop).
 
 **Generations take > 90 s on a short audio** — first generation always
 loads model weights (5-10 s overhead). After that, increase
-`OLLAMA_TIMEOUT_MS`-style `WAV2LIP_TIMEOUT_MS` in `.env` if needed.
+`WAV2LIP_TIMEOUT_MS` in `.env` if needed (default 600000, 10 minutes).
 
 **Out-of-memory on the host** — Wav2Lip CPU mode peaks at ~2 GB RAM per
 frame batch. If host RAM is tight, drop the parallel batching in
