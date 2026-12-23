@@ -3,110 +3,145 @@
 [![CI](https://github.com/pabloped/studio-media-factory/actions/workflows/ci.yml/badge.svg)](https://github.com/pabloped/studio-media-factory/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-**An open-source suite of AI tools for image generation, digital personas, voice cloning and video production, built to automate the whole job.** It is not one more tool: it connects the ones that already exist. ComfyUI draws the images, XTTS-v2 clones the voice, Ollama writes the script, FFmpeg assembles the video and whisper.cpp times the captions. Studio Media Factory runs them as one pipeline, from a topic to a finished video, with the same character and the same voice all the way through. Each tool sits behind an interface, so you can replace one, or add another with a new adapter, without changing the rest.
+**From an idea to a complete narrated video. One workflow, running on your own hardware.**
 
-Create characters, generate images of any subject, and turn scripts into narrated videos. You choose the models, the look, the script and the voice, and everything runs on your own computer.
+The first time I tried to make a video with AI, I spent much of my time moving work from one tool to another. I wrote the script in a chat, turned each scene into an image prompt, downloaded the images, generated the voiceover, then brought everything into an editor to add music and captions.
 
-| | What it does |
-| --- | --- |
-| **Personas and characters** | Generate photorealistic portraits, keep one as a reference, and reuse that face and a cloned voice across scenes and videos. |
-| **Image generation** | Generate standalone images of any subject your model can draw: landscapes, products, architecture, animals, illustrations, fictional worlds. |
-| **Script to video** | Turn a topic or a script into an MP4 with images, narration, music and captions. |
+For the next video, I had to do it all over again.
 
-Three examples:
+**I built Studio Media Factory to automate the entire content creation process, from the first idea to the final frame.**
 
-- **A character.** Invent a travel photographer. Generate her portrait in a studio, then in a market, then on a mountain trail at sunrise. Give her a voice and let her narrate her own videos.
-- **A presentation.** Write five points about how solar panels work. Get a landscape video with one illustration per point, a narrator and captions, and no character on screen.
-- **A trip.** Describe three days in Patagonia. Get a one-minute vertical video with a shot for each place, slow pans, music and word-by-word captions.
-
-> **Project status** · Image generation is the most used part. The full run from a topic to an MP4 with local models has been tested with short videos, under a minute each: two from a topic, with one image each, and one from a spec file, with six images. Longer videos still need verification. Videos are animated stills; generated footage is on the roadmap.
-
-[Setup](#setup) · [Images and characters](#images-and-characters) · [Run a video](#run-a-video) · [Architecture](#architecture) · [Known limits](#known-limits) · [Model licenses](#model-licenses)
-
-<p align="center">
-  <img src="docs/assets/character-worlds.jpg" alt="The same invented character in four scenes: studio, market, mountain trail and café" width="100%">
-</p>
-<p align="center"><em>One character, many worlds. One invented person in four scenes, kept with one reference image, generated locally with this project.</em></p>
-
-## What can you create?
-
-What comes out depends on the model, the LoRA, the prompts and the settings you choose. These are uses of the same features, not separate modes.
-
-- **People and characters:** invented people, a recurring character, portraits and photography.
-- **Places and things:** landscapes, architecture and interiors, product and advertising concepts, animals.
-- **Styles:** fantasy, science fiction, illustration, comics.
-- **Videos:** social media clips, narrated and illustrated stories, documentaries, educational content, business presentations, promotional pieces.
-
-### One pipeline, different stories
-
-| Story | How the options combine |
-| --- | --- |
-| Travel reel | The character on screen, vertical, word-by-word captions, upbeat music |
-| Historical documentary | Voice over period-style images, landscape, slow pans and fades, classic captions |
-| Illustrated children's story | An illustration model or LoRA, voice only, one image per scene |
-| Product concept video | Product images in a single visual style, square, no captions |
-| Science-fiction visual story | A sci-fi look, several shots, fades, ambient music |
-
-These show how the options combine. They are not presets.
-
-<p align="center">
-  <img src="docs/assets/beyond-portraits.jpg" alt="A landscape, a product, a building, an animal and a fantasy environment" width="100%">
-</p>
-<p align="center"><em>Beyond portraits. Other subjects from the same setup.</em></p>
-
-## Bring your own models
-
-The image model decides what the app can draw and how it looks. You choose it; these are the pieces.
-
-| Piece | What it does | In this app |
-| --- | --- | --- |
-| Checkpoint | The main image model. It sets the overall look, from photography to illustration. | One SDXL-compatible model at a time. SDXL base is the default; other models are untested here. |
-| LoRA | A small add-on that pushes the model toward a style or a character. | One LoRA, applied to every image. Training one is not part of this project. |
-| IP-Adapter | Carries the look of reference images into new images. | Used to keep a persona's face, from one or more reference images. |
-| InstantID | Reproduces a face from one reference photo. | An alternative to IP-Adapter. Its face models are for non-commercial use. |
-| Prompt and negative prompt | What you want in the image, and what you don't. | A prompt for each image; one negative prompt for all. |
-| Seed | A number that fixes the random part. | The same seed and settings give the same image again. |
-| Refinement passes | Extra steps that add detail. | SDXL refiner, a higher-resolution pass, and a pass that redraws the face. |
-
-These settings apply to standalone images and to videos alike. Reference images help keep a face; how close the result is depends on the model and the scene.
-
-<p align="center">
-  <img src="docs/assets/one-prompt-models.jpg" alt="The same prompt and seed with three different models" width="100%">
-</p>
-<p align="center"><em>One prompt, three models. Same prompt, seed and sampling settings; only the model changes. From left to right: SDXL Base 1.0, epiCRealism XL pureFix and Juggernaut XL v11.</em></p>
-
-## Features and tools
-
-| Feature | How it works | Tools |
-| --- | --- | --- |
-| Images | From a description. Choose the format, how many, and a seed. | ComfyUI + SDXL |
-| Same character | Reference images saved with a profile called a *persona*. | IP-Adapter or InstantID |
-| Voice | Cloned from 10–30 seconds of audio and reused in every video. | XTTS-v2 |
-| Script | Written by a local model from a topic, by a chatbot, or by you. | Ollama with `llama3.2:3b` by default, or JSON |
-| Video | Pans, zooms, cuts or fades over the images. Vertical (9:16), landscape (16:9) or square (1:1). | FFmpeg |
-| Captions | Classic, word by word in yellow, cyan or green, or none. Word-by-word is set up for English. | FFmpeg, plus whisper.cpp for word-by-word |
-| Music | Selected by mood from your own tagged tracks. No music is bundled. | Local music library |
-| Batches and automation | One image per line of a prompt file, one video per line of a topic file, or the HTTP API. | Shell scripts + HTTP API |
-| Lip-sync | **Beta** · Unreliable on CPU. When it fails, the app uses the still image. | Wav2Lip on CPU |
-
-Use invented characters, or people who have agreed to it. See [Intended use](#intended-use).
-
-## Three ways to script a video
-
-All three paths lead to the same **script and shot list**. Choose how much control you want over them.
-
-| Start with | What you provide |
-| --- | --- |
-| **A topic** | A sentence. Ollama writes the script on your machine. You get one shot by default, or several if you ask for a longer video. |
-| **A chatbot** | Give Claude, ChatGPT or Gemini your topic and [this prompt](prompts/spec-generator.copy-paste.md). Save the response as a JSON file. Your topic goes to that service; everything else stays local. |
-| **Your own script** | Edit an [example JSON file](scripts/specs/) to specify each line, shot, motion and transition. |
+Give it a topic and a narrator. Studio Media Factory writes the script, generates the visuals and voiceover, adds captions, and exports an MP4 on your computer. You can also direct each scene yourself and let the same workflow handle production.
 
 <p align="center">
   <img src="docs/assets/script-to-video.gif" alt="A video assembled from six generated images, with motion and fades, shown at double speed" width="100%">
 </p>
-<p align="center"><em>From script to video. Six generated images, assembled with motion and fades from <a href="scripts/specs/example-project-intro-en.json">one spec file</a>. Shown at double speed; the video itself has a cloned voice and captions.</em></p>
+<p align="center"><em><a href="scripts/specs/example-project-intro-en.json">One script</a> → six AI-generated images → a narrated MP4 with captions.<br>Silent GIF at 2× speed. The original uses a cloned voice, pans and fades.</em></p>
 
-**Before you start** · You can explore the API with Node.js 22 or later alone. Real images and videos need Docker and an NVIDIA GPU; the project was developed on a laptop with 8 GB of video memory. The models run locally once they are downloaded. Check the [model licenses](#model-licenses) before commercial use, especially XTTS-v2 and InstantID.
+[Get started](#setup) · [See what you can create](#one-character-many-worlds) · [Features and tools](#features-and-tools) · [Requirements](#requirements-and-status) · [Technical guide](#technical-guide)
+
+## Reproduce the demo
+
+```bash
+./scripts/run-from-spec.sh scripts/specs/example-project-intro-en.json
+```
+
+This runs [the script behind the GIF](scripts/specs/example-project-intro-en.json): six scenes with narration, pans, zooms, fades and captions. It needs:
+
+- The [local setup](#setup), with the app, ComfyUI and XTTS running. The script is already written, so the language model is not used.
+- A persona with the handle `mara` and a cloned voice. See step 1 of [Run a video](#run-a-video). Only her voice is used; she does not appear on screen.
+
+The result is an MP4 of about 40 seconds. Each run generates new images, so yours will not match the GIF frame for frame. The demo used the Juggernaut XL v11 model and took 7 to 10 minutes on a laptop with 8 GB of VRAM.
+
+## Start from a simple idea
+
+Once you’ve [set up the models](#setup) and created a narrator named Mara, try this.
+
+```bash
+./scripts/generate-video.sh "three days hiking in Patagonia" mara
+```
+
+The result is a short narrated MP4 of approximately 30 seconds, with a generated image, Mara’s cloned voice and captions. Enable [facial identity preservation](#optional-features) to include Mara’s likeness in the generated image. The script prints the path to the finished file.
+
+**You decide how much to automate and how much creative control to keep.** For a trip like this, you might want a different image for each day. Write a [scene-by-scene script](scripts/specs/) and choose the narration, camera movement and transitions for each stop. You can even keep Mara behind the camera and let her narrate over the landscapes.
+
+## One character, many worlds
+
+Start with a portrait. Save it as a reference, pair it with a voice, and reuse that character across videos.
+
+<p align="center">
+  <img src="docs/assets/character-worlds.jpg" alt="The same invented character in four scenes: studio, market, mountain trail and café" width="100%">
+</p>
+<p align="center"><em>One reference image. Four scenes. A studio, a market, a mountain trail and a café.</em></p>
+
+Reference images guide facial consistency. Results vary by model and scene. Use fictional characters or people who have given permission. See [Intended use](#intended-use).
+
+## Beyond portraits
+
+Generate standalone images or use them as scenes in a video. A landscape can open a travel story, a product shot can anchor a launch video, and a floating island can set the scene for an illustrated adventure.
+
+<p align="center">
+  <img src="docs/assets/beyond-portraits.jpg" alt="A landscape, a product, a building, an animal and a fantasy environment" width="100%">
+</p>
+
+For an educational presentation, write one scene per talking point. For a documentary, pair narration with period illustrations, slow pans and fades. In either case, set `"useIdentity": false` in the spec to keep the narrator off screen.
+
+## Automate as much as you want
+
+| Start with | You choose | Studio Media Factory handles |
+| --- | --- | --- |
+| **A topic** | Subject and narrator | A short script, one image, voiceover and captions |
+| **A topic and a target length** | Duration and optional scene count | Scene planning, image prompts, music mood and video production |
+| **A chatbot draft** | Give Claude, ChatGPT or Gemini [this prompt](prompts/spec-generator.copy-paste.md) and edit the JSON it returns | Images, narration, editing and captions from that file |
+| **Your own script** | Every line, shot, duration, transition, caption style and music mood | Generating the assets and assembling the MP4 |
+| **A list of topics** | One topic per line and a shared narrator | A separate video for each topic, processed in sequence |
+
+Scripts use a [structured JSON format](scripts/specs/README.md). If you choose an external chatbot, it receives the material you send it. You can also write the file yourself or let the local model write the script.
+
+```bash
+# Request a three-minute video with several scenes
+./scripts/generate-longform.sh "the story of the Silk Road" mara 180
+
+# Queue a list of topics
+./scripts/batch-videos.sh data/themes.txt mara
+```
+
+The local workflow has been tested on short videos under a minute.
+
+## How it works
+
+```mermaid
+flowchart TD
+    T["Topic"] --> S["Script and scene plan"]
+    J["Your JSON script"] --> P["Produce each scene"]
+    S --> P
+    P --> I["Generate images"]
+    P --> V["Generate narration"]
+    I --> E["Edit and assemble"]
+    V --> E
+    M["Optional music"] --> E
+    E --> C["Apply caption settings"]
+    C --> F["Export MP4"]
+```
+
+Scene lengths are fixed by the plan. Classic captions use estimated timing. Word-by-word captions follow the recorded speech. You review the final cut and decide when to publish.
+
+## Features and tools
+
+| Capability | What you can do | Tools |
+| --- | --- | --- |
+| Scriptwriting | Generate a script locally, including through the API, or supply a JSON spec. | Ollama, default `llama3.2:3b` |
+| Images | Generate individual images or batches. Choose the subject, aspect ratio, seed and number of variations. | ComfyUI + SDXL |
+| Personas | Save a character’s face and voice for future projects. | IP-Adapter or InstantID, XTTS-v2 |
+| Narration | Clone a voice from 10–30 seconds of audio for your videos. | XTTS-v2 |
+| Editing | Combine still images with pans, zooms, cuts and fades in vertical, landscape or square formats. | FFmpeg |
+| Captions | Choose classic, word-by-word in yellow, cyan or green, or none. Word-by-word timing is configured for English. | FFmpeg + whisper.cpp |
+| Music | Match a mood to your own tagged tracks in long-form or spec-based videos. The short topic command skips music. | Local music library |
+| Lip-sync | Try experimental mouth animation. Failed attempts fall back to the still image. | Wav2Lip on CPU |
+| Automation | Run batches or connect your app to generation, review, scheduling and export. | Shell scripts + HTTP API |
+
+You can work with images, personas and scripts independently. Narration, editing, captions and music run inside video production. Developers can add a new provider through an adapter. See [Architecture](#architecture).
+
+## Bring your own models
+
+Change the image model and see how it interprets the same scene.
+
+<p align="center">
+  <img src="docs/assets/one-prompt-models.jpg" alt="The same prompt and seed with three different models" width="100%">
+</p>
+<p align="center"><em>Same prompt, seed and sampling settings. From left to right, SDXL Base 1.0, epiCRealism XL pureFix and Juggernaut XL v11.</em></p>
+
+Use one SDXL-compatible checkpoint at a time. SDXL Base is the default. You can apply one pre-trained LoRA across all images, override the default negative prompt per image and add refinement passes for faces or fine detail. These controls apply to standalone images and, except for the negative prompt, to video scenes. See [Image options](#image-options).
+
+## Requirements and status
+
+- **Explore the API** with Node.js 22 or later and placeholder providers.
+- **Generate locally** with Docker and an NVIDIA GPU. Development hardware was a laptop with 8 GB of VRAM. See [Setup](#setup) for all dependencies.
+- **Tested locally** on two single-image videos from topics and one six-image video from a JSON spec. All three were under a minute.
+- **Current output** uses animated stills. Generated footage is on the roadmap. Lip-sync is experimental. Publishing creates a package you post manually.
+- **Licensing** · The code is open source under [Apache-2.0](LICENSE). Check [model licenses](#model-licenses), especially XTTS-v2 and InstantID, before commercial use.
+
+[Setup](#setup) · [Your first image](#your-first-image) · [Run a video](#run-a-video) · [Known limits](#known-limits)
 
 ---
 
@@ -322,7 +357,7 @@ curl -X POST http://localhost:3000/api/v1/personas/<id>/visual-identity-from-pat
 
 Choose the reference with its framing in mind. InstantID repeats the position and the size of the face of the reference in every image: a tight portrait gives close-ups, and a reference where the face is smaller gives wider shots with less detail in the face. Saving a new reference replaces the one before. See "When every image is a close-up" under [Image options](#image-options).
 
-The four images at the top of this page are one persona with one reference image, in four prompts.
+The four images under [One character, many worlds](#one-character-many-worlds) are one persona with one reference image, in four prompts.
 
 <p align="center">
   <img src="docs/assets/invented-people.jpg" alt="Four different invented people in four scenes" width="100%">
@@ -335,7 +370,7 @@ The four images at the top of this page are one persona with one reference image
 | --- | --- | --- |
 | Image from a text description | Available | Prompt in the request |
 | Format | Available | `9:16`, `1:1`, `16:9`, `4:5` or `2:3` in the request, or as the fourth argument of `run-batch.sh`. Images are generated at sizes SDXL handles well: 768×1344, 1024×1024, 1344×768, 832×1024 and 832×1216, in that order. The higher resolution pass makes them larger |
-| Number of images and seed | Available | `count` from 1 to 8, and `seed`, in the request |
+| Number of images and seed | Available | `count` from 1 to 8, and `seed`, in the request. Without a seed, each request uses a random one. With the same seed, prompt, model and settings, the same machine should give the same image again; a different GPU, driver or version of ComfyUI can change it |
 | Another SDXL model | Needs configuration | `COMFYUI_MODEL` and `COMFYUI_PROFILE` (`sdxl`, `premium` or `turbo`) |
 | Steps, CFG, sampler and scheduler | Needs configuration | `COMFYUI_STEPS`, `COMFYUI_CFG`, `COMFYUI_SAMPLER` and `COMFYUI_SCHEDULER`. Each one replaces the value of the profile |
 | SDXL refiner | Needs configuration | `COMFYUI_REFINER_MODEL` |
@@ -639,6 +674,11 @@ Read each license before you use a model in your own work.
 - Replace XTTS-v2 with a voice model that allows commercial use.
 - A lip-sync model that works reliably.
 - Generated footage, using a rented GPU.
+- Automatic camera motion for topic-based videos.
+- Scene duration aligned with actual narration timing.
+- Configurable automatic transitions.
+- Optional automatic music selection across all video generation modes.
+- Speech-aligned caption timing improvements.
 - A web interface.
 - Store prompt versions in Postgres, and record which version produced each result.
 
