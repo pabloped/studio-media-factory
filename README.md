@@ -86,8 +86,6 @@ Scripts use a [structured JSON format](scripts/specs/README.md). If you choose a
 ./scripts/batch-videos.sh data/themes.txt mara
 ```
 
-The local workflow has been tested on short videos under a minute.
-
 ## How it works
 
 ```mermaid
