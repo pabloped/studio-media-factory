@@ -11,6 +11,12 @@ For the next video, I had to do it all over again.
 
 **I built Studio Media Factory to automate the entire content creation process, from the first idea to the final frame.**
 
+Once it is set up, making a video is as simple as typing one line:
+
+```bash
+./scripts/generate-video.sh "the benefits of walking every day" mara
+```
+
 Give it a topic and a narrator. Studio Media Factory writes the script, generates the visuals and voiceover, adds captions, and exports an MP4 on your computer. You can also direct each scene yourself and let the same workflow handle production.
 
 <p align="center">
