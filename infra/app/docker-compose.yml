@@ -25,6 +25,9 @@ services:
       SERVICE_NAME: all
       HOME: /tmp
       PORT: "3000"
+      # Listen on every interface inside the container. The port is published
+      # on 127.0.0.1 only, below.
+      HOST: "0.0.0.0"
       FFMPEG_PATH: /usr/bin/ffmpeg
       # The other containers are reached by name on the shared network.
       DATABASE_URL: postgres://aivg:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@aivg-postgres:5432/aivg

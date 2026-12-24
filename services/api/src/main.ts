@@ -18,6 +18,7 @@ async function bootstrap(): Promise<void> {
   const logger = createLogger({ service: 'api', level: config.LOG_LEVEL });
   const { app, runtime } = await buildApp({ config, logger });
   const port = config.PORT ?? 3000;
+  const host = config.HOST;
 
   // Combined mode: register and start workers in this process. Useful for
   // single-machine local dev (the vertical slice runs end-to-end without a
@@ -32,8 +33,8 @@ async function bootstrap(): Promise<void> {
   }
 
   try {
-    await app.listen({ port, host: '0.0.0.0' });
-    logger.info({ port, runWorkers }, 'api listening');
+    await app.listen({ port, host });
+    logger.info({ host, port, runWorkers }, 'api listening');
   } catch (error: unknown) {
     logger.fatal({ err: error }, 'failed to start api');
     process.exit(1);

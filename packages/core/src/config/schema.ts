@@ -21,6 +21,10 @@ export const envSchema = z.object({
   SERVICE_NAME: z.enum(['api', 'worker', 'all']),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
   PORT: numberFromString.optional(),
+  // Address the API listens on. The default accepts connections from this
+  // machine only. Inside a container it has to be 0.0.0.0, because the port
+  // is published from outside the container.
+  HOST: z.string().min(1).default('127.0.0.1'),
   BASE_URL: z.string().url(),
   ALLOWED_ORIGINS: z.string().optional(),
 

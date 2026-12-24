@@ -20,6 +20,9 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
+# Inside a container the API has to listen on every interface to be reachable
+# through a published port. Publish that port on 127.0.0.1 only.
+ENV HOST=0.0.0.0
 WORKDIR /app
 COPY --from=build --chown=node:node /app /app
 # Runs as the unprivileged "node" user (uid 1000).

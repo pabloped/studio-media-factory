@@ -29,6 +29,7 @@ describe('loadConfig', () => {
   it('parses a valid environment', () => {
     const config = loadConfig(baseEnv);
     expect(config.SERVICE_NAME).toBe('api');
+    expect(config.HOST).toBe('127.0.0.1');
     expect(config.QUEUE_BACKEND).toBe('in-memory');
     expect(config.COST_PER_ASSET_USD_DEFAULT).toBe(0.5);
   });

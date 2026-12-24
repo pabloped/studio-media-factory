@@ -25,6 +25,8 @@ First public version, prepared from a private repository.
 - SDXL base is the default image model instead of SDXL Turbo, because of its
   license. The `turbo` profile is still available for compatible models.
 - Node.js 22 or later is required. CI and the Docker images use Node.js 24.
+- The API listens on `127.0.0.1` by default instead of on every network
+  interface. Set `HOST` to change it. The app container sets its own value.
 - Scripts and their messages are in English, and `create-persona.sh` expects an
   English voice sample by default. Set `LANG_CODE` for another language.
 

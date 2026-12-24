@@ -46,6 +46,7 @@ flowchart TB
 | `SERVICE_NAME` | yes | `api`, `worker`, or `all` (API and workers in one process, the local setup). `npm run dev:all` also starts the workers with any of these values. |
 | `LOG_LEVEL` | no | `debug`, `info`, `warn`, `error`. Default `info`. |
 | `PORT` | conditional | API only. |
+| `HOST` | no | Address the API listens on. Default `127.0.0.1`, which accepts connections from this machine only. The app container sets `0.0.0.0` inside the container and publishes the port on `127.0.0.1`. |
 | `BASE_URL` | yes | Public URL (e.g. `https://api.example.com`). |
 | `ALLOWED_ORIGINS` | no | CORS, comma-separated. |
 
