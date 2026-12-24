@@ -679,7 +679,7 @@ Read each license before you use a model in your own work.
 - A web interface.
 - Store prompt versions in Postgres, and record which version produced each result.
 
-This is a personal project, shared as is. Feel free to fork it.
+This is a personal project, shared as is. Bug reports and ideas are welcome as issues. I am not reviewing pull requests yet; feel free to fork it.
 
 ### About this repository
 
