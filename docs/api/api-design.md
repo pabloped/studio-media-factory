@@ -3,7 +3,8 @@
 ## Conventions
 
 - Base URL: `/api/v1`
-- Authentication: bearer token (operator API key) per request; tenant scoping derived from token.
+- Authentication: an API key per request, sent as `Authorization: Bearer <key>`. There are two keys, `API_KEY_OPERATOR` and `API_KEY_ADMIN`, set in the environment. The roles come from the key, never from the request. Both keys belong to the single tenant, `default`. The health routes, `/healthz` and `/readyz`, need no key.
+- A request without a valid key gets `401`. A valid key without the role a route needs gets `403`.
 - Content type: `application/json` unless noted.
 - IDs: UUID v4.
 - Pagination: `?cursor=...&limit=...`.
@@ -28,6 +29,15 @@ flowchart LR
 | Operator | personas, ideas, scripts, jobs, schedules |
 | Reviewer | review tasks |
 | Analyst | analytics, cost reports |
+
+The table is the design. Today the roles are given by the key:
+
+| Key | Roles | Reaches |
+|---|---|---|
+| `API_KEY_OPERATOR` | operator | every route except the admin-only ones |
+| `API_KEY_ADMIN` | admin, operator, reviewer, analyst | every route |
+
+The admin-only routes are `GET /audit`, `GET /vendors`, `POST /vendors/:capability/:vendor/test`, `POST /prompts/:templateId/versions` and `POST /prompts/versions/:versionId/activate`. The test in `services/api/src/access.test.ts` checks this list against the routes the app registers.
 
 ## Resource Map
 

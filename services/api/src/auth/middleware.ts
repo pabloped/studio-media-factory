@@ -1,43 +1,91 @@
-import type { Tenant, TenantRepository } from '@aivg/domain';
-import type { FastifyReply, FastifyRequest } from 'fastify';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import type { TenantId, TenantRepository } from '@aivg/domain';
+import type { FastifyRequest } from 'fastify';
 import type { AuthContext, Role } from './context.js';
 
-const HEADER = 'authorization';
-const TOKEN_PREFIX = 'Bearer ';
+/**
+ * API key authentication.
+ *
+ * Every request to `/api/v1` sends `Authorization: Bearer <key>`. There are two
+ * keys, both set in the environment:
+ *
+ *  - `API_KEY_OPERATOR` runs the daily work: personas, scripts, images, videos,
+ *    reviews and costs.
+ *  - `API_KEY_ADMIN` can do the same and also read the audit log, list and test
+ *    providers, and change prompt versions.
+ *
+ * The roles come from the key, never from the request. The app serves one
+ * tenant, `default`, so both keys belong to it.
+ */
+export interface ApiKeys {
+  operator: string;
+  admin: string;
+}
+
+export type ApiIdentity = Pick<AuthContext, 'actorId' | 'roles'>;
+
+const OPERATOR_ROLES: Role[] = ['operator'];
+const ADMIN_ROLES: Role[] = ['admin', 'operator', 'reviewer', 'analyst'];
+const DEFAULT_TENANT = 'default';
+const BEARER = /^Bearer\s+(\S+)\s*$/i;
+
+function digest(value: string): Buffer {
+  return createHash('sha256').update(value, 'utf8').digest();
+}
+
+/** Returns the key sent in an `Authorization: Bearer <key>` header, or null. */
+export function parseBearer(header: unknown): string | null {
+  if (typeof header !== 'string') return null;
+  const match = BEARER.exec(header.trim());
+  return match?.[1] ?? null;
+}
 
 /**
- * Phase 2 bearer-token authentication. The token format is intentionally
- * trivial — `Bearer <tenantHandle>:<role1,role2>` — so the dev demo can wire
- * any tenant/role combination from curl. A real deployment swaps this for a
- * proper JWT verifier hooked into the secret manager. The auth context is
- * attached to the request object via the FastifyRequest declaration in
- * `./context.ts`, and routes consult it through `requireAuth` and `requireRole`.
+ * Builds the function that turns a key into an identity. The keys are compared
+ * as SHA-256 digests in constant time, and both are always checked, so the time
+ * a request takes says nothing about how close a guess was.
  */
-export function makeAuthMiddleware(tenants: TenantRepository): (req: FastifyRequest, reply: FastifyReply) => Promise<void> {
-  return async (request, reply) => {
-    const header = request.headers[HEADER];
-    if (typeof header !== 'string' || !header.startsWith(TOKEN_PREFIX)) {
-      return; // Routes that require auth will reject; healthz/readyz do not.
+export function makeKeyResolver(keys: ApiKeys): (key: string) => ApiIdentity | null {
+  const operator = digest(keys.operator);
+  const admin = digest(keys.admin);
+  return (key) => {
+    const candidate = digest(key);
+    const isOperator = timingSafeEqual(candidate, operator);
+    const isAdmin = timingSafeEqual(candidate, admin);
+    if (isAdmin) return { actorId: 'admin', roles: [...ADMIN_ROLES] };
+    if (isOperator) return { actorId: 'operator', roles: [...OPERATOR_ROLES] };
+    return null;
+  };
+}
+
+/**
+ * Sets `request.auth` when the request carries a valid key. A request without a
+ * key, or with a wrong one, is left without `auth`, and `requireAuth` rejects
+ * it. The health routes do not ask for a key.
+ */
+export function makeAuthMiddleware(
+  tenants: TenantRepository,
+  keys: ApiKeys,
+): (request: FastifyRequest) => Promise<void> {
+  const resolve = makeKeyResolver(keys);
+  let tenantId: TenantId | undefined;
+  return async (request) => {
+    const key = parseBearer(request.headers.authorization);
+    if (key === null) return;
+    const identity = resolve(key);
+    if (identity === null) return;
+    if (tenantId === undefined) {
+      const tenant = await tenants.findByName(DEFAULT_TENANT);
+      if (!tenant) return;
+      tenantId = tenant.id;
     }
-    const token = header.slice(TOKEN_PREFIX.length).trim();
-    const [handle, rolesPart] = token.split(':');
-    if (!handle) return;
-    let tenant: Tenant | null = await tenants.findByName(handle);
-    if (!tenant) tenant = await tenants.findByName('default');
-    if (!tenant) return;
-    const roles = ((rolesPart ?? 'admin,operator,reviewer,analyst').split(',').filter(Boolean) as Role[]);
-    request.auth = {
-      tenantId: tenant.id,
-      actorId: handle,
-      roles,
-    } satisfies AuthContext;
-    void reply;
+    request.auth = { tenantId, ...identity } satisfies AuthContext;
   };
 }
 
 export function requireAuth(req: FastifyRequest): AuthContext {
   if (!req.auth) {
-    const err = new Error('Unauthorized') as Error & { statusCode?: number };
+    const err = new Error('Missing or invalid API key') as Error & { statusCode?: number };
     err.statusCode = 401;
     throw err;
   }
@@ -47,7 +95,9 @@ export function requireAuth(req: FastifyRequest): AuthContext {
 export function requireRole(req: FastifyRequest, ...needed: Role[]): AuthContext {
   const ctx = requireAuth(req);
   if (!ctx.roles.some((r) => needed.includes(r))) {
-    const err = new Error(`Requires one of roles: ${needed.join(', ')}`) as Error & { statusCode?: number };
+    const err = new Error(`Requires one of roles: ${needed.join(', ')}`) as Error & {
+      statusCode?: number;
+    };
     err.statusCode = 403;
     throw err;
   }

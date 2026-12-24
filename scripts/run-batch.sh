@@ -31,7 +31,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-T='Authorization: Bearer default:admin,operator,reviewer,analyst'
+# The API key comes from SMF_API_KEY or from API_KEY_OPERATOR in .env.
+source "$SCRIPT_DIR/lib/api-auth.sh"
+require_api_key
 H='content-type: application/json'
 API=http://localhost:3000/api/v1
 # data/ is ignored by git, so your own prompts stay out of the repository.
@@ -64,6 +66,7 @@ fi
 # Stop with a message when the app is not running.
 source "$SCRIPT_DIR/lib/require-api.sh"
 require_api
+require_api_access
 
 # Resolve the persona to use:
 #   - If a handle was given, look it up. Create it if it doesn't exist.

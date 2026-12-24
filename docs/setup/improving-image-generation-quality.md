@@ -368,7 +368,7 @@ seeds, pick the ones you like best). They become assets in the suite. Then
 register them as the persona's visual identity:
 
 ```bash
-T='Authorization: Bearer default:admin,operator'
+T="Authorization: Bearer $(./scripts/api-key.sh)"
 H='content-type: application/json'
 API=http://localhost:3000/api/v1
 

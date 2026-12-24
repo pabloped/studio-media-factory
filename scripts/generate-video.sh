@@ -18,13 +18,16 @@ set -euo pipefail
 THEME="${1:?usage: $0 \"<topic>\" [persona]}"
 HANDLE="${2:-mara}"
 
-T='Authorization: Bearer default:admin,operator'
+# The API key comes from SMF_API_KEY or from API_KEY_OPERATOR in .env.
+source "$(cd "$(dirname "$0")" && pwd)/lib/api-auth.sh"
+require_api_key
 H='content-type: application/json'
 API=http://localhost:3000/api/v1
 
 # Stop with a message when the app is not running.
 source "$(cd "$(dirname "$0")" && pwd)/lib/require-api.sh"
 require_api
+require_api_access
 
 echo "==> Persona: $HANDLE"
 PID=$(curl -s -H "$T" "$API/personas" \

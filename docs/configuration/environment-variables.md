@@ -50,6 +50,22 @@ flowchart TB
 | `BASE_URL` | yes | Public URL (e.g. `https://api.example.com`). |
 | `ALLOWED_ORIGINS` | no | CORS, comma-separated. |
 
+## API keys
+
+Every request to `/api/v1` sends one of these as `Authorization: Bearer <key>`. Create both with `./scripts/setup-api-keys.sh`, which writes a random value of 64 hexadecimal characters for each key that is missing and never changes one that is set. The app reads them when it starts.
+
+| Var | Required | Description |
+|---|---|---|
+| `API_KEY_OPERATOR` | yes | Key for the daily work: personas, scripts, images, videos, reviews and costs. The scripts in `scripts/` use it. At least 32 characters. |
+| `API_KEY_ADMIN` | yes | Key that can also read the audit log, list and test providers, and change prompt versions. At least 32 characters, and different from the operator key. |
+
+The scripts read the operator key from `.env`. Two variables, set in the terminal and not in `.env`, change that:
+
+| Var | Description |
+|---|---|
+| `SMF_API_KEY` | Used in place of `API_KEY_OPERATOR`, for example to run the scripts against an app whose `.env` is somewhere else. |
+| `SMF_ENV_FILE` | Path of the env file the scripts read. Default: `.env` at the root of the repository. |
+
 ## Database
 
 | Var | Required | Description |

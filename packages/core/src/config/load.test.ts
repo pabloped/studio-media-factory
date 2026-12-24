@@ -5,6 +5,8 @@ const baseEnv = {
   NODE_ENV: 'development',
   SERVICE_NAME: 'api',
   BASE_URL: 'http://localhost:3000',
+  API_KEY_OPERATOR: 'test-operator-key-0000000000000000000001',
+  API_KEY_ADMIN: 'test-admin-key-00000000000000000000000002',
   DATABASE_URL: 'postgres://x:y@localhost:5432/db',
   REDIS_URL: 'redis://localhost:6379',
   STORAGE_ENDPOINT: 'http://localhost:9000',
@@ -44,5 +46,65 @@ describe('loadConfig', () => {
 
   it('rejects invalid URLs', () => {
     expect(() => loadConfig({ ...baseEnv, BASE_URL: 'not-a-url' })).toThrow(ConfigError);
+  });
+});
+
+describe('loadConfig: API keys', () => {
+  function issuesOf(env: NodeJS.ProcessEnv): ReadonlyArray<{ path: string; message: string }> {
+    try {
+      loadConfig(env);
+    } catch (error: unknown) {
+      if (error instanceof ConfigError) return error.issues;
+      throw error;
+    }
+    return [];
+  }
+
+  it('reads the two keys', () => {
+    const config = loadConfig(baseEnv);
+    expect(config.API_KEY_OPERATOR).toBe(baseEnv.API_KEY_OPERATOR);
+    expect(config.API_KEY_ADMIN).toBe(baseEnv.API_KEY_ADMIN);
+  });
+
+  it.each(['API_KEY_OPERATOR', 'API_KEY_ADMIN'] as const)(
+    'does not start without %s, and says how to create it',
+    (key) => {
+      const env = { ...baseEnv } as NodeJS.ProcessEnv;
+      delete env[key];
+      const issues = issuesOf(env);
+      expect(issues.map((i) => i.path)).toEqual([key]);
+      expect(issues[0]?.message).toContain('setup-api-keys.sh');
+    },
+  );
+
+  it.each([
+    ['an empty key', ''],
+    ['a short key', 'short-key'],
+    ['a key one character too short', 'x'.repeat(31)],
+  ])('does not start with %s', (_name, value) => {
+    const issues = issuesOf({ ...baseEnv, API_KEY_OPERATOR: value });
+    expect(issues.map((i) => i.path)).toEqual(['API_KEY_OPERATOR']);
+    expect(issues[0]?.message).toContain('setup-api-keys.sh');
+  });
+
+  it('accepts a key of exactly the minimum length', () => {
+    expect(() => loadConfig({ ...baseEnv, API_KEY_OPERATOR: 'x'.repeat(32) })).not.toThrow();
+  });
+
+  it('does not start when the two keys are the same', () => {
+    const issues = issuesOf({ ...baseEnv, API_KEY_ADMIN: baseEnv.API_KEY_OPERATOR });
+    expect(issues).toEqual([
+      { path: 'API_KEY_ADMIN', message: 'must be different from API_KEY_OPERATOR' },
+    ]);
+  });
+
+  it('does not print a key in the error message', () => {
+    const secret = 'do-not-print-this-key';
+    try {
+      loadConfig({ ...baseEnv, API_KEY_ADMIN: secret });
+      expect.unreachable('the short key should have been rejected');
+    } catch (error: unknown) {
+      expect((error as Error).message).not.toContain(secret);
+    }
   });
 });

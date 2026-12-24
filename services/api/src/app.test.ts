@@ -7,6 +7,8 @@ const env = {
   NODE_ENV: 'test',
   SERVICE_NAME: 'all',
   BASE_URL: 'http://localhost:3000',
+  API_KEY_OPERATOR: 'test-operator-key-0000000000000000000001',
+  API_KEY_ADMIN: 'test-admin-key-00000000000000000000000002',
   // DATABASE_URL intentionally unset — the test runs against in-memory
   // persistence. Setting it would make bootstrap try to connect to
   // Postgres on boot.
@@ -32,7 +34,8 @@ const env = {
   COMPOSITE_INITIAL_DELAY_MS: '100',
 } satisfies NodeJS.ProcessEnv;
 
-const AUTH = 'Bearer default:admin,operator,reviewer,analyst';
+// The whole slice is daily work, so the operator key has to be enough.
+const AUTH = `Bearer ${env.API_KEY_OPERATOR}`;
 
 describe('api end-to-end vertical slice (mocks only)', () => {
   let app: Awaited<ReturnType<typeof buildApp>>['app'];

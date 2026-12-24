@@ -152,7 +152,10 @@ From the repository root, install dependencies with Node.js 22 or later and buil
 npm install
 npm run build
 test -f .env || cp .env.example .env
+./scripts/setup-api-keys.sh
 ```
+
+The last command creates two API keys in `.env`, and the app does not start without them. Every request to the API sends one. The scripts read the operator key from `.env`, and `./scripts/api-key.sh` prints it for the requests you write by hand. The admin key is only needed to read the audit log, test a provider or change a prompt version: print it with `./scripts/api-key.sh admin`. Restart the app after you change a key.
 
 The app does not start without the build. Run `npm run build` again after you update the code.
 
@@ -320,12 +323,12 @@ A persona created this way has no voice, and `create-persona.sh` cannot add one 
 
 ```bash
 curl -s http://localhost:3000/api/v1/personas \
-  -H 'Authorization: Bearer default:admin,operator' | jq -r '.items[] | "\(.handle)  \(.id)"'
+  -H "Authorization: Bearer $(./scripts/api-key.sh)" | jq -r '.items[] | "\(.handle)  \(.id)"'
 ```
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/assets/image \
-  -H 'Authorization: Bearer default:admin,operator' \
+  -H "Authorization: Bearer $(./scripts/api-key.sh)" \
   -H 'content-type: application/json' \
   -d '{"personaId":"<id>","prompt":"portrait of a travel photographer in a studio, soft light","aspect":"4:5","count":4,"seed":42}'
 ```
@@ -336,9 +339,9 @@ The response is `{"jobId":"…","pipelineRunId":"…"}`. The images are made in 
 
 ```bash
 curl -s http://localhost:3000/api/v1/render-jobs/<pipelineRunId> \
-  -H 'Authorization: Bearer default:admin,operator'
+  -H "Authorization: Bearer $(./scripts/api-key.sh)"
 curl -s "http://localhost:3000/api/v1/assets?pipelineRunId=<pipelineRunId>" \
-  -H 'Authorization: Bearer default:admin,operator' | jq -r '.items[].storagePath'
+  -H "Authorization: Bearer $(./scripts/api-key.sh)" | jq -r '.items[].storagePath'
 ```
 
 **Find the images.** Each `storagePath` is relative to `LOCAL_ASSET_STORAGE_PATH`, in the form `tenants/<tenant>/personas/<persona id>/<run id>/image/`.
@@ -347,7 +350,7 @@ curl -s "http://localhost:3000/api/v1/assets?pipelineRunId=<pipelineRunId>" \
 
 ```bash
 curl -X POST http://localhost:3000/api/v1/personas/<id>/visual-identity-from-paths \
-  -H 'Authorization: Bearer default:admin,operator' \
+  -H "Authorization: Bearer $(./scripts/api-key.sh)" \
   -H 'content-type: application/json' \
   -d '{"paths":["/absolute/path/to/the-image.png"],"roles":["face"]}'
 ```
@@ -482,7 +485,7 @@ The handle must be new. If a persona with that handle exists, the script stops w
 The script needs both files. To add a voice to a persona that has none, call the API. `GET /api/v1/personas` lists the persona ids.
 
 ```bash
-curl -s -X POST -H 'Authorization: Bearer default:admin,operator' -H 'content-type: application/json' \
+curl -s -X POST -H "Authorization: Bearer $(./scripts/api-key.sh)" -H 'content-type: application/json' \
   http://localhost:3000/api/v1/personas/<personaId>/voice-profile-from-path \
   -d '{"path":"/absolute/path/to/voice.wav","language":"en"}'
 ```
@@ -517,7 +520,7 @@ While they run, the scripts that start from a topic print the idea and the scrip
 
 ```bash
 curl -s http://localhost:3000/api/v1/scripts/<scriptId> \
-  -H 'Authorization: Bearer default:admin,operator' | jq '.structure'
+  -H "Authorization: Bearer $(./scripts/api-key.sh)" | jq '.structure'
 ```
 
 The scripts stop there. The API goes further: each finished video gets a review task (`/api/v1/reviews`), and the publishing step refuses a video whose review is pending or rejected. Publishing writes a package for you to post by hand, in the folder set by `MANUAL_EXPORT_DIR`. These steps run in the automated test with placeholder providers. Analytics is still a placeholder.
@@ -525,7 +528,7 @@ The scripts stop there. The API goes further: each finished video gets a review 
 **4. Review and publish (optional).** Set `MANUAL_EXPORT_DIR` in `.env` and restart the app first. Each command returns an `id` that the next one needs.
 
 ```bash
-H='Authorization: Bearer default:admin,operator'
+H="Authorization: Bearer $(./scripts/api-key.sh)"
 J='content-type: application/json'
 API=http://localhost:3000/api/v1
 
@@ -609,9 +612,9 @@ The app keeps a record of what it does in four places. Run these in a second ter
 tail -1 tmp/model-calls.jsonl | jq '{ts, capability, vendor, model, latencyMs}'
 tail -1 tmp/image-prompts.jsonl | jq '{ts, scene, finalPrompt}'
 curl -s http://localhost:3000/api/v1/audit \
-  -H 'Authorization: Bearer default:admin' | jq '.items[-3:]'
+  -H "Authorization: Bearer $(./scripts/api-key.sh admin)" | jq '.items[-3:]'
 curl -s http://localhost:3000/api/v1/costs/summary \
-  -H 'Authorization: Bearer default:admin,operator'
+  -H "Authorization: Bearer $(./scripts/api-key.sh)"
 ```
 
 The limits today:
@@ -634,7 +637,7 @@ The limits today:
 ### Known limits
 
 - Image generation is the part used the most. Longer videos are still to be verified.
-- It is built for local use. The login is a development placeholder, so do not expose the API to the internet.
+- It is built for local use. Access is controlled by two API keys, with no user accounts, no rate limit and no encryption of the connection, so do not expose the API to the internet.
 - The job queue lives in memory. Pending jobs are lost when the app stops.
 - Prompt versions live in memory too. Each start creates every template again as version 1.0.0, and the version used for a result is not recorded.
 - The check that a face matches its persona is a placeholder that always passes.

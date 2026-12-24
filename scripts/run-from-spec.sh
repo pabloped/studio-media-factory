@@ -37,7 +37,9 @@ SPEC="${1:?usage: $0 <spec.json>}"
 [ ! -f "$SPEC" ] && { echo "not found: $SPEC" >&2; exit 1; }
 jq -e . "$SPEC" >/dev/null || { echo "invalid JSON: $SPEC" >&2; exit 2; }
 
-T='Authorization: Bearer default:admin,operator'
+# The API key comes from SMF_API_KEY or from API_KEY_OPERATOR in .env.
+source "$(cd "$(dirname "$0")" && pwd)/lib/api-auth.sh"
+require_api_key
 H='content-type: application/json'
 API=http://localhost:3000/api/v1
 
@@ -80,6 +82,10 @@ if [ "$HTTP_CODE" != "201" ] && [ "$HTTP_CODE" != "200" ]; then
   # (data missing). The first needs a server restart; the second needs
   # ./scripts/create-persona.sh.
   BODY_DETAIL=$(jq -r '.detail // ""' "$TMP_BODY" 2>/dev/null)
+  if [ "$HTTP_CODE" = "401" ]; then
+    echo "→ The app refused the API key." >&2
+    echo "  It reads the keys when it starts: restart it after changing .env." >&2
+  fi
   if [ "$HTTP_CODE" = "404" ]; then
     if echo "$BODY_DETAIL" | grep -qi "persona not found"; then
       MISSING_HANDLE=$(jq -r .personaHandle "$SPEC")
@@ -87,7 +93,7 @@ if [ "$HTTP_CODE" != "201" ] && [ "$HTTP_CODE" != "200" ]; then
       echo "  Create it once (face + voice required) with:" >&2
       echo "    ./scripts/create-persona.sh $MISSING_HANDLE \"<displayName>\" <face.jpg> <voice.wav> [niche...]" >&2
       echo "  Or pick an existing persona — list them:" >&2
-      echo "    curl -s -H \"authorization: Bearer default:admin,operator\" http://localhost:3000/api/v1/personas | jq '.items[].handle'" >&2
+      echo "    curl -s -H \"Authorization: Bearer \$(./scripts/api-key.sh)\" http://localhost:3000/api/v1/personas | jq '.items[].handle'" >&2
     else
       echo "→ HTTP 404 from /scripts/import suggests the API is running OLD code." >&2
       echo "  Restart it: Ctrl+C in the dev:all terminal, then 'npm run dev:all'." >&2

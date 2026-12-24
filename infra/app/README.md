@@ -18,7 +18,8 @@ and workers) gets its own container, next to the model containers.
 
 ## Start
 
-1. Fill in `.env` as the root README describes. `POSTGRES_PASSWORD` is required.
+1. Fill in `.env` as the root README describes. `POSTGRES_PASSWORD` and the two
+   API keys are required: create the keys with `./scripts/setup-api-keys.sh`.
    The addresses of the services and the storage folder are set by this setup,
    so their values in `.env` are ignored.
 2. Start the model containers you use:

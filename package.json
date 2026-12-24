@@ -31,6 +31,7 @@
     "lint": "eslint \"packages/*/src/**/*.ts\" \"services/*/src/**/*.ts\"",
     "format": "prettier --write \"packages/*/src/**/*.ts\" \"services/*/src/**/*.ts\"",
     "test": "vitest run",
+    "check:scripts": "bash scripts/tests/run.sh",
     "dev:api": "npm run dev --workspace @aivg/api",
     "dev:worker": "npm run dev --workspace @aivg/worker",
     "dev:all": "npm run dev:all --workspace @aivg/api",

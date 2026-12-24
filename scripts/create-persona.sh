@@ -25,7 +25,9 @@ shift 4
 NICHE_JSON=$(printf '%s\n' "$@" | jq -R . | jq -s .)
 [ "$NICHE_JSON" = "[]" ] && NICHE_JSON='["general"]'
 
-T='Authorization: Bearer default:admin,operator'
+# The API key comes from SMF_API_KEY or from API_KEY_OPERATOR in .env.
+source "$(cd "$(dirname "$0")" && pwd)/lib/api-auth.sh"
+require_api_key
 H='content-type: application/json'
 API=http://localhost:3000/api/v1
 
@@ -38,6 +40,7 @@ done
 # Stop with a message when the app is not running.
 source "$(cd "$(dirname "$0")" && pwd)/lib/require-api.sh"
 require_api
+require_api_access
 
 echo "==> Creating persona $HANDLE"
 PID=$(curl -s -X POST -H "$T" -H "$H" "$API/personas" \

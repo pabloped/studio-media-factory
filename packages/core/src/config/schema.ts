@@ -9,6 +9,14 @@ const numberFromString = z
   .transform((value) => (typeof value === 'number' ? value : Number(value)))
   .refine((value) => Number.isFinite(value), { message: 'must be a finite number' });
 
+const API_KEY_MIN_LENGTH = 32;
+const apiKey = z
+  .string({ required_error: 'is not set. Run ./scripts/setup-api-keys.sh to create it' })
+  .min(
+    API_KEY_MIN_LENGTH,
+    `must have at least ${API_KEY_MIN_LENGTH} characters. Run ./scripts/setup-api-keys.sh to create it`,
+  );
+
 // For a number with no default. An empty value (`NAME=` in .env) counts as
 // not set; without this it would be read as 0.
 const optionalNumberFromString = z.preprocess(
@@ -16,7 +24,7 @@ const optionalNumberFromString = z.preprocess(
   numberFromString.optional(),
 );
 
-export const envSchema = z.object({
+const envObject = z.object({
   NODE_ENV: z.enum(['development', 'staging', 'production', 'test']).default('development'),
   SERVICE_NAME: z.enum(['api', 'worker', 'all']),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),
@@ -27,6 +35,12 @@ export const envSchema = z.object({
   HOST: z.string().min(1).default('127.0.0.1'),
   BASE_URL: z.string().url(),
   ALLOWED_ORIGINS: z.string().optional(),
+
+  // Keys that requests to /api/v1 send as `Authorization: Bearer <key>`.
+  // The operator key runs the daily work. The admin key can also read the
+  // audit log, test providers and change prompt versions.
+  API_KEY_OPERATOR: apiKey,
+  API_KEY_ADMIN: apiKey,
 
   // Optional — when unset, the suite falls back to in-memory persistence
   // (state lost on restart). Set this to a postgres:// URL to switch the
@@ -185,6 +199,16 @@ export const envSchema = z.object({
   FEATURE_OPTIMIZATION_AUTO_APPLY: booleanFromString.default(false),
   FEATURE_VOICE_CLONING: booleanFromString.default(false),
   FEATURE_MULTI_TENANT_POOLED: booleanFromString.default(true),
+});
+
+export const envSchema = envObject.superRefine((env, ctx) => {
+  if (env.API_KEY_OPERATOR === env.API_KEY_ADMIN) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['API_KEY_ADMIN'],
+      message: 'must be different from API_KEY_OPERATOR',
+    });
+  }
 });
 
 export type AppConfig = z.infer<typeof envSchema>;

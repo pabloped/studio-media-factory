@@ -258,7 +258,8 @@ npm run dev:all
 Test the adapter directly:
 
 ```bash
-T='Authorization: Bearer default:admin,operator'
+# Testing a provider needs the admin key.
+T="Authorization: Bearer $(./scripts/api-key.sh admin)"
 curl -s -X POST -H "$T" \
   http://localhost:3000/api/v1/vendors/image/local-comfy/test
 # → { "healthy": true, "checkedAt": "..." }

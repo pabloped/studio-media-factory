@@ -16,6 +16,6 @@ Only the latest commit on `main` receives fixes.
 
 ## Scope
 
-Studio Media Factory is built to run on your own machine. The API login is a development placeholder, so the API must not be exposed to the internet or to a network you do not trust. A problem that only appears when the API is exposed that way is a known limit, not a vulnerability.
+Studio Media Factory is built to run on your own machine. Access to the API is controlled by two API keys, with no user accounts, no rate limit and no encryption of the connection, so the API must not be exposed to the internet or to a network you do not trust. A problem that only appears when the API is exposed that way is a known limit, not a vulnerability.
 
 Report problems in the tools it connects to, such as ComfyUI, Ollama, XTTS-v2 and FFmpeg, to those projects.

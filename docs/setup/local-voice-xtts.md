@@ -50,7 +50,7 @@ Use the API endpoint `voice-profile-from-path` (mirrors
 `visual-identity-from-paths`):
 
 ```bash
-T='Authorization: Bearer default:admin,operator'
+T="Authorization: Bearer $(./scripts/api-key.sh)"
 PID=p_xxxxxxxxxxxx     # your persona id
 
 curl -X POST -H "$T" -H 'content-type: application/json' \

@@ -14,6 +14,12 @@ First public version, prepared from a private repository.
 
 ### Added
 
+- API keys. Every request to `/api/v1` sends `API_KEY_OPERATOR` or `API_KEY_ADMIN`,
+  and the roles come from the key. `./scripts/setup-api-keys.sh` creates both in
+  `.env`, and the app does not start without them. This replaces the placeholder
+  login, where a request declared its own roles.
+- Tests for the access to every route, and `npm run check:scripts`, which CI
+  runs: it checks the shell scripts and that no API key is in the repository.
 - License (Apache-2.0), `NOTICE` and a new README.
 - A container for the application, in `infra/app`, with ffmpeg included, the port
   on loopback only, no Linux capabilities and no root. Not tested yet. It replaces
