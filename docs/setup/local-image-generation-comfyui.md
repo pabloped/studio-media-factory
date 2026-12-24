@@ -251,7 +251,7 @@ SERVICE_NAME=all
 Run:
 
 ```bash
-nvm use 20
+nvm use
 npm run dev:all
 ```
 
