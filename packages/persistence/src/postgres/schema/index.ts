@@ -623,6 +623,57 @@ export const modelCalls = pgTable(
   }),
 );
 
+export const agentRuns = pgTable(
+  'agent_runs',
+  {
+    seq: bigserial('seq', { mode: 'number' }).notNull(),
+    id: text('id').primaryKey(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    goal: text('goal').notNull(),
+    status: text('status').notNull(),
+    level: text('level').notNull(),
+    limits: jsonb('limits').notNull().$type<Record<string, number>>(),
+    stepsUsed: integer('steps_used').notNull(),
+    costUsd: doublePrecision('cost_usd').notNull(),
+    inputTokens: integer('input_tokens').notNull(),
+    outputTokens: integer('output_tokens').notNull(),
+    vendor: text('vendor'),
+    model: text('model'),
+    result: text('result'),
+    stopDetail: text('stop_detail'),
+    startedAt: text('started_at').notNull(),
+    finishedAt: text('finished_at'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at'),
+  },
+  (t) => ({
+    tenantSeqIdx: index('agent_runs_tenant_seq_idx').on(t.tenantId, t.seq),
+    statusIdx: index('agent_runs_status_idx').on(t.status),
+  }),
+);
+
+export const agentSteps = pgTable(
+  'agent_steps',
+  {
+    id: text('id').primaryKey(),
+    runId: text('run_id')
+      .notNull()
+      .references(() => agentRuns.id, { onDelete: 'cascade' }),
+    index: integer('index').notNull(),
+    // 'model' or 'tool'. The fields of each kind are in `data`.
+    type: text('type').notNull(),
+    data: jsonb('data').notNull().$type<Record<string, unknown>>(),
+    latencyMs: integer('latency_ms').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => ({
+    // A run has one step at each position.
+    runIndexUx: uniqueIndex('agent_steps_run_index_ux').on(t.runId, t.index),
+  }),
+);
+
 // Re-export tables under a single object — that's the convention Drizzle
 // uses for `migrate()` and other introspection.
 export const schema = {
@@ -651,4 +702,6 @@ export const schema = {
   promptVersions,
   optimizationProposals,
   modelCalls,
+  agentRuns,
+  agentSteps,
 };

@@ -1,4 +1,8 @@
 import type {
+  AgentRun,
+  AgentRunRepository,
+  AgentStep,
+  AgentStepRepository,
   AnalyticsSnapshot,
   AnalyticsSnapshotRepository,
   Asset,
@@ -498,6 +502,40 @@ class InMemoryAuditLogRepo implements AuditLogRepository {
   }
 }
 
+class InMemoryAgentRunRepo implements AgentRunRepository {
+  private readonly runs: AgentRun[] = [];
+  async create(run: AgentRun): Promise<AgentRun> {
+    this.runs.push(run);
+    return run;
+  }
+  async findById(tenantId: string, id: string): Promise<AgentRun | null> {
+    return this.runs.find((r) => r.id === id && r.tenantId === tenantId) ?? null;
+  }
+  async listByTenant(tenantId: string, query?: PageQuery): Promise<Page<AgentRun>> {
+    return paginate(this.runs.filter((r) => r.tenantId === tenantId).reverse(), query);
+  }
+  async listRunning(): Promise<AgentRun[]> {
+    return this.runs.filter((r) => r.status === 'running');
+  }
+  async update(run: AgentRun): Promise<AgentRun> {
+    const index = this.runs.findIndex((r) => r.id === run.id);
+    if (index === -1) throw new Error('agent run not found');
+    this.runs[index] = run;
+    return run;
+  }
+}
+
+class InMemoryAgentStepRepo implements AgentStepRepository {
+  private readonly steps: AgentStep[] = [];
+  async append(step: AgentStep): Promise<AgentStep> {
+    this.steps.push(step);
+    return step;
+  }
+  async listByRun(runId: string): Promise<AgentStep[]> {
+    return this.steps.filter((s) => s.runId === runId).sort((a, b) => a.index - b.index);
+  }
+}
+
 class InMemoryModelCallRepo implements ModelCallRepository {
   private readonly entries: ModelCall[] = [];
   async append(call: ModelCall): Promise<ModelCall> {
@@ -575,6 +613,8 @@ class InMemoryOptimizationProposalRepo implements OptimizationProposalRepository
 }
 
 export interface PersistenceBundle {
+  agentRuns: AgentRunRepository;
+  agentSteps: AgentStepRepository;
   modelCalls: ModelCallRepository;
   tenants: TenantRepository;
   personas: PersonaRepository;
@@ -606,6 +646,8 @@ export function createInMemoryPersistence(): PersistenceBundle {
   const accounts = new InMemoryPublishingAccountRepo();
   const schedules = new InMemoryPublishingScheduleRepo(accounts);
   return {
+    agentRuns: new InMemoryAgentRunRepo(),
+    agentSteps: new InMemoryAgentStepRepo(),
     modelCalls: new InMemoryModelCallRepo(),
     tenants: new InMemoryTenantRepo(),
     personas: new InMemoryPersonaRepo(),

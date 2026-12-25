@@ -1,3 +1,4 @@
+import type { AgentRun, AgentStep } from '../agent/index.js';
 import type { AnalyticsSnapshot } from '../analytics/index.js';
 import type { Asset } from '../asset/index.js';
 import type { AuditLogEntry } from '../audit/index.js';
@@ -197,6 +198,23 @@ export interface AuditLogRepository {
   append(entry: AuditLogEntry): Promise<AuditLogEntry>;
   listByTenant(tenantId: TenantId, query?: PageQuery): Promise<Page<AuditLogEntry>>;
   listBySubject(subjectType: string, subjectId: string): Promise<AuditLogEntry[]>;
+}
+
+export interface AgentRunRepository {
+  create(run: AgentRun): Promise<AgentRun>;
+  findById(tenantId: TenantId, id: string): Promise<AgentRun | null>;
+  /** The runs of a tenant, the most recent first. */
+  listByTenant(tenantId: TenantId, query?: PageQuery): Promise<Page<AgentRun>>;
+  /** Every run still marked as running, of any tenant. */
+  listRunning(): Promise<AgentRun[]>;
+  update(run: AgentRun): Promise<AgentRun>;
+}
+
+/** Append-only: a step is written once and never changed. */
+export interface AgentStepRepository {
+  append(step: AgentStep): Promise<AgentStep>;
+  /** The trace of a run, in order. */
+  listByRun(runId: string): Promise<AgentStep[]>;
 }
 
 /** Append-only: a call is written once and never changed. */

@@ -1,0 +1,195 @@
+# The agent
+
+The agent turns a goal in plain words into finished work. You write what you
+want; a language model plans it and does it by calling the tools of the app:
+it picks a persona, writes the script, starts the video, waits for it and
+reports the file.
+
+```bash
+./scripts/agent.sh "make a 30-second video about the benefits of walking every day, narrated by mara, with four scenes"
+```
+
+It is the same work the scripts do, with one difference. A script follows
+fixed steps. The agent decides its steps from what each tool returns, so it
+can check that a persona has a voice before it starts, read an error and try
+another way, or stop and say what is missing.
+
+The loop runs inside the app. If you already use an AI assistant that speaks
+MCP, the [MCP server](mcp-server.md) gives it the same tools instead.
+
+## How it works
+
+```mermaid
+flowchart TD
+    G["Goal, in plain words"] --> L{"A limit reached, or cancelled?"}
+    L -- yes --> S["Stop and say why"]
+    L -- no --> M["Ask the model for its next turn"]
+    M -- "it answers" --> D["Done: the answer is the report"]
+    M -- "it asks for tools" --> T["Run each tool through the API"]
+    T --> R["Give the results back to the model"]
+    R --> L
+```
+
+1. The app sends the model the goal, the instructions of the agent and the
+   list of tools it may call.
+2. The model either answers, which ends the run, or asks for one or more
+   tools.
+3. The app runs each tool. A tool is a request to the API of the app itself,
+   with the role of an operator, so every rule of the API applies: the input
+   is validated, the action is audited, and a video still waits for a review.
+4. The results go back to the model, and the loop repeats.
+
+A tool that fails does not end the run. Its error goes back to the model as
+the result, and the model decides what to do next.
+
+## Limits
+
+A run stops when it reaches a limit, and says which one.
+
+| Limit | Default | What it counts |
+|---|---|---|
+| `AGENT_MAX_STEPS` | 30 | How many times the model is asked |
+| `AGENT_MAX_COST_USD` | 0.50 | What the model calls cost in total |
+| `AGENT_MAX_DURATION_SEC` | 1800 | How long the run lasts |
+
+The limits are checked before each turn of the model. The cost of a call is
+known only when it returns, so the cost limit can be passed by one call.
+
+A request can lower a limit for one run, and never raise it above what the
+app is configured to allow:
+
+```bash
+MAX_STEPS=10 MAX_COST_USD=0.05 ./scripts/agent.sh "..."
+```
+
+The limits bound what the model spends. They do not bound the GPU time of
+the jobs it starts: a video the agent started keeps rendering after the run
+stops.
+
+`Ctrl+C` in `agent.sh` cancels the run before its next step.
+
+## Levels
+
+`AGENT_LEVEL` decides which tools the agent gets. They are the same
+[levels](mcp-server.md#levels-how-much-the-assistant-may-do) as in the MCP
+server.
+
+| Level | The agent can |
+|---|---|
+| `create` (default) | Read, generate images and videos, and create personas |
+| `review` | Also approve or reject the reviews of finished work |
+| `publish` | Also publish what a review approved |
+
+At the default level the agent produces a video and cannot approve it: the
+review is yours. A request can ask for a lower level than the configured one,
+and never for a higher one.
+
+## Which model
+
+The agent needs a model that can call tools well for many steps in a row.
+
+| Model | Setting | Notes |
+|---|---|---|
+| Hosted, through the Claude API | `AGENT_LLM_VENDOR=anthropic` | The reliable choice. The default model is the cheapest one. Each call costs money and sends the conversation to the API. See [the guide](hosted-llm-claude.md) |
+| Local, through Ollama | `AGENT_LLM_VENDOR=local-ollama` | Free and private. The model must support tool calling. The default `llama3.2:3b` is too small for this: it calls a tool or two and then makes up the rest, and one turn takes minutes on a CPU. Use a larger model |
+| None | not set | The default language model of the app. With the placeholder provider the agent answers one line and calls no tool, which is enough to try the routes |
+
+`AGENT_MODEL` names a model other than the default of the provider.
+
+When `AGENT_LLM_VENDOR` is set, only that provider answers. A run fails
+when it cannot be reached; it does not move to another one.
+
+## Follow a run
+
+`agent.sh` prints each step as it happens: what the model said, each tool it
+called and what came back.
+
+```text
+==> Goal: which personas exist?
+    run=ar_5f0c…  level=create  limits={"maxSteps":30,"maxCostUSD":0.5,"maxDurationSec":1800}
+[0] model: (calls list_personas)
+[1] list_personas({}) → {"personas":[{"handle":"mara","displayName":"Mara"}]}
+[2] model: There is one persona, mara.
+
+==> succeeded: The model finished.
+    model calls=2  tokens in=2901 out=118  cost=$0  model=local-ollama/llama3.2:3b
+```
+
+The same trace is in the API, and it is stored in Postgres:
+
+```bash
+T="Authorization: Bearer $(./scripts/api-key.sh)"
+API=http://localhost:3000/api/v1
+
+# Start a run. The answer comes at once, with the id of the run.
+curl -s -X POST -H "$T" -H 'content-type: application/json' $API/agent/runs \
+  -d '{"goal":"Make three images of a lighthouse at dusk for the persona scenery."}'
+
+curl -s -H "$T" $API/agent/runs                    # the runs, newest first
+curl -s -H "$T" $API/agent/runs/<runId>            # one run and its steps
+curl -s -X POST -H "$T" $API/agent/runs/<runId>/cancel
+```
+
+What is recorded for each run:
+
+| Record | Where |
+|---|---|
+| The goal, the status, the limits, the tokens and the cost | `GET /agent/runs/<runId>` |
+| Every step: each turn of the model and each tool call with its input and output | The `steps` of the same answer |
+| Every model call in full: what was sent, what came back, and the version of the agent's prompt | `GET /model-calls?pipelineRunId=<runId>`, as an administrator |
+| What the agent did through the API | The audit log, under the actor `agent` |
+| What the model calls cost | The cost records, under the id of the run |
+
+A run ends in one of these states: `succeeded`, `failed`, `refused`,
+`stopped_steps`, `stopped_cost`, `stopped_time`, `cancelled`, or
+`interrupted` when the app restarted while it was working.
+
+## Settings
+
+| Var | Default | Description |
+|---|---|---|
+| `AGENT_LLM_VENDOR` | not set | The provider that answers: `anthropic`, `local-ollama` or `mock`. Not set: the default language model and its fallbacks. |
+| `AGENT_MODEL` | not set | A model other than the default of the provider. |
+| `AGENT_LEVEL` | `create` | `create`, `review` or `publish`. |
+| `AGENT_MAX_STEPS` | `30` | Model calls in one run. |
+| `AGENT_MAX_COST_USD` | `0.5` | Cost of the model calls of one run. |
+| `AGENT_MAX_DURATION_SEC` | `1800` | Length of one run. |
+| `AGENT_MAX_WAIT_SEC` | `600` | The longest the agent waits for a job in one tool call. |
+| `AGENT_VOICE_SAMPLES_DIR` | not set | Absolute path of a folder of `.wav` recordings. When set, the agent can clone the voice of a persona from a file in it. |
+
+## What the agent cannot do
+
+- **More than an operator.** Its requests carry a key with the role of an
+  operator. It cannot read the audit log, list providers or change prompts.
+- **Approve or publish**, unless you raise the level.
+- **Use a file of your disk as a face or a voice.** A face comes only from
+  images the studio generated, and a voice only from the samples folder.
+- **Ask you something.** A run does not pause for questions. When something
+  is open the agent chooses, and says what it chose in its answer.
+- **Survive a restart.** A run that is working when the app stops is closed
+  as `interrupted`. Start it again.
+
+## How it is built
+
+| What | Where |
+|---|---|
+| The loop: ask the model, run its tools, check the limits, stop | [`packages/agent/src/loop.ts`](../../packages/agent/src/loop.ts) |
+| The tools, shared with the MCP server | [`packages/agent-tools/src/tools.ts`](../../packages/agent-tools/src/tools.ts) |
+| Running the loop inside the app: the model through the router, the trace, the audit | [`services/api/src/agent/service.ts`](../../services/api/src/agent/service.ts) |
+| The routes | [`services/api/src/http/routes/agent.ts`](../../services/api/src/http/routes/agent.ts) |
+| The instructions of the agent, a versioned prompt named `agent.run` | [`packages/prompts/src/seed.ts`](../../packages/prompts/src/seed.ts) |
+| Tool calling for each provider | [`packages/providers/src`](../../packages/providers/src) |
+
+Three choices worth knowing:
+
+- **The tools call the API, not the database.** The agent has no way around
+  validation, roles or the audit log, because it uses the same door as
+  everything else.
+- **The conversation only grows.** Nothing the model has seen is changed or
+  removed, and each turn goes back to the provider exactly as it came.
+- **The model calls go through the router.** They are retried and recorded
+  like any other call, and what they cost goes to the cost ledger.
+
+The tests run the whole path with a scripted model in place of a real one:
+the model reads what its tools return and decides the next call, against the
+real routes and simulated providers. `npm test` runs them.

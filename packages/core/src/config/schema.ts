@@ -142,6 +142,23 @@ const envObject = z.object({
   ANTHROPIC_MAX_TOKENS: numberFromString.default(16_000),
   ANTHROPIC_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional(),
   ANTHROPIC_TIMEOUT_MS: numberFromString.default(600_000),
+
+  // --- Agent (a model that works on a goal by calling the tools of the app) ---
+  // Which provider answers. Not set: the default language model and its
+  // fallbacks. Set, for example to `anthropic`: only that one.
+  AGENT_LLM_VENDOR: z.string().optional(),
+  // The model, when the provider should not use its default.
+  AGENT_MODEL: z.string().optional(),
+  // How much the agent may do: create, review or publish.
+  AGENT_LEVEL: z.enum(['create', 'review', 'publish']).default('create'),
+  // The limits of one run. A request can lower them, never raise them.
+  AGENT_MAX_STEPS: numberFromString.default(30),
+  AGENT_MAX_COST_USD: numberFromString.default(0.5),
+  AGENT_MAX_DURATION_SEC: numberFromString.default(1800),
+  // The longest the agent waits for a job in one tool call.
+  AGENT_MAX_WAIT_SEC: numberFromString.default(600),
+  // A folder of voice recordings the agent may clone a voice from.
+  AGENT_VOICE_SAMPLES_DIR: z.string().optional(),
   // --- Wav2Lip (local lipsync provider) ---
   // When enabled, the render-job pipeline enqueues a `lipsync-render`
   // stage between image+voice and composite. The adapter is gated by

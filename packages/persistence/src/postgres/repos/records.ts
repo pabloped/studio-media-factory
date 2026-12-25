@@ -14,6 +14,10 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { InferSelectModel } from 'drizzle-orm';
 import type {
+  AgentRun,
+  AgentRunRepository,
+  AgentStep,
+  AgentStepRepository,
   AnalyticsSnapshot,
   AnalyticsSnapshotRepository,
   AuditLogEntry,
@@ -54,6 +58,8 @@ import type {
 import { paginate } from '../../pagination.js';
 import type { Db } from '../connection.js';
 import {
+  agentRuns,
+  agentSteps,
   analyticsSnapshots,
   auditLog,
   complianceChecks,
@@ -1084,6 +1090,130 @@ function rowToModelCall(r: InferSelectModel<typeof modelCalls>): ModelCall {
   };
 }
 
+// ---------- Agent runs and their trace ----------
+
+class PostgresAgentRunRepo implements AgentRunRepository {
+  constructor(private readonly db: Db) {}
+  async create(run: AgentRun): Promise<AgentRun> {
+    await this.db.insert(agentRuns).values(agentRunToRow(run));
+    return run;
+  }
+  async findById(tenantId: string, id: string): Promise<AgentRun | null> {
+    const rows = await this.db
+      .select()
+      .from(agentRuns)
+      .where(and(eq(agentRuns.id, id), eq(agentRuns.tenantId, tenantId)));
+    return rows[0] ? rowToAgentRun(rows[0]) : null;
+  }
+  async listByTenant(tenantId: string, query?: PageQuery): Promise<Page<AgentRun>> {
+    const rows = await this.db
+      .select()
+      .from(agentRuns)
+      .where(eq(agentRuns.tenantId, tenantId))
+      .orderBy(desc(agentRuns.seq));
+    return paginate(rows.map(rowToAgentRun), query);
+  }
+  async listRunning(): Promise<AgentRun[]> {
+    const rows = await this.db
+      .select()
+      .from(agentRuns)
+      .where(eq(agentRuns.status, 'running'))
+      .orderBy(asc(agentRuns.seq));
+    return rows.map(rowToAgentRun);
+  }
+  async update(run: AgentRun): Promise<AgentRun> {
+    const rows = await this.db
+      .update(agentRuns)
+      .set(agentRunToRow(run))
+      .where(eq(agentRuns.id, run.id))
+      .returning({ id: agentRuns.id });
+    mustExist(rows, 'agent run');
+    return run;
+  }
+}
+
+function agentRunToRow(run: AgentRun): typeof agentRuns.$inferInsert {
+  return {
+    id: run.id,
+    tenantId: run.tenantId,
+    goal: run.goal,
+    status: run.status,
+    level: run.level,
+    limits: { ...run.limits },
+    stepsUsed: run.stepsUsed,
+    costUsd: run.costUSD,
+    inputTokens: run.inputTokens,
+    outputTokens: run.outputTokens,
+    vendor: run.vendor ?? null,
+    model: run.model ?? null,
+    result: run.result ?? null,
+    stopDetail: run.stopDetail ?? null,
+    startedAt: run.startedAt,
+    finishedAt: run.finishedAt ?? null,
+    createdAt: run.createdAt,
+    updatedAt: run.updatedAt ?? null,
+  };
+}
+
+function rowToAgentRun(r: InferSelectModel<typeof agentRuns>): AgentRun {
+  return {
+    id: r.id,
+    tenantId: r.tenantId,
+    goal: r.goal,
+    status: r.status as AgentRun['status'],
+    level: r.level,
+    limits: r.limits as unknown as AgentRun['limits'],
+    stepsUsed: r.stepsUsed,
+    costUSD: r.costUsd,
+    inputTokens: r.inputTokens,
+    outputTokens: r.outputTokens,
+    ...optional('vendor', r.vendor),
+    ...optional('model', r.model),
+    ...optional('result', r.result),
+    ...optional('stopDetail', r.stopDetail),
+    startedAt: r.startedAt,
+    ...optional('finishedAt', r.finishedAt),
+    createdAt: r.createdAt,
+    ...optional('updatedAt', r.updatedAt),
+  };
+}
+
+class PostgresAgentStepRepo implements AgentStepRepository {
+  constructor(private readonly db: Db) {}
+  async append(step: AgentStep): Promise<AgentStep> {
+    const { id, runId, index, type, latencyMs, createdAt, ...data } = step;
+    await this.db.insert(agentSteps).values({
+      id,
+      runId,
+      index,
+      type,
+      data,
+      latencyMs: Math.round(latencyMs),
+      createdAt,
+    });
+    return step;
+  }
+  async listByRun(runId: string): Promise<AgentStep[]> {
+    const rows = await this.db
+      .select()
+      .from(agentSteps)
+      .where(eq(agentSteps.runId, runId))
+      .orderBy(asc(agentSteps.index));
+    return rows.map(
+      (r) =>
+        ({
+          ...r.data,
+          id: r.id,
+          runId: r.runId,
+          index: r.index,
+          type: r.type,
+          latencyMs: r.latencyMs,
+          createdAt: r.createdAt,
+        }) as AgentStep,
+    );
+  }
+}
+
 // ---------- Bundle ----------
 
 export interface PostgresRecordRepos {
@@ -1104,6 +1234,8 @@ export interface PostgresRecordRepos {
   promptVersions: PromptVersionRepository;
   optimizationProposals: OptimizationProposalRepository;
   modelCalls: ModelCallRepository;
+  agentRuns: AgentRunRepository;
+  agentSteps: AgentStepRepository;
 }
 
 export function createPostgresRecordRepos(db: Db): PostgresRecordRepos {
@@ -1125,5 +1257,7 @@ export function createPostgresRecordRepos(db: Db): PostgresRecordRepos {
     promptVersions: new PostgresPromptVersionRepo(db),
     optimizationProposals: new PostgresOptimizationProposalRepo(db),
     modelCalls: new PostgresModelCallRepo(db),
+    agentRuns: new PostgresAgentRunRepo(db),
+    agentSteps: new PostgresAgentStepRepo(db),
   };
 }

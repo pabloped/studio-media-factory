@@ -166,6 +166,22 @@ only where it is named and is never a fallback. See
 | `ANTHROPIC_EFFORT` | no | `low`, `medium`, `high`, `xhigh` or `max`. Not set: the default of the model. |
 | `ANTHROPIC_TIMEOUT_MS` | no | Timeout of one request. Default 600000. |
 
+## Agent
+
+A model that works on a goal by calling the tools of the app. See
+[`/docs/setup/agent.md`](../setup/agent.md).
+
+| Var | Required | Description |
+|---|---|---|
+| `AGENT_LLM_VENDOR` | no | The provider that answers: `anthropic`, `local-ollama` or `mock`. Not set: the default language model and its fallbacks. |
+| `AGENT_MODEL` | no | A model other than the default of the provider. |
+| `AGENT_LEVEL` | no | `create` (default), `review` or `publish`: how much the agent may do. |
+| `AGENT_MAX_STEPS` | no | Model calls in one run. Default 30. |
+| `AGENT_MAX_COST_USD` | no | Cost of the model calls of one run. Default 0.5. |
+| `AGENT_MAX_DURATION_SEC` | no | Length of one run. Default 1800. |
+| `AGENT_MAX_WAIT_SEC` | no | The longest the agent waits for a job in one tool call. Default 600. |
+| `AGENT_VOICE_SAMPLES_DIR` | no | Absolute path of a folder of `.wav` recordings the agent may clone a voice from. Not set by default. |
+
 ## Image Providers
 
 ### Cloud (illustrative — wire when needed)

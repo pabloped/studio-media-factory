@@ -14,6 +14,8 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@aivg/agent": "0.1.0",
+    "@aivg/agent-tools": "0.1.0",
     "@aivg/contracts": "0.1.0",
     "@aivg/core": "0.1.0",
     "@aivg/domain": "0.1.0",

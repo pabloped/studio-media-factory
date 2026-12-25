@@ -149,6 +149,7 @@ multi-persona-in-one-video router yet.
 | `scripts/generate-video.sh "<theme>" [persona]` | Single video, end-to-end |
 | `scripts/batch-videos.sh <themes.txt> [persona] [gap]` | N videos from a themes file (one per line) |
 | `scripts/run-batch.sh <prompts.txt>` | Image-only batch (legacy; for iterating SDXL prompts) |
+| `scripts/agent.sh "<goal>"` | Gives the agent a goal and prints each step it takes. See [the agent guide](setup/agent.md) |
 | `scripts/mcp-server.sh` | Started by an MCP client: gives an AI assistant tools over the API, with the operator key and a level of autonomy. See [the MCP guide](setup/mcp-server.md) |
 
 `generate-video.sh` writes the final mp4 to the configured

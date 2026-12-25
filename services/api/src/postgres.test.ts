@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLogger, loadConfig } from '@aivg/core';
 import { closeConnection, createScratchDatabase, type ScratchDatabase } from '@aivg/persistence';
+import type { MockLLMProvider } from '@aivg/providers';
 import { registerAllWorkers } from '@aivg/worker';
 import { buildApp } from './app.js';
 
@@ -222,6 +223,36 @@ describe.skipIf(!TEST_DATABASE_URL)('the app on Postgres', () => {
       );
       expect(versions).toEqual([expect.objectContaining({ version: '1.0.0', status: 'active' })]);
     }
+  });
+
+  it('keeps an agent run and its trace across a restart', async () => {
+    const llm = built!.runtime.registry.get<MockLLMProvider>('llm', 'mock');
+    llm.setChatScript((_input, turn) =>
+      turn === 0
+        ? { text: 'Looking.', toolCalls: [{ name: 'list_personas', input: {} }] }
+        : { text: 'There is one persona: mara.' },
+    );
+    const started = await call<{ id: string }>('POST', '/agent/runs', {
+      goal: 'Which personas exist?',
+    });
+    await built!.agent.wait(started.id);
+    const before = await call<Record<string, unknown>>('GET', `/agent/runs/${started.id}`);
+    expect(before).toMatchObject({ status: 'succeeded', result: 'There is one persona: mara.' });
+    expect(before['steps']).toHaveLength(3);
+
+    await stop();
+    await start();
+
+    expect(await call('GET', `/agent/runs/${started.id}`)).toEqual(before);
+    const runs = await call<{ items: Array<{ id: string }> }>('GET', '/agent/runs');
+    expect(runs.items.map((r) => r.id)).toEqual([started.id]);
+    const calls = await call<{ items: unknown[] }>(
+      'GET',
+      `/model-calls?pipelineRunId=${started.id}`,
+      undefined,
+      ADMIN,
+    );
+    expect(calls.items).toHaveLength(2);
   });
 
   it('lets an administrator add a prompt version, once per number', async () => {

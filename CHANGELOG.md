@@ -41,6 +41,10 @@ First public version, prepared from a private repository.
   turns that off.
 - The repository tests run against a real Postgres as well as in memory, in CI
   and locally with `TEST_DATABASE_URL`.
+- An agent: a language model that works on a goal in plain words by calling
+  the tools of the app. A run has limits of steps, cost and time, can be
+  cancelled, and stores a trace of every step. `./scripts/agent.sh` starts one
+  and follows it; `AGENT_LEVEL` sets how much it may do.
 - License (Apache-2.0), `NOTICE` and a new README.
 - A container for the application, in `infra/app`, with ffmpeg included, the port
   on loopback only, no Linux capabilities and no root. Not tested yet. It replaces

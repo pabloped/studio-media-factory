@@ -4,9 +4,10 @@ Everything in Studio Media Factory runs on your computer by default. This
 guide turns on the one exception: a language model reached through the Claude
 API. It is optional and off by default.
 
-Use it when a small local model is not enough, above all when the model has
-to plan several steps and call tools without mistakes. A 3 B local model can
-make one simple tool call; a task of ten steps needs more.
+Use it when a small local model is not enough, above all for the
+[agent](agent.md), where the model has to plan several steps and call tools
+without mistakes. A 3 B local model can make one simple tool call; a task of
+ten steps needs more.
 
 ## What changes when you turn it on
 
@@ -35,7 +36,13 @@ make one simple tool call; a task of ten steps needs more.
    # ANTHROPIC_API_KEY=...   only when you did not sign in with the CLI
    ```
 
-3. Say where it is used. For ideas and scripts, in place of Ollama:
+3. Say where it is used. For the agent only:
+
+   ```bash
+   AGENT_LLM_VENDOR=anthropic
+   ```
+
+   For ideas and scripts as well, in place of Ollama:
 
    ```bash
    LLM_DEFAULT_VENDOR=anthropic

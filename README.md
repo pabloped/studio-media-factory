@@ -134,6 +134,7 @@ Scene lengths are fixed by the plan. Classic captions use estimated timing. Word
 | Music | Match a mood to your own tagged tracks in long-form or spec-based videos. The short topic command skips music. | Local music library |
 | Lip-sync | Try experimental mouth animation. Failed attempts fall back to the still image. | Wav2Lip on CPU |
 | Automation | Run batches or connect your app to generation, review, scheduling and export. | Shell scripts + HTTP API |
+| Agent | Give a goal in plain words. A model plans the work and does it with the tools of the app, within limits of steps, cost and time, and every step is recorded. | Agent loop, with Ollama or a hosted model |
 | AI assistants | Ask an assistant for a video in plain words. It picks or creates the persona, writes the script and produces the video through tools. | MCP server |
 
 You can work with images, personas and scripts independently. Narration, editing, captions and music run inside video production. Developers can add a new provider through an adapter. See [Architecture](#architecture).
@@ -567,6 +568,18 @@ To reject a review instead, send `{"reason":"..."}` to `$API/reviews/<reviewId>/
 
 There is a guide for each service in [docs/setup](docs/setup/README.md), and every setting is listed in [docs/configuration](docs/configuration/environment-variables.md).
 
+### Let the agent do it
+
+The agent takes a goal in plain words. A language model plans the work and does it by calling the tools of the app, one step at a time, deciding each step from what the last one returned.
+
+```bash
+./scripts/agent.sh "make a 30-second video about the benefits of walking every day, narrated by mara, with four scenes"
+```
+
+It prints each step as it happens: what the model said, each tool it called and what came back. A run stops at its limits of steps, cost and time, and `Ctrl+C` cancels it. By default the agent cannot approve a review or publish, so the finished video waits for you.
+
+The agent needs a model that calls tools well for many steps. The default local model is too small for that; use a larger one in Ollama, or the optional [hosted model](docs/setup/hosted-llm-claude.md). The [agent guide](docs/setup/agent.md) covers the models, the limits, the levels and the trace of a run.
+
 ### Use it from an AI assistant
 
 An MCP server gives an AI assistant tools over the API: list, check and create personas, generate images, save a script, produce its video, follow the job and get the files. The assistant plans the work and writes the script. The images, the voice and the video are still generated on your computer.
@@ -675,6 +688,8 @@ The limits today:
 | Recovering usable output when a small model returns malformed JSON | [services/worker/src/workers/script.ts](services/worker/src/workers/script.ts) |
 | Keeping the same face across images, built as a ComfyUI workflow in code | [packages/providers/src/local/comfyui-image.ts](packages/providers/src/local/comfyui-image.ts) |
 | Routing between providers with retries, fallbacks, circuit breaker and spending caps | [packages/routing/src](packages/routing/src) |
+| An agent loop: a model works on a goal by calling tools, with limits of steps, cost and time, cancellation, and a stored trace of every step | [packages/agent/src/loop.ts](packages/agent/src/loop.ts) |
+| Tool calling behind one interface for a local model (Ollama) and a hosted one (Claude API), with the cost of each call recorded | [packages/providers/src](packages/providers/src) |
 | Tools a model can call, with inputs taken from the API schemas and three levels of autonomy: create, review, publish | [packages/agent-tools/src](packages/agent-tools/src) |
 | An MCP server that offers those tools to any AI assistant, with the operator key only | [services/mcp/src](services/mcp/src) |
 

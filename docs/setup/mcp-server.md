@@ -196,7 +196,7 @@ scenes takes 7 to 10 minutes on a laptop with 8 GB of VRAM.
 ## How it is built
 
 The tools are in [packages/agent-tools](../../packages/agent-tools). They do
-not depend on MCP: the agent loop of the app uses the same list.
+not depend on MCP: [the agent](agent.md) of the app uses the same list.
 
 | File | What it holds |
 |---|---|

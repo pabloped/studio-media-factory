@@ -8,3 +8,4 @@ export * from './schedules.js';
 export * from './posts.js';
 export * from './analytics.js';
 export * from './errors.js';
+export * from './agent.js';

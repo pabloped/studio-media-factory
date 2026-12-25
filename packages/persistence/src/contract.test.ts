@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  AgentRun,
+  AgentStep,
   AnalyticsSnapshot,
   AuditLogEntry,
   ContentIdea,
@@ -723,6 +725,116 @@ describe.each(backends)('persistence contract: %s', (_name, open) => {
       expect(b).toEqual(bare);
       expect(b).not.toHaveProperty('error');
       expect(b).not.toHaveProperty('prompt');
+    });
+  });
+
+  describe('agent runs and their trace', () => {
+    function agentRun(overrides: Partial<AgentRun> = {}): AgentRun {
+      const at = now();
+      return {
+        id: id('ar'),
+        tenantId: t.id,
+        goal: 'Make a short video about walking.',
+        status: 'running',
+        level: 'create',
+        limits: { maxSteps: 30, maxCostUSD: 0.5, maxDurationSec: 1800 },
+        stepsUsed: 0,
+        costUSD: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        startedAt: at,
+        createdAt: at,
+        ...overrides,
+      };
+    }
+
+    it('follows a run from its start to its end', async () => {
+      const run = await db.agentRuns.create(agentRun());
+      expect(await db.agentRuns.findById(t.id, run.id)).toEqual(run);
+      expect(run).not.toHaveProperty('result');
+
+      const finished = await db.agentRuns.update({
+        ...run,
+        status: 'succeeded',
+        stepsUsed: 7,
+        costUSD: 0.0123,
+        inputTokens: 41_000,
+        outputTokens: 900,
+        vendor: 'anthropic',
+        model: 'claude-haiku-5-5',
+        result: 'The video is ready.',
+        stopDetail: 'The model finished.',
+        finishedAt: now(),
+        updatedAt: now(),
+      });
+      expect(await db.agentRuns.findById(t.id, run.id)).toEqual(finished);
+    });
+
+    it('shows a run only to its tenant, and refuses to update one that does not exist', async () => {
+      const run = await db.agentRuns.create(agentRun());
+      const other = await db.tenants.create(tenant());
+      expect(await db.agentRuns.findById(other.id, run.id)).toBeNull();
+      expect(await db.agentRuns.findById(t.id, 'ar_missing')).toBeNull();
+      await expect(db.agentRuns.update(agentRun({ id: 'ar_missing' }))).rejects.toThrow(
+        'agent run not found',
+      );
+    });
+
+    it('lists the runs of a tenant, the most recent first, and the ones still running', async () => {
+      const owner = await db.tenants.create(tenant());
+      const first = await db.agentRuns.create(agentRun({ tenantId: owner.id }));
+      const second = await db.agentRuns.create(
+        agentRun({ tenantId: owner.id, status: 'succeeded' }),
+      );
+      const third = await db.agentRuns.create(agentRun({ tenantId: owner.id }));
+
+      expect((await db.agentRuns.listByTenant(owner.id)).items.map((r) => r.id)).toEqual([
+        third.id,
+        second.id,
+        first.id,
+      ]);
+      const running = (await db.agentRuns.listRunning()).filter((r) => r.tenantId === owner.id);
+      expect(running.map((r) => r.id)).toEqual([first.id, third.id]);
+    });
+
+    it('keeps the trace of a run in order, with the fields of each kind of step', async () => {
+      const run = await db.agentRuns.create(agentRun());
+      const same = now();
+      const model: AgentStep = {
+        id: id('as'),
+        runId: run.id,
+        index: 0,
+        type: 'model',
+        text: 'Looking at the personas.',
+        toolCalls: [{ id: 'call_1', name: 'list_personas', input: {} }],
+        stopReason: 'tool_calls',
+        vendor: 'anthropic',
+        model: 'claude-haiku-5-5',
+        inputTokens: 1200,
+        outputTokens: 40,
+        costUSD: 0.00014,
+        latencyMs: 840,
+        createdAt: same,
+      };
+      const tool: AgentStep = {
+        id: id('as'),
+        runId: run.id,
+        index: 1,
+        type: 'tool',
+        toolCallId: 'call_1',
+        toolName: 'list_personas',
+        input: {},
+        output: '{"personas":[{"handle":"mara"}]}',
+        isError: false,
+        latencyMs: 12,
+        createdAt: same,
+      };
+      // Written out of order on purpose: the index decides.
+      await db.agentSteps.append(tool);
+      await db.agentSteps.append(model);
+
+      expect(await db.agentSteps.listByRun(run.id)).toEqual([model, tool]);
+      expect(await db.agentSteps.listByRun('ar_missing')).toEqual([]);
     });
   });
 

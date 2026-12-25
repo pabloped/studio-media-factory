@@ -17,6 +17,8 @@
     { "path": "../../packages/routing" },
     { "path": "../../packages/runtime" },
     { "path": "../../packages/contracts" },
+    { "path": "../../packages/agent" },
+    { "path": "../../packages/agent-tools" },
     { "path": "../worker" }
   ]
 }

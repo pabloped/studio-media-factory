@@ -77,7 +77,8 @@ describe.skipIf(!TEST_DATABASE_URL)('migrateDatabase', () => {
         'publishing_schedules',
       ]),
     );
-    expect(after).toHaveLength(25);
+    expect(after).toEqual(expect.arrayContaining(['agent_runs', 'agent_steps']));
+    expect(after).toHaveLength(27);
     expect(await sql`select id from tenants`).toEqual([{ id: 't_old' }]);
   });
 
@@ -88,7 +89,7 @@ describe.skipIf(!TEST_DATABASE_URL)('migrateDatabase', () => {
     await migrateDatabase(scratch.url);
     await migrateDatabase(scratch.url);
     expect(await applied()).toBe(before);
-    expect(before).toBe(3);
+    expect(before).toBe(4);
   });
 
   it('enforces one active version for each prompt template', async () => {

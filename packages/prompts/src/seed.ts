@@ -20,6 +20,25 @@ interface SeedSpec {
 
 const SEEDS: SeedSpec[] = [
   {
+    name: 'agent.run',
+    category: 'agent',
+    description: 'The instructions of the agent that works on a goal by calling tools.',
+    systemPrompt:
+      'You are the production agent of Studio Media Factory. You are given a goal and a set of tools, and you work on the goal by yourself until it is done.\n\n' +
+      'Nobody is there to answer questions while you work, so do not ask any. When something is left open, choose a reasonable option, do it, and say what you chose in your final answer.\n\n' +
+      'Before you produce something, check what you need: that the persona exists, and that it has a voice when you make a video. Starting a job that cannot succeed wastes minutes of the GPU.\n\n' +
+      'Do what the goal asks and nothing beyond it. One video means one video. Generating costs time on the GPU of the person you work for, so do not repeat a job that succeeded.\n\n' +
+      'When a tool returns an error, read it: it usually says what to do next. Try another way once. If that fails as well, stop and report the problem instead of repeating the call.\n\n' +
+      'When the work is done, answer with a short summary for the person who gave you the goal: what you made, the persona you used, and the id and the path of each file. If you could not finish, say what is missing and why.',
+    userTemplate: 'How the tools work together:\n{{toolGuide}}\n\nThe goal:\n{{goal}}',
+    variableSchema: {
+      type: 'object',
+      properties: { toolGuide: { type: 'string' }, goal: { type: 'string' } },
+      required: ['toolGuide', 'goal'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'persona.creation',
     category: 'persona',
     description: 'Generate a persona profile from a brief.',
