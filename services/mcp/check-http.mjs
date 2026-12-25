@@ -169,6 +169,35 @@ try {
     `exit ${second.state.exitCode}: ${second.state.stderr}`,
   );
 
+  const lines = state.stderr
+    .split('\n')
+    .filter((line) => line.startsWith('{'))
+    .map((line) => JSON.parse(line));
+  const called = lines.find((line) => line.msg === 'tool call');
+  check(
+    'writes the tool call, with its input and its result',
+    called?.tool === 'list_personas' &&
+      called.ok === true &&
+      String(called.output).includes('mara'),
+    state.stderr,
+  );
+  check(
+    'writes each request, with the name of the protocol request',
+    lines.some(
+      (line) => line.msg === 'request' && line.rpc === 'tools/call' && line.status === 200,
+    ),
+    state.stderr,
+  );
+  check(
+    'writes the requests it refused',
+    lines.filter((line) => line.msg === 'request' && line.status === 401).length === 2,
+    state.stderr,
+  );
+  check(
+    'never writes a key in its log',
+    ![OPERATOR_KEY, ADMIN_KEY, HTTP_KEY].some((k) => state.stderr.includes(k)),
+  );
+
   state.child.kill('SIGTERM');
   await Promise.race([running.exited, new Promise((done) => setTimeout(done, 10_000))]);
   check('stops when asked', state.exitCode === 0, `exit ${state.exitCode}`);

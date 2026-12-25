@@ -5,7 +5,8 @@
 //
 // The tests in src/ call the tools in the same process. This check covers
 // what they cannot: that the built file starts, that the launcher gives it
-// the key, and that nothing but the protocol is written on standard output.
+// the key, that nothing but the protocol is written on standard output, and
+// that what the server writes about its tool calls goes to standard error.
 // The app is replaced by a small HTTP server that answers one route.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -81,8 +82,21 @@ async function connect(apiUrl) {
     stderr: 'pipe',
   });
   const client = new Client({ name: 'stdio-check', version: '0.0.0' });
-  await client.connect(transport);
+  // Standard error exists once the process is started, which connect does.
+  const connecting = client.connect(transport);
+  transport.stderr?.on('data', (chunk) => (serverLog += chunk));
+  await connecting;
   return client;
+}
+
+/** What the servers wrote on standard error. */
+let serverLog = '';
+/** The log lines that are JSON, parsed. */
+function logLines() {
+  return serverLog
+    .split('\n')
+    .filter((line) => line.startsWith('{'))
+    .map((line) => JSON.parse(line));
 }
 
 function textOf(result) {
@@ -120,6 +134,21 @@ try {
   check('keeps the key out of the result', !textOf(personas).includes(OPERATOR_KEY));
   await client.close();
 
+  const called = logLines().find((line) => line.msg === 'tool call');
+  check(
+    'writes the tool call on standard error, with its input and its result',
+    called?.tool === 'list_personas' &&
+      called.ok === true &&
+      called.service === 'mcp' &&
+      String(called.output).includes('mara'),
+    serverLog,
+  );
+  check(
+    'says it is ready on standard error',
+    logLines().some((line) => String(line.msg).includes('MCP server ready')),
+    serverLog,
+  );
+
   console.log('With the app stopped');
   app.close();
   await new Promise((done) => app.once('close', done));
@@ -131,6 +160,17 @@ try {
     textOf(refused),
   );
   await offline.close();
+  check(
+    'writes a call that answered with an error as a warning',
+    logLines().some(
+      (line) => line.msg === 'tool call' && line.ok === false && line.level === 'warn',
+    ),
+    serverLog,
+  );
+  check(
+    'never writes a key in its log',
+    !serverLog.includes(OPERATOR_KEY) && !serverLog.includes(ADMIN_KEY),
+  );
 
   console.log('Without a key');
   const noKey = spawnSync(process.execPath, [MAIN], {

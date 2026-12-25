@@ -24,6 +24,8 @@
 #   SMF_ENV_FILE  read the key from another env file
 #   SMF_MCP_LEVEL create (default), review or publish: how much the tools may do
 #   SMF_VOICE_SAMPLES_DIR  folder of recordings a voice may be cloned from
+#   SMF_MCP_LOG_LEVEL  how much the server writes on standard error. Default:
+#                 info, one line for each tool call
 #   SMF_MCP_MAIN  path of the built server. Default: services/mcp/dist/main.js
 # Only with --http:
 #   SMF_MCP_HTTP_KEY  use this key instead of MCP_HTTP_KEY from .env

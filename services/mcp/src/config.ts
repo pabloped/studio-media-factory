@@ -11,7 +11,12 @@ export interface McpConfig {
   voiceSamplesDir?: string;
   /** Set when the server listens on HTTP. Without it, it speaks over stdio. */
   http?: McpHttpConfig;
+  /** How much the server writes about what it does. */
+  logLevel: LogLevel;
 }
+
+const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] as const;
+export type LogLevel = (typeof LOG_LEVELS)[number];
 
 /** Where the HTTP server listens, and the key a client must send to it. */
 export interface McpHttpConfig {
@@ -48,6 +53,9 @@ const TRANSPORTS = ['stdio', 'http'] as const;
  * - `SMF_VOICE_SAMPLES_DIR`: a folder of voice recordings. When it is set, a
  *   tool can clone the voice of a persona from a file in it.
  * - `SMF_MCP_TRANSPORT`: `stdio` (the default) or `http`.
+ * - `SMF_MCP_LOG_LEVEL`: `info` (the default) writes one line for each tool
+ *   call, with its input and the start of its result. `debug` writes the whole
+ *   result. `error` writes none.
  *
  * Only for `http`:
  *
@@ -104,10 +112,18 @@ export function loadMcpConfig(env: NodeJS.ProcessEnv = process.env): McpConfig {
     );
   }
 
+  const logLevel = firstValue(env.SMF_MCP_LOG_LEVEL) ?? 'info';
+  if (!(LOG_LEVELS as readonly string[]).includes(logLevel)) {
+    throw new McpConfigError(
+      `SMF_MCP_LOG_LEVEL must be one of ${LOG_LEVELS.join(', ')}. It is: ${logLevel}`,
+    );
+  }
+
   return {
     apiUrl: `${url.origin}${url.pathname.replace(/\/+$/, '')}`,
     apiKey,
     level: rawLevel,
+    logLevel: logLevel as LogLevel,
     ...(voiceSamplesDir !== undefined && { voiceSamplesDir }),
     ...(transport === 'http' && { http: loadHttpConfig(env, apiKey) }),
   };

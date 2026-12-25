@@ -1,12 +1,18 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { AgentTool, ToolOutcome } from '@aivg/agent-tools';
+import type { ToolCallListener } from './call-log.js';
 
 /**
  * Offer the tools to an MCP client. The tools themselves are in
  * `@aivg/agent-tools`: this only translates between a tool and the protocol.
+ * `onToolCall` is told about each call when it has ended.
  */
-export function registerTools(server: McpServer, tools: readonly AgentTool[]): void {
+export function registerTools(
+  server: McpServer,
+  tools: readonly AgentTool[],
+  onToolCall?: ToolCallListener,
+): void {
   for (const tool of tools) {
     server.registerTool(
       tool.name,
@@ -22,7 +28,18 @@ export function registerTools(server: McpServer, tools: readonly AgentTool[]): v
           openWorldHint: false,
         },
       },
-      async (args: unknown) => toResult(await tool.execute(args)),
+      async (args: unknown) => {
+        const startedAt = performance.now();
+        const outcome = await tool.execute(args);
+        onToolCall?.({
+          tool: tool.name,
+          input: args,
+          ok: outcome.ok,
+          durationMs: performance.now() - startedAt,
+          output: outcome.ok ? JSON.stringify(outcome.data) : outcome.error,
+        });
+        return toResult(outcome);
+      },
     );
   }
 }

@@ -13,10 +13,10 @@
   },
   "dependencies": {
     "@aivg/agent-tools": "0.1.0",
+    "@aivg/core": "0.1.0",
     "@modelcontextprotocol/sdk": "^1.32.3"
   },
   "devDependencies": {
-    "@aivg/core": "0.1.0",
     "@aivg/worker": "0.1.0",
     "@types/express": "^5.0.6"
   }

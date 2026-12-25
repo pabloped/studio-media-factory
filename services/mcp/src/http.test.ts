@@ -4,6 +4,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ApiClient, type ToolOptions } from '@aivg/agent-tools';
+import type { ToolCallRecord } from './call-log.js';
 import { createHttpApp, isLoopback, listen, MCP_PATH } from './http.js';
 
 // The real HTTP server, on a free port of this computer, and a real MCP
@@ -48,11 +49,25 @@ describe('MCP server over HTTP', () => {
   const closers: Array<() => Promise<void>> = [];
   /** The Authorization header of each request the tools sent to the app. */
   let seenByApp: string[] = [];
+  /** What the server wrote about the requests it answered. */
+  let requestLog: Array<Record<string, unknown>> = [];
+  /** What the server was told about the tool calls. */
+  let toolCalls: ToolCallRecord[] = [];
 
   afterEach(async () => {
     for (const close of closers.splice(0).reverse()) await close();
     seenByApp = [];
+    requestLog = [];
+    toolCalls = [];
   });
+
+  /** The request log is written when the answer has gone out. Wait for it. */
+  async function logged(count: number): Promise<Array<Record<string, unknown>>> {
+    for (let i = 0; i < 200 && requestLog.length < count; i += 1) {
+      await new Promise((done) => setTimeout(done, 5));
+    }
+    return requestLog;
+  }
 
   const appFetch: typeof fetch = async (input, init) => {
     seenByApp.push(new Headers(init?.headers).get('authorization') ?? '');
@@ -69,8 +84,12 @@ describe('MCP server over HTTP', () => {
   /** Start the server on a free port. Returns the port. */
   async function start(options: ToolOptions = {}): Promise<number> {
     const api = new ApiClient({ apiUrl: 'http://app.test', apiKey: API_KEY, fetch: appFetch });
-    const app = createHttpApp(api, options, { host: '127.0.0.1', key: HTTP_KEY });
-    const server = await listen(app, '127.0.0.1', 0);
+    const app = createHttpApp(api, options, { host: '127.0.0.1', key: HTTP_KEY }, (record) =>
+      toolCalls.push(record),
+    );
+    const server = await listen(app, '127.0.0.1', 0, {
+      info: (fields) => requestLog.push(fields),
+    });
     closers.push(() => close(server));
     return (server.address() as AddressInfo).port;
   }
@@ -291,6 +310,67 @@ describe('MCP server over HTTP', () => {
         expect(reply.status).toBe(200);
       },
     );
+  });
+
+  describe('what the server writes about its requests', () => {
+    it('writes each request of the protocol, with its name, status and time', async () => {
+      const client = await connect(await start());
+      await client.listTools();
+      await client.callTool({ name: 'list_personas', arguments: {} });
+      const lines = await logged(4);
+      expect(lines.map((line) => line.rpc)).toEqual(
+        expect.arrayContaining(['initialize', 'tools/list', 'tools/call']),
+      );
+      // The client also asks for a stream, which a stateless server refuses.
+      for (const line of lines.filter((entry) => entry.rpc !== undefined)) {
+        // A notification asks for no answer: the protocol says 202 for it.
+        const notification = String(line.rpc).startsWith('notifications/');
+        expect(line).toMatchObject({
+          method: 'POST',
+          path: MCP_PATH,
+          status: notification ? 202 : 200,
+        });
+        expect(typeof line.durationMs).toBe('number');
+      }
+      expect(lines.find((line) => line.rpc === 'tools/call')?.status).toBe(200);
+    });
+
+    it('is told about a tool call: the tool, its input and what it answered', async () => {
+      const client = await connect(await start());
+      await client.callTool({ name: 'list_personas', arguments: {} });
+      await client.callTool({ name: 'get_persona', arguments: { handle: 'nobody' } });
+      expect(toolCalls).toHaveLength(2);
+      expect(toolCalls[0]).toMatchObject({ tool: 'list_personas', input: {}, ok: true });
+      expect(toolCalls[0]?.output).toContain('"mara"');
+      expect(toolCalls[1]).toMatchObject({
+        tool: 'get_persona',
+        input: { handle: 'nobody' },
+        ok: false,
+      });
+      expect(toolCalls[1]?.durationMs).toBeGreaterThanOrEqual(0);
+    });
+
+    it('writes a request it refused, and the reason is in the status', async () => {
+      const port = await start();
+      await raw(port, { body: INITIALIZE });
+      await raw(port, { headers: { ...withKey, host: 'evil.example' }, body: INITIALIZE });
+      await raw(port, { method: 'GET', headers: withKey });
+      const lines = await logged(3);
+      expect(lines.map((line) => line.status)).toEqual([401, 403, 405]);
+      expect(toolCalls).toEqual([]);
+    });
+
+    it('never writes a key, wherever the request put it', async () => {
+      const port = await start();
+      const client = await connect(port);
+      await client.callTool({ name: 'list_personas', arguments: {} });
+      await raw(port, { path: `${MCP_PATH}?key=${HTTP_KEY}&api=${API_KEY}`, body: INITIALIZE });
+      await raw(port, { headers: { authorization: `Bearer ${API_KEY}` }, body: INITIALIZE });
+      const written = JSON.stringify([await logged(5), toolCalls]);
+      expect(written).not.toContain(HTTP_KEY);
+      expect(written).not.toContain(API_KEY);
+      expect(requestLog.every((line) => line.path === MCP_PATH)).toBe(true);
+    });
   });
 
   describe('listen', () => {

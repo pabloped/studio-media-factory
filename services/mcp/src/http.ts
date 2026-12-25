@@ -1,8 +1,14 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import type { Server as HttpServer } from 'node:http';
+import {
+  createServer as createNodeServer,
+  type IncomingMessage,
+  type Server as HttpServer,
+  type ServerResponse,
+} from 'node:http';
 import { createMcpExpressApp } from '@modelcontextprotocol/sdk/server/express.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { ApiClient, ToolOptions } from '@aivg/agent-tools';
+import type { CallLogger, ToolCallListener } from './call-log.js';
 import type { McpHttpConfig } from './config.js';
 import { createServer, SERVER_NAME } from './server.js';
 
@@ -45,6 +51,7 @@ export function createHttpApp(
   api: ApiClient,
   options: ToolOptions,
   http: Pick<McpHttpConfig, 'host' | 'key'>,
+  onToolCall?: ToolCallListener,
 ): HttpApp {
   // Refuses a foreign Host header and parses the JSON body.
   const app = createMcpExpressApp({ host: http.host });
@@ -69,7 +76,7 @@ export function createHttpApp(
   });
 
   app.post(MCP_PATH, async (req, res) => {
-    const server = createServer(api, options);
+    const server = createServer(api, options, onToolCall);
     // No session id generator: the transport is stateless.
     const transport = new StreamableHTTPServerTransport();
     res.on('close', () => {
@@ -114,10 +121,47 @@ export function createHttpApp(
   return app;
 }
 
+/**
+ * Writes one line for each request when it has been answered, also for one
+ * that was refused: the method, the path, the status and the time it took,
+ * as the app does for its own requests. For a request of the protocol it adds
+ * which one, for example `tools/call`.
+ *
+ * The path is written without what follows a `?`, and no header is written,
+ * so a key sent in either place does not reach the log.
+ */
+function logRequests(app: HttpApp, logger: Pick<CallLogger, 'info'>) {
+  return (req: IncomingMessage, res: ServerResponse): void => {
+    const startedAt = performance.now();
+    // Read now: Express rewrites `url` while a request is being routed.
+    const path = (req.url ?? '').split('?')[0];
+    res.once('finish', () => {
+      // Set by the JSON parser, when the request got that far.
+      const rpc = (req as { body?: { method?: unknown } }).body?.method;
+      logger.info(
+        {
+          method: req.method,
+          path,
+          status: res.statusCode,
+          durationMs: Math.round(performance.now() - startedAt),
+          ...(typeof rpc === 'string' && { rpc }),
+        },
+        'request',
+      );
+    });
+    app(req, res);
+  };
+}
+
 /** Start listening. Rejects with a message for a person when it cannot. */
-export function listen(app: HttpApp, host: string, port: number): Promise<HttpServer> {
+export function listen(
+  app: HttpApp,
+  host: string,
+  port: number,
+  logger?: Pick<CallLogger, 'info'>,
+): Promise<HttpServer> {
   return new Promise((resolve, reject) => {
-    const server = app.listen(port, host);
+    const server = createNodeServer(logger ? logRequests(app, logger) : app).listen(port, host);
     server.once('listening', () => resolve(server));
     server.once('error', (error: NodeJS.ErrnoException) => {
       reject(

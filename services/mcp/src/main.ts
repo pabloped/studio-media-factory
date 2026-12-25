@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { ApiClient, type ToolOptions } from '@aivg/agent-tools';
+import { createLogger } from '@aivg/core';
+import { logToolCalls } from './call-log.js';
 import { loadMcpConfig, McpConfigError } from './config.js';
 import { createHttpApp, isLoopback, listen, MCP_PATH } from './http.js';
 import { createServer } from './server.js';
 
-// Over stdio, standard output carries the protocol, so every message for a
-// person goes to standard error. Over HTTP they go there as well.
+// Over stdio, standard output carries the protocol, so everything the server
+// writes about itself goes to standard error. Over HTTP it goes there as well.
 async function main(): Promise<void> {
   let config: ReturnType<typeof loadMcpConfig>;
   try {
@@ -19,6 +21,8 @@ async function main(): Promise<void> {
     throw error;
   }
 
+  const logger = createLogger({ service: 'mcp', level: config.logLevel, destination: 'stderr' });
+  const onToolCall = logToolCalls(logger);
   const api = new ApiClient(config);
   const options: ToolOptions = {
     level: config.level,
@@ -27,7 +31,8 @@ async function main(): Promise<void> {
 
   if (config.http) {
     const { host, port } = config.http;
-    const server = await listen(createHttpApp(api, options, config.http), host, port);
+    const app = createHttpApp(api, options, config.http, onToolCall);
+    const server = await listen(app, host, port, logger);
     const shutdown = (): void => {
       server.close(() => process.exit(0));
       // A client may hold a connection open. Do not wait for it.
@@ -36,20 +41,24 @@ async function main(): Promise<void> {
     process.once('SIGINT', shutdown);
     process.once('SIGTERM', shutdown);
     const shownHost = host.includes(':') ? `[${host}]` : host;
-    console.error(
-      `Studio Media Factory MCP server ready at http://${shownHost}:${port}${MCP_PATH}. App: ${config.apiUrl}. Level: ${config.level}.`,
+    const url = `http://${shownHost}:${port}${MCP_PATH}`;
+    logger.info(
+      { transport: 'http', url, app: config.apiUrl, toolLevel: config.level },
+      `Studio Media Factory MCP server ready at ${url}`,
     );
     if (!isLoopback(host)) {
-      console.error(
-        `Warning: ${host} can be reached from other computers, and the key travels unencrypted over HTTP. Put HTTPS in front of the server before you use it outside this computer.`,
+      logger.warn(
+        { host },
+        `${host} can be reached from other computers, and the key travels unencrypted over HTTP. Put HTTPS in front of the server before you use it outside this computer.`,
       );
     }
     return;
   }
 
-  await createServer(api, options).connect(new StdioServerTransport());
-  console.error(
-    `Studio Media Factory MCP server ready. App: ${config.apiUrl}. Level: ${config.level}.`,
+  await createServer(api, options, onToolCall).connect(new StdioServerTransport());
+  logger.info(
+    { transport: 'stdio', app: config.apiUrl, toolLevel: config.level },
+    'Studio Media Factory MCP server ready',
   );
 }
 

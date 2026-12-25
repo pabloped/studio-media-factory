@@ -99,10 +99,10 @@ the API keys creates it too, and leaves the keys you already have as they are:
 ./scripts/mcp-server.sh --http
 ```
 
-It prints the address when it is ready:
+It says where it listens when it is ready:
 
 ```
-Studio Media Factory MCP server ready at http://127.0.0.1:3333/mcp. App: http://localhost:3000. Level: create.
+{"level":"info","time":"…","service":"mcp","transport":"http","url":"http://127.0.0.1:3333/mcp","app":"http://localhost:3000","toolLevel":"create","msg":"Studio Media Factory MCP server ready at http://127.0.0.1:3333/mcp"}
 ```
 
 **3. Give the client the address and the key.** A client needs the address
@@ -168,6 +168,41 @@ Once the client is connected, ask in plain words. For example:
 The assistant writes the narration and the image prompt of each scene itself.
 A video takes several minutes, so the assistant calls `wait_for_job` several
 times before it answers. That is normal.
+
+## See what the assistant does
+
+The server writes one line for each tool call when it ends: the tool, what
+the assistant sent, whether it worked, how long it took and what went back.
+The lines are JSON, in the format of the log of the app.
+
+```
+{"level":"info","time":"…","service":"mcp","tool":"get_persona","input":{"handle":"mara"},"ok":true,"durationMs":14,"output":"{\"handle\":\"mara\",\"voice\":{\"ready\":true}}","msg":"tool call"}
+{"level":"warn","time":"…","service":"mcp","tool":"get_persona","input":{"handle":"nobody"},"ok":false,"durationMs":9,"output":"Persona not found: nobody","msg":"tool call"}
+```
+
+A call that answered with an error is a warning. It is not a failure of the
+server: the assistant reads the error and decides what to do.
+
+Over HTTP the server also writes each request it answers, and the ones it
+refuses, with the name of the protocol request:
+
+```
+{"level":"info","time":"…","service":"mcp","method":"POST","path":"/mcp","status":200,"durationMs":21,"rpc":"tools/call","msg":"request"}
+{"level":"info","time":"…","service":"mcp","method":"POST","path":"/mcp","status":401,"durationMs":1,"msg":"request"}
+```
+
+Where the lines go:
+
+- **Over HTTP**, to the terminal where you started the server.
+- **Over stdio**, to standard error, because standard output carries the
+  protocol. The client that started the server keeps them in a log file of
+  its own; its documentation says where.
+
+A text longer than 500 characters is cut, so that a script or a list of files
+does not fill the log. `SMF_MCP_LOG_LEVEL=debug` writes everything, and
+`SMF_MCP_LOG_LEVEL=error` writes no call at all. No key is ever written: a
+key is not part of what a tool takes or answers, and a request is logged
+without its headers and without what follows a `?` in its address.
 
 ## The tools
 
@@ -251,6 +286,7 @@ JSON block of the client they go in an `"env"` object next to `"command"`.
 | `SMF_ENV_FILE` | Path of the env file the script reads the key from. Default: `.env` at the root of the repository. |
 | `SMF_MCP_LEVEL` | `create`, `review` or `publish`. Default: `create`. See [Levels](#levels-how-much-the-assistant-may-do). |
 | `SMF_VOICE_SAMPLES_DIR` | Absolute path of a folder of `.wav` recordings a voice may be cloned from. Not set by default. |
+| `SMF_MCP_LOG_LEVEL` | `trace`, `debug`, `info`, `warn`, `error` or `fatal`. Default: `info`, one line for each tool call. See [See what the assistant does](#see-what-the-assistant-does). |
 
 Only with `--http`:
 
@@ -306,6 +342,7 @@ not depend on MCP: [the agent](agent.md) of the app uses the same list.
 | `packages/agent-tools/src/api-client.ts` | The requests to the app and the error messages |
 | `services/mcp/src/server.ts` | The MCP server and the instructions it gives to the model |
 | `services/mcp/src/http.ts` | The HTTP transport: the key, the `Host` check and one server for each request |
+| `services/mcp/src/call-log.ts` | The line written for each tool call |
 | `services/mcp/src/main.ts` | The entry point: stdio by default, HTTP with `--http` |
 
 Both transports come from the official MCP SDK for TypeScript. The HTTP one

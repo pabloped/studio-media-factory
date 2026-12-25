@@ -15,6 +15,7 @@ describe('loadMcpConfig', () => {
       apiUrl: DEFAULT_API_URL,
       apiKey: KEY,
       level: 'create',
+      logLevel: 'info',
     });
   });
 
@@ -97,6 +98,18 @@ describe('loadMcpConfig', () => {
     } catch (error: unknown) {
       expect((error as Error).message).not.toContain(KEY);
     }
+  });
+});
+
+describe('loadMcpConfig: the log level', () => {
+  it.each(['trace', 'debug', 'info', 'warn', 'error', 'fatal'])('accepts %s', (level) => {
+    expect(loadMcpConfig({ SMF_API_KEY: KEY, SMF_MCP_LOG_LEVEL: level }).logLevel).toBe(level);
+  });
+
+  it('refuses a level it does not have', () => {
+    expect(() => loadMcpConfig({ SMF_API_KEY: KEY, SMF_MCP_LOG_LEVEL: 'loud' })).toThrow(
+      /SMF_MCP_LOG_LEVEL must be one of trace, debug, info, warn, error, fatal/,
+    );
   });
 });
 

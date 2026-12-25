@@ -31,6 +31,9 @@ First public version, prepared from a private repository.
   a key of the MCP server only, which `./scripts/setup-api-keys.sh` creates.
   The server listens on this computer only, checks the `Host` header and keeps
   nothing between requests.
+- The MCP server writes a line for each tool call, with its input, its result
+  and its time, and over HTTP for each request, in the format of the log of
+  the app. `SMF_MCP_LOG_LEVEL` sets how much.
 - Tool calling in the language model interface: a `chat` call in which the
   model may ask for tools. The Ollama adapter implements it through `/api/chat`.
 - An optional hosted language model, the Claude API through its official SDK,

@@ -16,12 +16,17 @@ const contextStorage = new AsyncLocalStorage<LogContext>();
 export interface CreateLoggerOptions {
   service: string;
   level?: LogLevel;
+  /**
+   * Where the lines go. Standard output by default. A program that speaks a
+   * protocol on its standard output logs to standard error.
+   */
+  destination?: 'stdout' | 'stderr';
 }
 
 export type Logger = PinoLogger;
 
 export function createLogger(options: CreateLoggerOptions): Logger {
-  return pino({
+  const settings = {
     level: options.level ?? 'info',
     base: { service: options.service },
     timestamp: pino.stdTimeFunctions.isoTime,
@@ -29,7 +34,11 @@ export function createLogger(options: CreateLoggerOptions): Logger {
       level: (label: string) => ({ level: label }),
     },
     mixin: () => contextStorage.getStore() ?? {},
-  });
+  };
+  // Written at once, so a line is not lost when the process ends.
+  return options.destination === 'stderr'
+    ? pino(settings, pino.destination({ dest: 2, sync: true }))
+    : pino(settings);
 }
 
 export function withLogContext<T>(context: LogContext, fn: () => T): T {
