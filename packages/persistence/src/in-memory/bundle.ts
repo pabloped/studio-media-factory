@@ -9,6 +9,8 @@ import type {
   ComplianceCheckRepository,
   ContentIdea,
   ContentIdeaRepository,
+  ModelCall,
+  ModelCallRepository,
   CostLedger,
   CostRecord,
   Experiment,
@@ -50,7 +52,7 @@ import type {
   VoiceProfile,
   VoiceProfileRepository,
 } from '@aivg/domain';
-import { paginate } from './_helpers.js';
+import { paginate } from '../pagination.js';
 
 class Map2<K1, K2, V> {
   private readonly inner = new Map<string, V>();
@@ -496,6 +498,20 @@ class InMemoryAuditLogRepo implements AuditLogRepository {
   }
 }
 
+class InMemoryModelCallRepo implements ModelCallRepository {
+  private readonly entries: ModelCall[] = [];
+  async append(call: ModelCall): Promise<ModelCall> {
+    this.entries.push(call);
+    return call;
+  }
+  async listByPipelineRun(runId: string): Promise<ModelCall[]> {
+    return this.entries.filter((c) => c.pipelineRunId === runId);
+  }
+  async listByTenant(tenantId: string, query?: PageQuery): Promise<Page<ModelCall>> {
+    return paginate(this.entries.filter((c) => c.tenantId === tenantId).reverse(), query);
+  }
+}
+
 class InMemoryPromptTemplateRepo implements PromptTemplateRepository {
   private readonly byId = new Map<string, PromptTemplate>();
   async create(t: PromptTemplate): Promise<PromptTemplate> {
@@ -559,6 +575,7 @@ class InMemoryOptimizationProposalRepo implements OptimizationProposalRepository
 }
 
 export interface PersistenceBundle {
+  modelCalls: ModelCallRepository;
   tenants: TenantRepository;
   personas: PersonaRepository;
   personaVersions: PersonaVersionRepository;
@@ -589,6 +606,7 @@ export function createInMemoryPersistence(): PersistenceBundle {
   const accounts = new InMemoryPublishingAccountRepo();
   const schedules = new InMemoryPublishingScheduleRepo(accounts);
   return {
+    modelCalls: new InMemoryModelCallRepo(),
     tenants: new InMemoryTenantRepo(),
     personas: new InMemoryPersonaRepo(),
     personaVersions: new InMemoryPersonaVersionRepo(),

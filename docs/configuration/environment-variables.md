@@ -81,6 +81,8 @@ The [MCP server](../setup/mcp-server.md) reads the same two, and one more:
 | `DATABASE_URL` | **no** | PostgreSQL connection string. **Optional** — when unset, the suite uses 100% in-memory persistence (state lost on restart). When set, MVP entities (tenants, personas, visual identities, voice profiles, assets) persist via Postgres; the other ~18 entity types remain in-memory until ported on demand. See [`/docs/setup/postgres-persistence.md`](../setup/postgres-persistence.md). |
 | `DATABASE_POOL_MAX` | no | Max connections. Default 10. |
 | `DATABASE_SSL` | no | `true` / `false`. Default false. |
+| `DATABASE_AUTO_MIGRATE` | no | Default true: the app brings the database to the schema of the code when it starts. Set it to `false` to apply migrations by hand with `npm run db:migrate -w @aivg/persistence`. |
+| `TEST_DATABASE_URL` | no | Read by the tests only, never by the app. A Postgres server for the tests to create their own databases on. See [Postgres persistence](../setup/postgres-persistence.md#tests-against-postgres). |
 | `POSTGRES_PASSWORD` | conditional | Used by `infra/postgres/docker-compose.yml` at first DB creation. Match what's in `DATABASE_URL`. |
 
 ## Queue / Redis

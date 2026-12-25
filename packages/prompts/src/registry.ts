@@ -83,6 +83,14 @@ export class PromptRegistry {
     variableSchema: Record<string, unknown>;
     outputSchema?: Record<string, unknown>;
   }): Promise<PromptVersion> {
+    const template = await this.templates.findById(input.templateId);
+    if (!template) throw new NotFoundError(`Prompt template not found: ${input.templateId}`);
+    const existing = await this.versions.listByTemplate(input.templateId);
+    if (existing.some((v) => v.version === input.version)) {
+      throw new ValidationError(
+        `Version ${input.version} of this template already exists. Use another number.`,
+      );
+    }
     const id = `pv_${Math.random().toString(36).slice(2, 14)}`;
     const hash = await import('node:crypto').then((c) =>
       c.createHash('sha256').update(`${input.systemPrompt ?? ''}::${input.userTemplate}`).digest('hex'),

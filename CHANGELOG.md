@@ -31,6 +31,16 @@ First public version, prepared from a private repository.
 - An optional hosted language model, the Claude API through its official SDK,
   with tool calling and the cost of each call recorded. It is off by default,
   used only where it is named, and never a fallback for a local model.
+- Every record is stored in Postgres when `DATABASE_URL` is set: reviews,
+  schedules and posts, the audit log, the cost records, the prompt templates
+  and versions, and the rest of what was kept in memory. Only the job queue is
+  still in memory.
+- Model calls are recorded in the database, with the prompt version that
+  produced each one. `GET /api/v1/model-calls` reads them, for administrators.
+- The app creates and updates its tables when it starts. `DATABASE_AUTO_MIGRATE`
+  turns that off.
+- The repository tests run against a real Postgres as well as in memory, in CI
+  and locally with `TEST_DATABASE_URL`.
 - License (Apache-2.0), `NOTICE` and a new README.
 - A container for the application, in `infra/app`, with ffmpeg included, the port
   on loopback only, no Linux capabilities and no root. Not tested yet. It replaces

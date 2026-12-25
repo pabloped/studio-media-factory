@@ -84,17 +84,16 @@ default folder: without that setting no real files are saved.
 
 ## Persistence
 
-Hybrid bundle in `packages/persistence/src/postgres/bundle.ts`:
+With `DATABASE_URL` set, every record is in Postgres: 25 tables, from
+`tenants` and `personas` to `audit_log`, `cost_records`, `model_calls`,
+`prompt_versions` and `review_tasks`. Only the job queue is in memory, so
+jobs that are waiting are lost on restart.
 
-**Postgres** (survives restarts):
-`tenants, personas, visual_identities, voice_profiles, assets, content_ideas,
-scripts, render_jobs`.
+Without `DATABASE_URL` everything is in memory, which is what the tests and a
+first look at the API use. The same contract tests run against both.
 
-**In-memory** (lost on restart, no flow currently breaks across restarts):
-`reviews, schedules, posts, analytics, optimization_proposals, audit_log,
-prompts, vendor_providers`.
-
-Migrations applied via `cd packages/persistence && npm run db:migrate`.
+The app applies pending migrations when it starts
+(`DATABASE_AUTO_MIGRATE`, on by default).
 
 ---
 
@@ -214,9 +213,9 @@ By the phases in [`docs/implementation/implementation-roadmap.md`](implementatio
 | Phase | Status | What's done / missing |
 |---|---|---|
 | P1 — Docs | ✅ Done | All `/docs` content present |
-| P2 — Backend & data model | ✅ Done (with caveat) | Hybrid persistence (8 entities in Postgres, the rest in memory) |
+| P2 — Backend & data model | ✅ Done | Every record in Postgres (25 tables); the job queue is in memory |
 | P3 — Vendor abstraction | ✅ Done | Registry + router + fallback + circuit breaker + cost ledger |
-| P4 — Prompt system | ✅ Done (with caveat) | Templates + render + seed prompts. Versions are kept in memory and the version used is not recorded (see Known Limits) |
+| P4 — Prompt system | ✅ Done | Templates + render + seed prompts. Versions are stored in Postgres and each model call records the version it used |
 | P5 — Asset generation workers | ✅ Done (with caveat) | `face-consistency` (identity-validation) is mock — score is always 0.95 |
 | P6 — Video rendering pipeline | 🟡 Partial | `composite` and `subtitle` are real; `video-generation` and `lipsync` exist as stubs (lipsync wired with Wav2Lip CPU but unstable; video-gen has no real adapter) |
 | P7 — Review workflow | 🟡 Skeleton | Routes exist; no real reject→regenerate, sampling, or SLAs |
@@ -246,14 +245,6 @@ By the phases in [`docs/implementation/implementation-roadmap.md`](implementatio
    `format:'json'` occasionally emits malformed structures. The script
    worker now parses leniently (missing CTA → fallback, beats overflow
    → slice to 5) but the underlying LLM is the quality ceiling.
-7. **Prompt versions do not survive a restart** — templates and
-   versions are kept in memory, so each start creates every template
-   again as version 1.0.0. The automatic bump to the next version when
-   a seed prompt changes compares against the stored version, so it
-   never happens across restarts. The workers also drop the version
-   and hash of the prompt they render, so a result cannot be traced to
-   a prompt version. Pending: store versions in Postgres and record
-   the version used with each result.
 
 ---
 

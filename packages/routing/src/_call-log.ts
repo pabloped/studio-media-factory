@@ -100,6 +100,19 @@ export async function logModelCall(entry: ModelCallLogEntry): Promise<void> {
  * JSON.stringify replacer: collapses buffers and very long base64 strings
  * to metadata. Keeps text prompts and small JSON intact.
  */
+/**
+ * The value as plain JSON, with binary data and very long strings replaced
+ * by their size: what is safe to keep in a database column.
+ */
+export function sanitizeForLog(value: unknown): unknown {
+  if (value === undefined) return undefined;
+  try {
+    return JSON.parse(JSON.stringify(value, replacer)) as unknown;
+  } catch {
+    return '[could not be serialized]';
+  }
+}
+
 function replacer(_key: string, value: unknown): unknown {
   if (Buffer.isBuffer(value)) {
     return { _buffer: true, length: value.length };
@@ -136,7 +149,13 @@ export function wrapAdapterForLogging<A extends object>(
     tenantId?: string;
     personaId?: string;
   },
+  /** Receives every entry as well, to keep it somewhere other than the file. */
+  sink?: (entry: ModelCallLogEntry) => void,
 ): A {
+  const record = (entry: ModelCallLogEntry): void => {
+    void logModelCall(entry);
+    sink?.(entry);
+  };
   return new Proxy(adapter, {
     get(target, prop, receiver) {
       const original = Reflect.get(target, prop, receiver);
@@ -163,7 +182,7 @@ export function wrapAdapterForLogging<A extends object>(
             telemetry && typeof telemetry['model'] === 'string'
               ? (telemetry['model'] as string)
               : undefined;
-          void logModelCall({
+          record({
             ...ctx,
             method: methodName,
             input,
@@ -174,7 +193,7 @@ export function wrapAdapterForLogging<A extends object>(
           });
           return result;
         } catch (error) {
-          void logModelCall({
+          record({
             ...ctx,
             method: methodName,
             input,

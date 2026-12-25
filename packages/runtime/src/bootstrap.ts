@@ -3,6 +3,7 @@ import { Pipeline } from '@aivg/orchestrator';
 import {
   createInMemoryPersistence,
   createPostgresPersistence,
+  migrateDatabase,
   openConnection,
   type PersistenceBundle,
 } from '@aivg/persistence';
@@ -57,8 +58,12 @@ export interface BootstrapOptions {
 export async function bootstrapRuntime(options: BootstrapOptions): Promise<Runtime> {
   const { config, logger } = options;
   const persistence = openPersistence(config, logger);
-  // This is the first query, so it is where a stopped Postgres shows up.
+  // These are the first queries, so it is where a stopped Postgres shows up.
   try {
+    if (config.DATABASE_URL && config.DATABASE_AUTO_MIGRATE) {
+      await migrateDatabase(config.DATABASE_URL);
+      logger.info('persistence: database schema is up to date');
+    }
     await seedDefaultTenant(persistence, logger);
   } catch (error: unknown) {
     throw explainDatabaseError(error, config.DATABASE_URL);
@@ -79,7 +84,14 @@ export async function bootstrapRuntime(options: BootstrapOptions): Promise<Runti
     perPersonaDailyUSD: config.COST_PER_PERSONA_DAILY_USD_DEFAULT,
     tenantMonthlyUSD: config.COST_TENANT_MONTHLY_USD_DEFAULT,
   });
-  const router = new Router(registry, persistence.costLedger, logger, breaker, budget);
+  const router = new Router(
+    registry,
+    persistence.costLedger,
+    logger,
+    breaker,
+    budget,
+    persistence.modelCalls,
+  );
 
   const jobBus = new InMemoryJobBus(logger);
   const pipeline = new Pipeline({
@@ -108,20 +120,14 @@ export async function bootstrapRuntime(options: BootstrapOptions): Promise<Runti
 
 /**
  * Pick the persistence backend based on config:
- *  - `DATABASE_URL` set → Postgres (5 MVP repos backed by Postgres,
- *    other 18 fall back to in-memory until they're ported).
- *  - Unset → fully in-memory (current legacy default; everything is
- *    lost on restart).
- *
- * The hybrid mode is intentional: porting all 23 entity types to
- * Postgres in one go would be a multi-day refactor for negligible
- * value when only ~5 of them currently need to survive restarts. Each
- * entity gets ported when the pipeline reaches a point where its
- * data must persist.
+ *  - `DATABASE_URL` set → Postgres. Every record is stored there, so
+ *    nothing but the job queue is lost on restart.
+ *  - Unset → in memory. Everything is lost on restart; the tests and a
+ *    first look at the API use this.
  */
 function openPersistence(config: AppConfig, logger: Logger): PersistenceBundle {
   if (config.DATABASE_URL) {
-    logger.info({ poolMax: config.DATABASE_POOL_MAX }, 'persistence: Postgres (MVP slice)');
+    logger.info({ poolMax: config.DATABASE_POOL_MAX }, 'persistence: Postgres');
     const db = openConnection({
       databaseUrl: config.DATABASE_URL,
       poolMax: config.DATABASE_POOL_MAX,

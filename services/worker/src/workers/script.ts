@@ -114,6 +114,11 @@ export function registerScriptWorker(runtime: Runtime): void {
             tenantId: persona.tenantId,
             personaId: persona.id,
             pipelineRunId: payload.pipelineRunId,
+            prompt: {
+              templateId: rendered.templateId,
+              version: rendered.templateVersion,
+              hash: rendered.hash,
+            },
           },
         },
         async (adapter) => {

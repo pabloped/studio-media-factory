@@ -28,15 +28,15 @@ POSTGRES_PASSWORD=aivg-dev-password
 > container Postgres still listens on 5432; the host mapping is what
 > changes.
 
-Apply the schema:
+That's it. Start the suite (`npm run dev:all`) and watch for the log lines
+`persistence: Postgres` and `persistence: database schema is up to date`
+instead of the warning about in-memory.
 
-```bash
-npm run db:migrate -w @aivg/persistence
-```
-
-That's it. Restart the suite (`npm run dev:all`) and watch for the log
-line `persistence: Postgres (MVP slice)` instead of the warning about
-in-memory.
+The suite brings the database to the schema of the code each time it starts:
+it creates the tables on an empty database and applies the migrations that
+are new after an update. Nothing has to be run by hand. To apply migrations
+yourself instead, set `DATABASE_AUTO_MIGRATE=false` and run
+`npm run db:migrate -w @aivg/persistence` before you start the suite.
 
 ## What's in the MVP slice
 
@@ -67,7 +67,7 @@ new repo is mostly mechanical.
 | `cd infra/postgres && ./scripts/logs.sh` | Tail logs |
 | `cd infra/postgres && ./scripts/psql.sh` | Interactive `psql` shell into the dev DB |
 | `npm run db:generate -w @aivg/persistence` | Generate a new migration from schema diff |
-| `npm run db:migrate -w @aivg/persistence` | Apply pending migrations |
+| `npm run db:migrate -w @aivg/persistence` | Apply pending migrations by hand. The suite does it when it starts, unless `DATABASE_AUTO_MIGRATE=false` |
 | `npm run db:studio -w @aivg/persistence` | Drizzle Studio (browser DB UI) |
 
 Data lives in `infra/postgres/data/` (bind mount, gitignored). To wipe
@@ -78,28 +78,30 @@ cd infra/postgres
 docker compose down
 rm -rf data/
 ./scripts/start.sh
-npm run db:migrate -w @aivg/persistence
 ```
+
+The suite creates the tables again when it starts.
 
 ## Adding a new entity to Postgres
 
-The pattern is consistent — when an entity type starts mattering across
-restarts (e.g. you start scheduling posts and need them to survive), do
-the four steps:
+Every record is in Postgres. A new kind of record takes five steps:
 
 1. **Add table** in [`packages/persistence/src/postgres/schema/index.ts`](../../packages/persistence/src/postgres/schema/index.ts) with
    the right columns + indexes. JSONB for nested objects, text for IDs.
 2. **Implement the repo** alongside the existing ones in
-   [`packages/persistence/src/postgres/repos/index.ts`](../../packages/persistence/src/postgres/repos/index.ts) — match the domain
-   port shape exactly. Use the existing repos as templates.
-3. **Wire it into the bundle**: add the new repo to
-   [`packages/persistence/src/postgres/bundle.ts`](../../packages/persistence/src/postgres/bundle.ts) (overrides the in-memory
-   fallback for that key).
-4. **Generate + apply migration**:
+   [`packages/persistence/src/postgres/repos/records.ts`](../../packages/persistence/src/postgres/repos/records.ts) — match the domain
+   port shape exactly. Use the existing repos as templates. Add the
+   in-memory version too, in
+   [`packages/persistence/src/in-memory/bundle.ts`](../../packages/persistence/src/in-memory/bundle.ts).
+3. **Wire it into the bundle**: add the new repo to the list that
+   `createPostgresRecordRepos` returns.
+4. **Generate the migration** and commit it. The suite applies it when it
+   starts:
    ```bash
    npm run db:generate -w @aivg/persistence
-   npm run db:migrate  -w @aivg/persistence
    ```
+5. **Test both versions** with the same tests, in
+   [`packages/persistence/src/contract.test.ts`](../../packages/persistence/src/contract.test.ts).
 
 No business logic changes; the workers and routes read from the same
 domain port and don't know which backend is behind it.
@@ -119,6 +121,20 @@ To preview SQL without applying:
 npm run db:generate -w @aivg/persistence
 cat packages/persistence/src/postgres/migrations/0001_<name>.sql
 ```
+
+## Tests against Postgres
+
+The repository tests run twice with the same cases: in memory, and against a
+real Postgres. The Postgres half needs a server to run on:
+
+```bash
+TEST_DATABASE_URL=postgres://aivg:aivg-dev-password@localhost:5433/postgres npm test
+```
+
+Each test file creates its own database on that server, named
+`smf_scratch_<random>`, and drops it when it ends. The database of the suite
+is never touched. Without the variable only the in-memory half runs; CI always
+sets it, and fails if it is missing.
 
 ## Troubleshooting
 
@@ -144,11 +160,11 @@ docker compose down
 rm -rf data/        # wipes everything
 # update POSTGRES_PASSWORD in your .env
 ./scripts/start.sh
-npm run db:migrate -w @aivg/persistence
 ```
 
-**`relation "tenants" does not exist`** — you forgot to run the
-migrations. `npm run db:migrate -w @aivg/persistence`.
+**`relation "tenants" does not exist`** — the tables were not created.
+This happens only with `DATABASE_AUTO_MIGRATE=false`: run
+`npm run db:migrate -w @aivg/persistence`, or remove the setting.
 
 **Suite logs "persistence: in-memory only" despite `DATABASE_URL` being
 set** — the env var didn't reach the suite. If using `npm run dev:all`,

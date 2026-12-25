@@ -1160,6 +1160,20 @@ export async function registerAllRoutes(
   });
 
   // ---------- Audit log ----------
+  // ---------- Model calls (what was sent to each provider, and what came back) ----------
+  app.get('/model-calls', async (request) => {
+    const ctx = requireRole(request, 'admin');
+    const query = request.query as { pipelineRunId?: string; cursor?: string; limit?: string };
+    if (query.pipelineRunId) {
+      const calls = await rt.persistence.modelCalls.listByPipelineRun(query.pipelineRunId);
+      return { items: calls.filter((call) => call.tenantId === ctx.tenantId) };
+    }
+    return rt.persistence.modelCalls.listByTenant(ctx.tenantId, {
+      ...(query.cursor !== undefined && { cursor: query.cursor }),
+      ...(query.limit !== undefined && { limit: parseInt(query.limit, 10) }),
+    });
+  });
+
   app.get('/audit', async (request) => {
     const ctx = requireRole(request, 'admin');
     return rt.persistence.auditLog.listByTenant(ctx.tenantId);

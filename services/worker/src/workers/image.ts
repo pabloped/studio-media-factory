@@ -492,6 +492,11 @@ async function elaborateImagePrompt(
           tenantId: input.tenantId,
           personaId: input.personaId,
           pipelineRunId: input.pipelineRunId,
+          prompt: {
+            templateId: rendered.templateId,
+            version: rendered.templateVersion,
+            hash: rendered.hash,
+          },
         },
       },
       async (adapter) => {

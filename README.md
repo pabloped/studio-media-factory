@@ -249,10 +249,9 @@ SUBTITLE_DEFAULT_VENDOR=local-ffmpeg-subtitle
 
 Leave `VIDEO_DEFAULT_VENDOR`, `LIPSYNC_DEFAULT_VENDOR` and `ANALYTICS_DEFAULT_VENDOR` on `mock`. There is no real video provider (videos are animated stills), lip-sync is one of the optional features below, and analytics is still a placeholder.
 
-**3. Create the tables and start the app:**
+**3. Start the app.** It creates its tables the first time, and updates them when you update the code:
 
 ```bash
-npm run db:migrate -w @aivg/persistence
 npm run dev:all
 ```
 
@@ -620,7 +619,7 @@ Each step is a job on a queue. A worker picks it up, calls the provider through 
 
 It is a TypeScript monorepo. `packages/` holds the logic and the adapters, `services/` the API and the workers, and `infra/` one Docker setup per model. [docs/current-state.md](docs/current-state.md) describes it in detail, and the [development log](docs/development-log.md) records each problem and how it was solved.
 
-With `DATABASE_URL` set, personas, scripts, jobs and assets are stored in Postgres. Reviews, schedules, the audit log, the cost records and the prompt templates are kept in memory for now.
+With `DATABASE_URL` set, every record is stored in Postgres: personas, scripts, jobs and assets, and also reviews, schedules, the audit log, the cost records, the model calls and the prompt versions. Only the job queue is in memory.
 
 #### Provider routing
 
@@ -641,11 +640,12 @@ Every provider that is on by default is local and records a cost of zero. One pa
 
 #### What the app records
 
-The app keeps a record of what it does in four places. Run these in a second terminal while the app is running.
+The app keeps a record of what it does in five places. Run these in a second terminal while the app is running.
 
 | Record | Where | What it has |
 | --- | --- | --- |
-| Model calls | `tmp/model-calls.jsonl` | One line for each call to a provider: the provider, the model, the input with its prompt, the time it took and the error, if any |
+| Model calls | `GET /api/v1/model-calls` | One record for each call to a provider: the provider, the model, the input with its prompt, the output, the time it took, the error, if any, and the prompt version that was used. Add `?pipelineRunId=` for the calls of one job. Needs the `admin` role |
+| Model calls, as a file | `tmp/model-calls.jsonl` | The same calls, one line each, to follow with `tail` |
 | Image prompts of a video | `tmp/image-prompts.jsonl` | One line for each image of a video: the scene from the script and the final prompt sent to the image model. An image you request on its own is not written here; its prompt is in the model calls |
 | Audit log | `GET /api/v1/audit` | One entry when an asset is generated and one when it is checked. Needs the `admin` role |
 | Costs | `GET /api/v1/costs/summary` and `/costs/records` | One record for each call, and the total for the last 30 days |
@@ -661,8 +661,8 @@ curl -s http://localhost:3000/api/v1/costs/summary \
 
 The limits today:
 
-- The two files stay on disk. The audit log and the cost records are kept in memory, so they are empty after each restart.
-- The total cost is always zero, because every real provider is local.
+- With Postgres, the model calls, the audit log and the cost records survive a restart. Without it they are kept in memory and are empty after each restart. The two files stay on disk either way.
+- The total cost is zero while every provider in use is local. The optional hosted language model records what each call cost.
 - The state of a job is in `GET /api/v1/render-jobs/<pipelineRunId>`, and the terminal that runs the app prints its log. There are no metrics, traces or alerts.
 
 ### AI implementation map
@@ -670,7 +670,7 @@ The limits today:
 | What | Where |
 | --- | --- |
 | A prompt that turns a topic into a complete video spec: narration, shots, style, music and captions | [prompts/spec-generator.system.md](prompts/spec-generator.system.md) |
-| Prompt templates with versions, a status for each version and validated variables. They are kept in memory for now, so each start creates them again as version 1.0.0 | [packages/prompts/src/registry.ts](packages/prompts/src/registry.ts) |
+| Prompt templates with versions, a status for each version and validated variables. They are stored in Postgres, one active version for each template, and each model call records the version that produced it | [packages/prompts/src/registry.ts](packages/prompts/src/registry.ts) |
 | The prompts the application runs for ideas, scripts and image descriptions | [packages/prompts/src/seed.ts](packages/prompts/src/seed.ts) |
 | Recovering usable output when a small model returns malformed JSON | [services/worker/src/workers/script.ts](services/worker/src/workers/script.ts) |
 | Keeping the same face across images, built as a ComfyUI workflow in code | [packages/providers/src/local/comfyui-image.ts](packages/providers/src/local/comfyui-image.ts) |
@@ -683,7 +683,6 @@ The limits today:
 - Image generation is the part used the most. Longer videos are still to be verified.
 - It is built for local use. Access is controlled by two API keys, with no user accounts, no rate limit and no encryption of the connection, so do not expose the API to the internet.
 - The job queue lives in memory. Pending jobs are lost when the app stops.
-- Prompt versions live in memory too. Each start creates every template again as version 1.0.0, and the version used for a result is not recorded.
 - The check that a face matches its persona is a placeholder that always passes.
 - Automatic content checks are not implemented. Review every video before you publish it.
 - Lip-sync failed about half the time during development, on CPU. That figure comes from the development notes, not from a measured test.
@@ -724,7 +723,6 @@ Read each license before you use a model in your own work.
 - Optional automatic music selection across all video generation modes.
 - Speech-aligned caption timing improvements.
 - A web interface.
-- Store prompt versions in Postgres, and record which version produced each result.
 
 This is a personal project, shared as is. Bug reports and ideas are welcome as issues. I am not reviewing pull requests yet; feel free to fork it.
 

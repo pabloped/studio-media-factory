@@ -49,6 +49,8 @@ const envObject = z.object({
   DATABASE_URL: z.string().optional(),
   DATABASE_POOL_MAX: numberFromString.default(10),
   DATABASE_SSL: booleanFromString.default(false),
+  // Bring the database to the schema of the code when the app starts.
+  DATABASE_AUTO_MIGRATE: booleanFromString.default(true),
 
   REDIS_URL: z.string().min(1),
   QUEUE_PREFIX: z.string().default('aivg'),
