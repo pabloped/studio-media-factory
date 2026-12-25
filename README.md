@@ -26,6 +26,17 @@ Give it a topic and a narrator. Studio Media Factory writes the script, generate
 
 [Get started](#setup) · [See what you can create](#one-character-many-worlds) · [Features and tools](#features-and-tools) · [Requirements](#requirements-and-status) · [Technical guide](#technical-guide)
 
+## Local first, not local only
+
+Every model runs on your own computer: SDXL for images, XTTS-v2 for the voice, a small language model for the script, and whisper.cpp and FFmpeg for captions and editing. With the default setup, nothing you create is sent to an outside service.
+
+> [!IMPORTANT]
+> **There is no cloud account to open and no fee per image.**
+
+It is built for modest hardware. The whole workflow was developed on a laptop with **8 GB of VRAM**, and by default only image generation uses the GPU.
+
+**Local is the starting point, not the limit.** Each capability, such as images, voice or script, sits behind its own interface, with routing, fallbacks and spending caps already in place. A stage can move to a bigger GPU, a rented one or a hosted API by adding an adapter for it, and the rest of the workflow stays the same. See [Provider routing](#provider-routing).
+
 ## Reproduce the demo
 
 ```bash
