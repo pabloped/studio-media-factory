@@ -44,9 +44,13 @@ assert_not_contains() {
 
 OPERATOR="operator-key-for-the-launcher-test-0001"
 ADMIN="admin-key-for-the-launcher-test-00000002"
+HTTP="mcp-http-key-for-the-launcher-test-00003"
 
 ENV_FILE="$WORK/env"
-printf '%s\n' "API_KEY_OPERATOR=$OPERATOR" "API_KEY_ADMIN=$ADMIN" >"$ENV_FILE"
+printf '%s\n' "API_KEY_OPERATOR=$OPERATOR" "API_KEY_ADMIN=$ADMIN" "MCP_HTTP_KEY=$HTTP" >"$ENV_FILE"
+# An env file from before the HTTP transport: the two keys of the API only.
+OLD_ENV="$WORK/old-env"
+printf '%s\n' "API_KEY_OPERATOR=$OPERATOR" "API_KEY_ADMIN=$ADMIN" >"$OLD_ENV"
 EMPTY_ENV="$WORK/empty-env"
 printf '%s\n' "OTHER=1" >"$EMPTY_ENV"
 
@@ -65,6 +69,9 @@ cat >"$BIN/node" <<'STUB'
   printf 'SMF_API_KEY=%s\n' "${SMF_API_KEY:-}"
   printf 'SMF_API_URL=%s\n' "${SMF_API_URL:-}"
   printf 'API_KEY_ADMIN=%s\n' "${API_KEY_ADMIN:-}"
+  printf 'SMF_MCP_TRANSPORT=%s\n' "${SMF_MCP_TRANSPORT:-}"
+  printf 'SMF_MCP_HTTP_KEY=%s\n' "${SMF_MCP_HTTP_KEY:-}"
+  printf 'SMF_MCP_PORT=%s\n' "${SMF_MCP_PORT:-}"
 } >"$NODE_LOG"
 printf '%s\n' '{"jsonrpc":"2.0"}'
 STUB
@@ -73,11 +80,14 @@ export NODE_LOG
 
 # launch [NAME=VALUE...] runs the launcher with the stand-in node first on
 # PATH. Standard output goes to $WORK/out and standard error to $WORK/err.
+# ARGS holds the arguments of the launcher itself.
+ARGS=()
 launch() {
   rm -f "$NODE_LOG"
   env -u SMF_API_KEY -u SMF_API_URL -u API_KEY_ADMIN \
+    -u SMF_MCP_TRANSPORT -u SMF_MCP_HTTP_KEY -u SMF_MCP_PORT \
     PATH="$BIN:$PATH" SMF_MCP_MAIN="$MAIN" SMF_ENV_FILE="$ENV_FILE" "$@" \
-    bash "$SCRIPTS/mcp-server.sh" >"$WORK/out" 2>"$WORK/err"
+    bash "$SCRIPTS/mcp-server.sh" "${ARGS[@]}" >"$WORK/out" 2>"$WORK/err"
 }
 
 echo "mcp-server.sh starts the server with the operator key"
@@ -90,6 +100,11 @@ assert_contains "gives it the operator key" "$LOG" "SMF_API_KEY=$OPERATOR"
 assert_not_contains "never gives it the admin key" "$LOG" "$ADMIN"
 assert_eq "standard output is only what the server writes" '{"jsonrpc":"2.0"}' "$(cat "$WORK/out")"
 assert_eq "prints nothing of its own" "" "$(cat "$WORK/err")"
+assert_contains "does not turn on the HTTP transport" "$LOG" "SMF_MCP_TRANSPORT="$'\n'
+assert_not_contains "does not give it the HTTP key" "$LOG" "$HTTP"
+
+launch SMF_MCP_TRANSPORT=http
+assert_contains "ignores a transport left in the terminal" "$(cat "$NODE_LOG" 2>/dev/null)" "SMF_MCP_TRANSPORT="$'\n'
 
 echo "mcp-server.sh does not pass on an admin key from the environment"
 
@@ -126,6 +141,40 @@ ERR="$(cat "$WORK/err")"
 assert_contains "says what is missing" "$ERR" "not built"
 assert_contains "says how to build it" "$ERR" "npm run build"
 assert_not_contains "does not print the key" "$ERR" "$OPERATOR"
+
+echo "mcp-server.sh --http starts the server on HTTP, with a key of its own"
+
+ARGS=(--http)
+launch SMF_MCP_PORT=4100
+assert_eq "exit code" "0" "$?"
+LOG="$(cat "$NODE_LOG" 2>/dev/null)"
+assert_contains "runs the built server" "$LOG" "args=$MAIN"
+assert_contains "turns on the HTTP transport" "$LOG" "SMF_MCP_TRANSPORT=http"
+assert_contains "gives it the HTTP key from the env file" "$LOG" "SMF_MCP_HTTP_KEY=$HTTP"
+assert_contains "still gives it the operator key" "$LOG" "SMF_API_KEY=$OPERATOR"
+assert_contains "passes the port on" "$LOG" "SMF_MCP_PORT=4100"
+assert_not_contains "never gives it the admin key" "$LOG" "$ADMIN"
+assert_eq "prints nothing of its own" "" "$(cat "$WORK/err")"
+
+launch SMF_MCP_HTTP_KEY="http-key-from-the-terminal"
+assert_contains "SMF_MCP_HTTP_KEY wins over .env" "$(cat "$NODE_LOG" 2>/dev/null)" "SMF_MCP_HTTP_KEY=http-key-from-the-terminal"
+
+launch SMF_ENV_FILE="$OLD_ENV"
+assert_eq "exit code without an HTTP key" "1" "$?"
+assert_eq "does not start the server" "no" "$([ -f "$NODE_LOG" ] && echo yes || echo no)"
+ERR="$(cat "$WORK/err")"
+assert_contains "names the missing key" "$ERR" "MCP_HTTP_KEY"
+assert_contains "says how to create it" "$ERR" "setup-api-keys.sh"
+assert_not_contains "does not print the operator key" "$ERR" "$OPERATOR"
+
+echo "mcp-server.sh refuses an argument it does not know"
+
+ARGS=(--sse)
+launch
+assert_eq "exit code" "2" "$?"
+assert_eq "does not start the server" "no" "$([ -f "$NODE_LOG" ] && echo yes || echo no)"
+assert_eq "writes nothing on standard output" "" "$(cat "$WORK/out")"
+assert_contains "prints the usage" "$(cat "$WORK/err")" "[--http]"
 
 echo ""
 echo "$PASSED passed, $FAILED failed"

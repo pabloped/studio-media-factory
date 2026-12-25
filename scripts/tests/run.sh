@@ -6,7 +6,7 @@
 #   1. Every shell script parses.
 #   2. No script or guide sends the role list the old placeholder login took.
 #   3. No file in the repository holds a real API key.
-#   4. .env.example declares the two keys and leaves them empty.
+#   4. .env.example declares the keys and leaves them empty.
 #   5. The tests in scripts/tests pass.
 #
 # Nothing here needs the app, Docker or a GPU.
@@ -43,7 +43,7 @@ fi
 echo "==> 3. No API key in the repository"
 # A real key is 64 hexadecimal characters. The fixtures of the tests are
 # short and say what they are.
-KEYS="$(git grep -n -I -E 'API_KEY_(OPERATOR|ADMIN)["'"'"']?[[:space:]]*[=:][[:space:]]*["'"'"']?[0-9a-fA-F]{32,}' || true)"
+KEYS="$(git grep -n -I -E '(API_KEY_(OPERATOR|ADMIN)|MCP_HTTP_KEY)["'"'"']?[[:space:]]*[=:][[:space:]]*["'"'"']?[0-9a-fA-F]{32,}' || true)"
 if [ -n "$KEYS" ]; then
   problem "these lines look like a real API key:"
   echo "$KEYS" | cut -c1-80 >&2
@@ -53,7 +53,7 @@ if git ls-files --error-unmatch .env >/dev/null 2>&1; then
 fi
 
 echo "==> 4. .env.example declares the keys, empty"
-for NAME in API_KEY_OPERATOR API_KEY_ADMIN; do
+for NAME in API_KEY_OPERATOR API_KEY_ADMIN MCP_HTTP_KEY; do
   LINES="$(grep -c -E "^${NAME}=" .env.example || true)"
   [ "$LINES" = "1" ] || problem ".env.example must declare $NAME once, found $LINES"
   grep -q -E "^${NAME}=$" .env.example || problem "$NAME must be empty in .env.example"

@@ -7,7 +7,7 @@ How to run the tests and what they cover today. The plan they grew from is in
 npm test                # every test, a few seconds
 npm run test:coverage   # the same, with a coverage report
 npm run check:scripts   # the shell scripts
-npm run check:mcp       # the built MCP server, over standard input and output
+npm run check:mcp       # the built MCP server, over stdio and over HTTP
 npm run lint
 npm run build
 ```
@@ -24,6 +24,7 @@ on Node.js 24. Use Node.js 22 or later locally, as for the app.
 | Repositories | The same cases against both ways of keeping records, in memory and in Postgres | `packages/persistence/src/contract.test.ts` |
 | API | The real app with simulated providers: access to every route, what each route refuses, and the whole flow from a persona to a published post | `services/api/src/*.test.ts` |
 | Agent and MCP | The whole path with a scripted model in place of a real one: the model reads what its tools return and decides the next call, against the real routes | `services/api/src/agent.test.ts`, `services/mcp/src/server.test.ts` |
+| MCP over HTTP | The real HTTP server with a real client: the key, what is refused without it, the `Host` check, the methods it answers | `services/mcp/src/http.test.ts` |
 | Postgres | The app on a real database: it creates its tables on an empty one, updates one from an earlier version, and keeps every record across a restart | `services/api/src/postgres.test.ts`, `packages/persistence/src/postgres/migrate.test.ts` |
 | Scripts | The shell scripts with stand-ins for `curl` and `node`: the API keys, the spec check, the agent script, the MCP launcher | `scripts/tests/*.test.sh` |
 

@@ -26,6 +26,11 @@ First public version, prepared from a private repository.
   `review` to approve or reject reviews, `publish` to publish approved videos. `scripts/mcp-server.sh` starts
   it, and `npm run check:mcp`, which CI runs, checks the built server over
   standard input and output.
+- The MCP server over Streamable HTTP as well, for a client that connects to
+  an address: `./scripts/mcp-server.sh --http`. A client sends `MCP_HTTP_KEY`,
+  a key of the MCP server only, which `./scripts/setup-api-keys.sh` creates.
+  The server listens on this computer only, checks the `Host` header and keeps
+  nothing between requests.
 - Tool calling in the language model interface: a `chat` call in which the
   model may ask for tools. The Ollama adapter implements it through `/api/chat`.
 - An optional hosted language model, the Claude API through its official SDK,

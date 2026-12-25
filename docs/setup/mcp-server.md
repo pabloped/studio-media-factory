@@ -12,8 +12,17 @@ server only translates a tool call into a request to the API of the app, so
 everything is still generated on your computer.
 
 ```
-your client and its model  ──MCP over stdio──▶  MCP server  ──HTTP──▶  the app  ──▶  ComfyUI, XTTS, FFmpeg
+your client and its model  ──MCP──▶  MCP server  ──HTTP──▶  the app  ──▶  ComfyUI, XTTS, FFmpeg
 ```
+
+The server speaks both transports of the protocol:
+
+| Transport | How the client reaches it | Use it when |
+|---|---|---|
+| stdio | The client starts the server as a process | The client runs on this computer and can run a command. See [Connect a client](#connect-a-client). |
+| Streamable HTTP | The client connects to an address | The client takes an address and not a command. See [Connect over HTTP](#connect-over-http). |
+
+The tools, the levels and the limits are the same over both.
 
 ## Before you start
 
@@ -69,8 +78,82 @@ To check the server without a client:
 npm run check:mcp
 ```
 
-It starts the built server the way a client does, lists the tools and calls
-one. It does not need the app, Docker or a GPU.
+It starts the built server the way a client does, over stdio and over HTTP,
+lists the tools and calls one. It does not need the app, Docker or a GPU.
+
+## Connect over HTTP
+
+Over HTTP you start the server yourself and leave it running. The client
+connects to its address and sends a key with every request.
+
+**1. Create the key.** It is `MCP_HTTP_KEY` in `.env`. The script that creates
+the API keys creates it too, and leaves the keys you already have as they are:
+
+```bash
+./scripts/setup-api-keys.sh
+```
+
+**2. Start the server**, in a terminal of its own:
+
+```bash
+./scripts/mcp-server.sh --http
+```
+
+It prints the address when it is ready:
+
+```
+Studio Media Factory MCP server ready at http://127.0.0.1:3333/mcp. App: http://localhost:3000. Level: create.
+```
+
+**3. Give the client the address and the key.** A client needs the address
+and one header, `Authorization: Bearer <key>`. Many clients read a block like
+this one; the names of the fields change from one client to another.
+
+```json
+{
+  "mcpServers": {
+    "studio-media-factory": {
+      "type": "http",
+      "url": "http://127.0.0.1:3333/mcp",
+      "headers": { "Authorization": "Bearer <the value of MCP_HTTP_KEY>" }
+    }
+  }
+}
+```
+
+Read the key from `.env` to paste it into the client:
+
+```bash
+grep '^MCP_HTTP_KEY=' .env
+```
+
+To check that the server is up without a client, send it a request with no
+key. `401` means it is running and asks for the key:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:3333/mcp
+```
+
+### What protects it
+
+- **A key of its own.** The client never gets a key of the app. With the
+  operator key a client could call the API directly, and go around the
+  [level](#levels-how-much-the-assistant-may-do). With `MCP_HTTP_KEY` it can
+  only call the tools. The server refuses to start without this key, with one
+  shorter than 32 characters, or with one equal to the key of the app.
+- **This computer only.** It listens on `127.0.0.1` by default, so no other
+  machine can connect.
+- **The `Host` header is checked.** A request that names another machine is
+  refused with `403`. That stops a web page from reaching the server through
+  a name that points at `127.0.0.1`.
+- **Nothing is kept between requests.** There are no sessions to steal: every
+  request is checked on its own.
+
+This is for a client on your own computer. The server speaks plain HTTP, so
+on a network the key would travel unencrypted. The MCP specification asks for
+OAuth 2.1 and HTTPS when a server is reached over a network; this server does
+not have them yet. `SMF_MCP_HOST` can make it listen on another address, and
+it prints a warning when you do. Put HTTPS in front of it first.
 
 ## What to ask
 
@@ -169,6 +252,15 @@ JSON block of the client they go in an `"env"` object next to `"command"`.
 | `SMF_MCP_LEVEL` | `create`, `review` or `publish`. Default: `create`. See [Levels](#levels-how-much-the-assistant-may-do). |
 | `SMF_VOICE_SAMPLES_DIR` | Absolute path of a folder of `.wav` recordings a voice may be cloned from. Not set by default. |
 
+Only with `--http`:
+
+| Var | Description |
+|---|---|
+| `MCP_HTTP_KEY` | In `.env`. The key a client sends to the server. At least 32 characters, and different from the operator key. `./scripts/setup-api-keys.sh` creates it. |
+| `SMF_MCP_HTTP_KEY` | Used in place of `MCP_HTTP_KEY` from `.env`. |
+| `SMF_MCP_PORT` | Port to listen on. Default: `3333`. |
+| `SMF_MCP_HOST` | Address to listen on. Default: `127.0.0.1`, this computer only. |
+
 ## Troubleshooting
 
 **The client shows no tools, or says the server stopped.** Run the script in
@@ -181,6 +273,15 @@ is not built.
 
 When it starts well it prints `Studio Media Factory MCP server ready` and
 waits. Stop it with `Ctrl+C`.
+
+**Over HTTP, the client gets `401`.** It did not send the key, or sent
+another one. The header is `Authorization: Bearer <key>`, and the key is
+`MCP_HTTP_KEY` in `.env`, not an API key. After you change the key, restart
+the server.
+
+**Over HTTP, the server says the port is already in use.** Another program
+listens on it, or the server is already running. Choose another port:
+`SMF_MCP_PORT=3400 ./scripts/mcp-server.sh --http`.
 
 **A tool answers "The app is not running".** Start the app with
 `npm run dev:all`. The server does not need a restart.
@@ -204,7 +305,12 @@ not depend on MCP: [the agent](agent.md) of the app uses the same list.
 | `packages/agent-tools/src/job-state.ts` | The rule that tells when a job has finished |
 | `packages/agent-tools/src/api-client.ts` | The requests to the app and the error messages |
 | `services/mcp/src/server.ts` | The MCP server and the instructions it gives to the model |
-| `services/mcp/src/main.ts` | The entry point, over standard input and output |
+| `services/mcp/src/http.ts` | The HTTP transport: the key, the `Host` check and one server for each request |
+| `services/mcp/src/main.ts` | The entry point: stdio by default, HTTP with `--http` |
+
+Both transports come from the official MCP SDK for TypeScript. The HTTP one
+is stateless, as in the example of the SDK: a request gets a server of its
+own, and nothing is kept when it ends.
 
 The tests start the real app with simulated providers and call every tool
 through a real MCP client. `npm test` runs them.

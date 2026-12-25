@@ -9,6 +9,15 @@ export interface McpConfig {
   level: ToolLevel;
   /** Folder of voice recordings a persona's voice may be cloned from. */
   voiceSamplesDir?: string;
+  /** Set when the server listens on HTTP. Without it, it speaks over stdio. */
+  http?: McpHttpConfig;
+}
+
+/** Where the HTTP server listens, and the key a client must send to it. */
+export interface McpHttpConfig {
+  host: string;
+  port: number;
+  key: string;
 }
 
 /** A setup problem. The message is shown to the person who starts the server. */
@@ -20,6 +29,12 @@ export class McpConfigError extends Error {
 }
 
 export const DEFAULT_API_URL = 'http://localhost:3000';
+export const DEFAULT_HTTP_HOST = '127.0.0.1';
+export const DEFAULT_HTTP_PORT = 3333;
+/** The same minimum the app asks of its own keys. */
+export const HTTP_KEY_MIN_LENGTH = 32;
+
+const TRANSPORTS = ['stdio', 'http'] as const;
 
 /**
  * Read the settings from the environment.
@@ -32,6 +47,15 @@ export const DEFAULT_API_URL = 'http://localhost:3000';
  *   adds tools to the one before it.
  * - `SMF_VOICE_SAMPLES_DIR`: a folder of voice recordings. When it is set, a
  *   tool can clone the voice of a persona from a file in it.
+ * - `SMF_MCP_TRANSPORT`: `stdio` (the default) or `http`.
+ *
+ * Only for `http`:
+ *
+ * - `SMF_MCP_HTTP_KEY`, or `MCP_HTTP_KEY` when the first is not set: the key a
+ *   client sends to this server. It is not a key of the app. A client that
+ *   held the operator key could call the app directly and go around the level.
+ * - `SMF_MCP_HOST`: the address to listen on. Default: `127.0.0.1`.
+ * - `SMF_MCP_PORT`: the port. Default: 3333.
  */
 export function loadMcpConfig(env: NodeJS.ProcessEnv = process.env): McpConfig {
   const apiKey = firstValue(env.SMF_API_KEY, env.API_KEY_OPERATOR);
@@ -73,12 +97,54 @@ export function loadMcpConfig(env: NodeJS.ProcessEnv = process.env): McpConfig {
     );
   }
 
+  const transport = firstValue(env.SMF_MCP_TRANSPORT) ?? 'stdio';
+  if (!(TRANSPORTS as readonly string[]).includes(transport)) {
+    throw new McpConfigError(
+      `SMF_MCP_TRANSPORT must be one of ${TRANSPORTS.join(', ')}. It is: ${transport}`,
+    );
+  }
+
   return {
     apiUrl: `${url.origin}${url.pathname.replace(/\/+$/, '')}`,
     apiKey,
     level: rawLevel,
     ...(voiceSamplesDir !== undefined && { voiceSamplesDir }),
+    ...(transport === 'http' && { http: loadHttpConfig(env, apiKey) }),
   };
+}
+
+function loadHttpConfig(env: NodeJS.ProcessEnv, apiKey: string): McpHttpConfig {
+  const key = firstValue(env.SMF_MCP_HTTP_KEY, env.MCP_HTTP_KEY);
+  if (!key) {
+    throw new McpConfigError(
+      [
+        'No key for the HTTP transport of the MCP server.',
+        'Create it with ./scripts/setup-api-keys.sh, which writes MCP_HTTP_KEY in .env,',
+        'then start the server with ./scripts/mcp-server.sh --http.',
+      ].join('\n'),
+    );
+  }
+  if (key.length < HTTP_KEY_MIN_LENGTH) {
+    throw new McpConfigError(
+      `MCP_HTTP_KEY must have at least ${HTTP_KEY_MIN_LENGTH} characters. Create it with ./scripts/setup-api-keys.sh.`,
+    );
+  }
+  if (key === apiKey) {
+    throw new McpConfigError(
+      'MCP_HTTP_KEY must be different from the API key of the app. A client is given this key, and it must not open the API.',
+    );
+  }
+
+  const host = firstValue(env.SMF_MCP_HOST) ?? DEFAULT_HTTP_HOST;
+  const rawPort = firstValue(env.SMF_MCP_PORT);
+  const port = rawPort === undefined ? DEFAULT_HTTP_PORT : Number(rawPort);
+  if (!/^\d+$/.test(rawPort ?? '0') || !Number.isInteger(port) || port < 1 || port > 65_535) {
+    throw new McpConfigError(
+      `SMF_MCP_PORT must be a port number from 1 to 65535. It is: ${rawPort}`,
+    );
+  }
+
+  return { host, port, key };
 }
 
 function isToolLevel(value: string): value is ToolLevel {

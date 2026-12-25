@@ -186,24 +186,30 @@ assert_eq "fails without an env file" "1" "$?"
 assert_contains "says how to create the env file" "$OUT" ".env.example"
 
 # Empty lines are filled in place, and the other lines are left alone.
-F="$(env_file '# top' 'PORT=3000' 'API_KEY_OPERATOR=' 'API_KEY_ADMIN=' 'NEGATIVE=a, b # c' 'LAST=1')"
+F="$(env_file '# top' 'PORT=3000' 'API_KEY_OPERATOR=' 'API_KEY_ADMIN=' 'NEGATIVE=a, b # c' 'MCP_HTTP_KEY=' 'LAST=1')"
 OUT="$(SMF_ENV_FILE="$F" "$SCRIPTS/setup-api-keys.sh" 2>&1)"
 assert_eq "succeeds" "0" "$?"
 OP="$(read_env_value API_KEY_OPERATOR "$F")"
 AD="$(read_env_value API_KEY_ADMIN "$F")"
+MK="$(read_env_value MCP_HTTP_KEY "$F")"
 [[ "$OP" =~ ^[0-9a-f]{64}$ ]] && pass || fail "operator key is not 64 hexadecimal characters: $OP"
 [[ "$AD" =~ ^[0-9a-f]{64}$ ]] && pass || fail "admin key is not 64 hexadecimal characters: $AD"
+[[ "$MK" =~ ^[0-9a-f]{64}$ ]] && pass || fail "MCP key is not 64 hexadecimal characters: $MK"
 [ "$OP" != "$AD" ] && pass || fail "the two keys are the same"
+[ "$MK" != "$OP" ] && [ "$MK" != "$AD" ] && pass || fail "the MCP key is the same as a key of the API"
 assert_not_contains "does not print the operator key" "$OUT" "$OP"
 assert_not_contains "does not print the admin key" "$OUT" "$AD"
+assert_not_contains "does not print the MCP key" "$OUT" "$MK"
 assert_contains "says to restart the app" "$OUT" "Restart the app"
-assert_eq "keeps the number of lines" "6" "$(wc -l <"$F" | tr -d ' ')"
+assert_contains "says what reads the MCP key" "$OUT" "mcp-server.sh --http"
+assert_eq "keeps the number of lines" "7" "$(wc -l <"$F" | tr -d ' ')"
 assert_eq "keeps the first line" "# top" "$(sed -n 1p "$F")"
 assert_eq "keeps the line before" "PORT=3000" "$(sed -n 2p "$F")"
 assert_eq "fills the operator line in place" "API_KEY_OPERATOR=$OP" "$(sed -n 3p "$F")"
 assert_eq "fills the admin line in place" "API_KEY_ADMIN=$AD" "$(sed -n 4p "$F")"
 assert_eq "keeps a line with special characters" "NEGATIVE=a, b # c" "$(sed -n 5p "$F")"
-assert_eq "keeps the last line" "LAST=1" "$(sed -n 6p "$F")"
+assert_eq "fills the MCP line in place" "MCP_HTTP_KEY=$MK" "$(sed -n 6p "$F")"
+assert_eq "keeps the last line" "LAST=1" "$(sed -n 7p "$F")"
 
 # A second run changes nothing.
 BEFORE="$(cksum <"$F")"
@@ -211,6 +217,16 @@ OUT="$(SMF_ENV_FILE="$F" "$SCRIPTS/setup-api-keys.sh" 2>&1)"
 assert_eq "a second run succeeds" "0" "$?"
 assert_eq "a second run changes nothing" "$BEFORE" "$(cksum <"$F")"
 assert_contains "a second run says so" "$OUT" "already set"
+assert_not_contains "a second run does not ask for a restart" "$OUT" "Restart the app"
+
+# An env file made before the MCP key existed gets it, and the app is left alone.
+F="$(env_file 'API_KEY_OPERATOR=keep-this-operator-key-as-it-is-0001' 'API_KEY_ADMIN=keep-this-admin-key-as-it-is-00000001')"
+OUT="$(SMF_ENV_FILE="$F" "$SCRIPTS/setup-api-keys.sh" 2>&1)"
+assert_eq "keeps the operator key" "keep-this-operator-key-as-it-is-0001" "$(read_env_value API_KEY_OPERATOR "$F")"
+assert_eq "keeps the admin key" "keep-this-admin-key-as-it-is-00000001" "$(read_env_value API_KEY_ADMIN "$F")"
+[[ "$(read_env_value MCP_HTTP_KEY "$F")" =~ ^[0-9a-f]{64}$ ]] && pass || fail "the MCP key was not added"
+assert_contains "says the MCP key was created" "$OUT" "MCP_HTTP_KEY created"
+assert_not_contains "does not ask to restart the app for it" "$OUT" "Restart the app"
 
 # Only the missing key is created.
 F="$(env_file 'API_KEY_OPERATOR=keep-this-operator-key-as-it-is-0001')"
@@ -223,7 +239,7 @@ F="$(mktemp "$WORK/env.XXXXXX")"
 printf 'PORT=3000' >"$F" # no newline at the end
 SMF_ENV_FILE="$F" "$SCRIPTS/setup-api-keys.sh" >/dev/null 2>&1
 assert_eq "keeps a last line without a newline" "PORT=3000" "$(sed -n 1p "$F")"
-assert_eq "adds two lines" "3" "$(wc -l <"$F" | tr -d ' ')"
+assert_eq "adds three lines" "4" "$(wc -l <"$F" | tr -d ' ')"
 [[ "$(read_env_value API_KEY_OPERATOR "$F")" =~ ^[0-9a-f]{64}$ ]] && pass || fail "operator key not added at the end"
 
 # When a key is set twice, the line that counts is the one filled.

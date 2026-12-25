@@ -33,7 +33,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "check:scripts": "bash scripts/tests/run.sh",
-    "check:mcp": "node services/mcp/check-stdio.mjs",
+    "check:mcp": "node services/mcp/check-stdio.mjs && node services/mcp/check-http.mjs",
     "dev:api": "npm run dev --workspace @aivg/api",
     "dev:worker": "npm run dev --workspace @aivg/worker",
     "dev:all": "npm run dev:all --workspace @aivg/api",

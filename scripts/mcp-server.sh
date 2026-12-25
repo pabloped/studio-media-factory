@@ -7,8 +7,16 @@
 #
 #   "command": "/absolute/path/to/studio-media-factory/scripts/mcp-server.sh"
 #
-# The server gets the operator key and nothing else from .env. It never gets
-# the admin key.
+# With --http the server listens on an address instead, for a client that
+# connects to one. Start it yourself and leave it running:
+#
+#   ./scripts/mcp-server.sh --http
+#
+# The client then needs the address, http://127.0.0.1:3333/mcp, and the header
+# "Authorization: Bearer <MCP_HTTP_KEY from .env>".
+#
+# The server gets the operator key from .env, and with --http the key of its
+# own HTTP door. It never gets the admin key.
 #
 # Environment:
 #   SMF_API_URL   address of the app. Default: http://localhost:3000
@@ -17,7 +25,21 @@
 #   SMF_MCP_LEVEL create (default), review or publish: how much the tools may do
 #   SMF_VOICE_SAMPLES_DIR  folder of recordings a voice may be cloned from
 #   SMF_MCP_MAIN  path of the built server. Default: services/mcp/dist/main.js
+# Only with --http:
+#   SMF_MCP_HTTP_KEY  use this key instead of MCP_HTTP_KEY from .env
+#   SMF_MCP_HOST      address to listen on. Default: 127.0.0.1
+#   SMF_MCP_PORT      port to listen on. Default: 3333
 set -euo pipefail
+
+TRANSPORT=stdio
+case "${1:-}" in
+  "") ;;
+  --http) TRANSPORT=http ;;
+  *)
+    echo "usage: $0 [--http]" >&2
+    exit 2
+    ;;
+esac
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib/api-auth.sh
@@ -43,4 +65,19 @@ if ! command -v node >/dev/null 2>&1; then
 fi
 
 unset API_KEY_ADMIN
+
+if [ "$TRANSPORT" = "http" ]; then
+  HTTP_KEY="${SMF_MCP_HTTP_KEY:-}"
+  if [ -z "$HTTP_KEY" ] && ! HTTP_KEY="$(read_env_value MCP_HTTP_KEY)"; then
+    echo "No MCP_HTTP_KEY found in $(api_env_file)." >&2
+    echo "It is the key a client sends to the MCP server over HTTP." >&2
+    echo "Create it with: ./scripts/setup-api-keys.sh" >&2
+    exit 1
+  fi
+  SMF_API_KEY="$KEY" SMF_MCP_TRANSPORT=http SMF_MCP_HTTP_KEY="$HTTP_KEY" exec node "$MAIN"
+fi
+
+# A value left in the terminal must not turn a client's stdio server into an
+# HTTP one.
+unset SMF_MCP_TRANSPORT
 SMF_API_KEY="$KEY" exec node "$MAIN"

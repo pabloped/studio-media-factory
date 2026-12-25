@@ -602,6 +602,8 @@ npm run build
 
 Then ask in plain words, for example: *"Make a 30-second video about the benefits of walking every day, narrated by mara, with four scenes."*
 
+A client that takes an address instead of a command can use the same server over HTTP. Start it with `./scripts/mcp-server.sh --http`, and give the client the address `http://127.0.0.1:3333/mcp` and the header `Authorization: Bearer <key>`. The key is `MCP_HTTP_KEY` in `.env`, a key of the MCP server only, created by `./scripts/setup-api-keys.sh`. The server listens on your computer only. See [Connect over HTTP](docs/setup/mcp-server.md#connect-over-http).
+
 By default the assistant cannot approve a review or publish: a finished video waits for your review. You can raise that level on purpose. The server holds the operator key only, so it can never administer the app. The [MCP guide](docs/setup/mcp-server.md) lists the tools, the levels and the settings.
 
 ### Containers
@@ -691,7 +693,7 @@ The limits today:
 | An agent loop: a model works on a goal by calling tools, with limits of steps, cost and time, cancellation, and a stored trace of every step | [packages/agent/src/loop.ts](packages/agent/src/loop.ts) |
 | Tool calling behind one interface for a local model (Ollama) and a hosted one (Claude API), with the cost of each call recorded | [packages/providers/src](packages/providers/src) |
 | Tools a model can call, with inputs taken from the API schemas and three levels of autonomy: create, review, publish | [packages/agent-tools/src](packages/agent-tools/src) |
-| An MCP server that offers those tools to any AI assistant, with the operator key only | [services/mcp/src](services/mcp/src) |
+| An MCP server that offers those tools to any AI assistant, over stdio and over Streamable HTTP, with the operator key only | [services/mcp/src](services/mcp/src) |
 
 ### Known limits
 

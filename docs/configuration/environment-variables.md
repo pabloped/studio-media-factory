@@ -58,6 +58,7 @@ Every request to `/api/v1` sends one of these as `Authorization: Bearer <key>`. 
 |---|---|---|
 | `API_KEY_OPERATOR` | yes | Key for the daily work: personas, scripts, images, videos, reviews and costs. The scripts in `scripts/` use it. At least 32 characters. |
 | `API_KEY_ADMIN` | yes | Key that can also read the audit log, list and test providers, and change prompt versions. At least 32 characters, and different from the operator key. |
+| `MCP_HTTP_KEY` | no | Not read by the app. The key a client sends to the [MCP server](../setup/mcp-server.md#connect-over-http) when it listens on HTTP. At least 32 characters, and different from the operator key. The same script creates it. |
 
 The scripts read the operator key from `.env`. Two variables, set in the terminal and not in `.env`, change that:
 
