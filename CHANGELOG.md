@@ -45,6 +45,9 @@ First public version, prepared from a private repository.
   the tools of the app. A run has limits of steps, cost and time, can be
   cancelled, and stores a trace of every step. `./scripts/agent.sh` starts one
   and follows it; `AGENT_LEVEL` sets how much it may do.
+- Tests for the logic of every package, for the ComfyUI workflow, and for what
+  each route refuses. CI measures coverage and requires a minimum. See
+  `docs/testing/README.md`.
 - License (Apache-2.0), `NOTICE` and a new README.
 - A container for the application, in `infra/app`, with ffmpeg included, the port
   on loopback only, no Linux capabilities and no root. Not tested yet. It replaces

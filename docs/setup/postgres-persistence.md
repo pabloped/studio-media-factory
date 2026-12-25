@@ -124,7 +124,7 @@ cat packages/persistence/src/postgres/migrations/0001_<name>.sql
 
 ## Tests against Postgres
 
-The repository tests run twice with the same cases: in memory, and against a
+See also [Tests](../testing/README.md). The repository tests run twice with the same cases: in memory, and against a
 real Postgres. The Postgres half needs a server to run on:
 
 ```bash

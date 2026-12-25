@@ -129,6 +129,7 @@ The platform is composed of:
 - [Implementation Roadmap](implementation/implementation-roadmap.md) — full plan; see `current-state.md` for what is actually done.
 - **[Quality Improvements Plan](implementation/quality-improvements.md)** — next-up: motion (Ken Burns + xfade), background music, LLM-elaborated image prompts, TikTok-style captions (whisper.cpp), voice post-process, img2img refinement. Six independent sprints, $0/video, ~6 days total.
 - [Environment Variables](configuration/environment-variables.md)
+- [Tests](testing/README.md): how to run them and what they cover today
 - [Testing Strategy](testing/testing-strategy.md)
 - [JSON Contracts](contracts/)
 - [Setup Guides](setup/)
