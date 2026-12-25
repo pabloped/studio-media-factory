@@ -6,9 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLogger, loadConfig } from '@aivg/core';
 import { registerAllWorkers } from '@aivg/worker';
 import { buildApp } from '../../api/src/app.js';
-import { ApiClient } from './api-client.js';
+import { ApiClient } from '@aivg/agent-tools';
 import { createServer, INSTRUCTIONS, SERVER_NAME } from './server.js';
-import { TOOL_NAMES } from './tools.js';
 
 // The real app, with simulated providers and nothing stored on disk. The
 // tools reach it over HTTP, as they do in use, and a real MCP client calls
@@ -41,6 +40,19 @@ const env = {
   COST_TENANT_MONTHLY_USD_DEFAULT: '1000',
   COMPOSITE_INITIAL_DELAY_MS: '100',
 } satisfies NodeJS.ProcessEnv;
+
+/** What a client is offered when nothing else is configured. */
+const DEFAULT_TOOLS = [
+  'list_personas',
+  'get_persona',
+  'generate_image',
+  'import_script',
+  'start_video',
+  'get_job',
+  'wait_for_job',
+  'list_assets',
+  'get_asset',
+];
 
 interface ToolReply {
   isError: boolean;
@@ -175,7 +187,7 @@ describe('MCP server against the app', () => {
 
     it('lists exactly the nine tools, each with a description and an input schema', async () => {
       const { tools } = await client.listTools();
-      expect(tools.map((t) => t.name)).toEqual([...TOOL_NAMES]);
+      expect(tools.map((t) => t.name)).toEqual(DEFAULT_TOOLS);
       for (const tool of tools) {
         expect(tool.description?.length, tool.name).toBeGreaterThan(40);
         expect(tool.inputSchema.type, tool.name).toBe('object');

@@ -1,5 +1,3 @@
-import type { McpConfig } from './config.js';
-
 export type ApiErrorKind =
   | 'unreachable'
   | 'timeout'
@@ -25,7 +23,11 @@ export class ApiError extends Error {
   }
 }
 
-export interface ApiClientOptions extends McpConfig {
+export interface ApiClientOptions {
+  /** Address of the app, without `/api/v1`. */
+  apiUrl: string;
+  /** The API key sent with every request. */
+  apiKey: string;
   /** Replaces the global `fetch`. Used by the tests. */
   fetch?: typeof fetch;
   /** How long one request may take. Requests only start jobs or read state. */
@@ -134,7 +136,7 @@ function toApiError(status: number, body: unknown): ApiError {
   if (status === 401) {
     return new ApiError(
       'unauthorized',
-      'The app refused the API key. It reads the keys when it starts: restart the app after changing .env, then restart this MCP server.',
+      'The app refused the API key. It reads the keys when it starts: restart the app after changing .env, then start this again with the current key.',
       status,
     );
   }

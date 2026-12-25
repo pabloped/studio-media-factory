@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { ApiClient } from './api-client.js';
+import { ApiClient } from '@aivg/agent-tools';
 import { loadMcpConfig, McpConfigError } from './config.js';
 import { createServer } from './server.js';
 

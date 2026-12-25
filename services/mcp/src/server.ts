@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { ApiClient } from './api-client.js';
-import { registerTools, type ToolOptions } from './tools.js';
+import { createTools, type ApiClient, type ToolOptions } from '@aivg/agent-tools';
+import { registerTools } from './tools.js';
 
 export const SERVER_NAME = 'studio-media-factory';
 export const SERVER_VERSION = '0.1.0';
@@ -24,6 +24,6 @@ export function createServer(api: ApiClient, options: ToolOptions = {}): McpServ
     { name: SERVER_NAME, version: SERVER_VERSION },
     { instructions: INSTRUCTIONS },
   );
-  registerTools(server, api, options);
+  registerTools(server, createTools(api, options));
   return server;
 }

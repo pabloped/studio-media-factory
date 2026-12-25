@@ -7,7 +7,7 @@
   },
   "include": ["src/**/*"],
   "references": [
-    { "path": "../../packages/contracts" },
+    { "path": "../../packages/agent-tools" },
     { "path": "../../packages/core" },
     { "path": "../worker" },
     { "path": "../api" }

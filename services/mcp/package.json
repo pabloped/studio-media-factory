@@ -12,9 +12,8 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@aivg/contracts": "0.1.0",
-    "@modelcontextprotocol/sdk": "^1.32.3",
-    "zod": "^3.25.0"
+    "@aivg/agent-tools": "0.1.0",
+    "@modelcontextprotocol/sdk": "^1.32.3"
   },
   "devDependencies": {
     "@aivg/core": "0.1.0",

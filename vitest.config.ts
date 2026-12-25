@@ -22,6 +22,7 @@ export default defineConfig({
       '@aivg/routing': here('./packages/routing/src/index.ts'),
       '@aivg/orchestrator': here('./packages/orchestrator/src/index.ts'),
       '@aivg/runtime': here('./packages/runtime/src/index.ts'),
+      '@aivg/agent-tools': here('./packages/agent-tools/src/index.ts'),
       '@aivg/worker': here('./services/worker/src/workers/index.ts'),
     },
   },
