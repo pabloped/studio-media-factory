@@ -66,6 +66,12 @@ The scripts read the operator key from `.env`. Two variables, set in the termina
 | `SMF_API_KEY` | Used in place of `API_KEY_OPERATOR`, for example to run the scripts against an app whose `.env` is somewhere else. |
 | `SMF_ENV_FILE` | Path of the env file the scripts read. Default: `.env` at the root of the repository. |
 
+The [MCP server](../setup/mcp-server.md) reads the same two, and one more:
+
+| Var | Description |
+|---|---|
+| `SMF_API_URL` | Address of the app the MCP server calls, without `/api/v1`. Default: `http://localhost:3000`. |
+
 ## Database
 
 | Var | Required | Description |

@@ -20,6 +20,11 @@ First public version, prepared from a private repository.
   login, where a request declared its own roles.
 - Tests for the access to every route, and `npm run check:scripts`, which CI
   runs: it checks the shell scripts and that no API key is in the repository.
+- An MCP server, in `services/mcp`, that gives an AI assistant nine tools over
+  the API: personas, images, scripts, videos, jobs and files. It holds the
+  operator key only and has no tool to publish. `scripts/mcp-server.sh` starts
+  it, and `npm run check:mcp`, which CI runs, checks the built server over
+  standard input and output.
 - License (Apache-2.0), `NOTICE` and a new README.
 - A container for the application, in `infra/app`, with ffmpeg included, the port
   on loopback only, no Linux capabilities and no root. Not tested yet. It replaces

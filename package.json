@@ -32,6 +32,7 @@
     "format": "prettier --write \"packages/*/src/**/*.ts\" \"services/*/src/**/*.ts\"",
     "test": "vitest run",
     "check:scripts": "bash scripts/tests/run.sh",
+    "check:mcp": "node services/mcp/check-stdio.mjs",
     "dev:api": "npm run dev --workspace @aivg/api",
     "dev:worker": "npm run dev --workspace @aivg/worker",
     "dev:all": "npm run dev:all --workspace @aivg/api",

@@ -12,6 +12,7 @@
     { "path": "packages/orchestrator" },
     { "path": "packages/runtime" },
     { "path": "services/worker" },
-    { "path": "services/api" }
+    { "path": "services/api" },
+    { "path": "services/mcp" }
   ]
 }

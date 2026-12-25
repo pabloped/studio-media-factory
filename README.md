@@ -134,6 +134,7 @@ Scene lengths are fixed by the plan. Classic captions use estimated timing. Word
 | Music | Match a mood to your own tagged tracks in long-form or spec-based videos. The short topic command skips music. | Local music library |
 | Lip-sync | Try experimental mouth animation. Failed attempts fall back to the still image. | Wav2Lip on CPU |
 | Automation | Run batches or connect your app to generation, review, scheduling and export. | Shell scripts + HTTP API |
+| AI assistants | Ask an assistant for a video in plain words. It picks the persona, writes the script and produces it with nine tools. | MCP server |
 
 You can work with images, personas and scripts independently. Narration, editing, captions and music run inside video production. Developers can add a new provider through an adapter. See [Architecture](#architecture).
 
@@ -567,6 +568,30 @@ To reject a review instead, send `{"reason":"..."}` to `$API/reviews/<reviewId>/
 
 There is a guide for each service in [docs/setup](docs/setup/README.md), and every setting is listed in [docs/configuration](docs/configuration/environment-variables.md).
 
+### Use it from an AI assistant
+
+An MCP server gives an AI assistant nine tools over the API: list and check personas, generate images, save a script, produce its video, follow the job and get the files. The assistant plans the work and writes the script. The images, the voice and the video are still generated on your computer.
+
+Build the project, then add the server to your MCP client. The client starts it with one command, the path of a script:
+
+```bash
+npm run build
+```
+
+```json
+{
+  "mcpServers": {
+    "studio-media-factory": {
+      "command": "/absolute/path/to/studio-media-factory/scripts/mcp-server.sh"
+    }
+  }
+}
+```
+
+Then ask in plain words, for example: *"Make a 30-second video about the benefits of walking every day, narrated by mara, with four scenes."*
+
+The server holds the operator key only, so the assistant cannot publish, approve a review, create a persona or change a prompt. A finished video still waits for your review. The [MCP guide](docs/setup/mcp-server.md) lists the tools and the settings.
+
 ### Containers
 
 Every model runs in its own Docker container, published on `127.0.0.1` only. ComfyUI and XTTS also drop all Linux capabilities, and Postgres keeps only the five it needs to manage its data folder. ComfyUI and XTTS run as an unprivileged user.
@@ -650,6 +675,7 @@ The limits today:
 | Recovering usable output when a small model returns malformed JSON | [services/worker/src/workers/script.ts](services/worker/src/workers/script.ts) |
 | Keeping the same face across images, built as a ComfyUI workflow in code | [packages/providers/src/local/comfyui-image.ts](packages/providers/src/local/comfyui-image.ts) |
 | Routing between providers with retries, fallbacks, circuit breaker and spending caps | [packages/routing/src](packages/routing/src) |
+| An MCP server that gives an AI assistant nine tools over the API, with inputs taken from the API schemas and no tool to publish or administer | [services/mcp/src](services/mcp/src) |
 
 ### Known limits
 
