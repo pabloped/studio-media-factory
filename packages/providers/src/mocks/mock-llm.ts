@@ -1,5 +1,8 @@
 import type { ProviderCapabilities, ProviderHealth, ProviderResult } from '../common.js';
 import type {
+  LLMChatInput,
+  LLMChatOutput,
+  LLMToolCall,
   LLMClassifyInput,
   LLMClassifyOutput,
   LLMProvider,
@@ -10,9 +13,76 @@ import type {
 } from '../capabilities/llm.js';
 import { MOCK_VENDOR, fakeTelemetry } from './_helpers.js';
 
+/** What the scripted model answers to one request. */
+export interface MockChatReply {
+  /** The text of the turn. */
+  text?: string;
+  /** Tool calls to ask for. When present the turn stops with `tool_calls`. */
+  toolCalls?: Array<Omit<LLMToolCall, 'id'> & { id?: string }>;
+  stopReason?: LLMChatOutput['stopReason'];
+  /** What the call reports as its cost. Default 0. */
+  costUSD?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+}
+
+/** Decides the answer to each chat request. `turn` counts from 0. */
+export type MockChatScript = (
+  input: LLMChatInput,
+  turn: number,
+) => MockChatReply | Promise<MockChatReply>;
+
 export class MockLLMProvider implements LLMProvider {
   readonly capability = 'llm' as const;
   readonly vendor = MOCK_VENDOR;
+  private chatScript: MockChatScript | undefined;
+  private chatTurn = 0;
+
+  /**
+   * Make `chat` follow a script, so that a test can play a model that calls
+   * tools. Without a script, `chat` answers with a line of text and calls no
+   * tool. Passing `undefined` removes the script.
+   */
+  setChatScript(script: MockChatScript | undefined): void {
+    this.chatScript = script;
+    this.chatTurn = 0;
+  }
+
+  async chat(input: LLMChatInput): Promise<ProviderResult<LLMChatOutput>> {
+    const turn = this.chatTurn;
+    this.chatTurn += 1;
+    const lastUser = [...input.messages].reverse().find((m) => m.role === 'user');
+    const reply: MockChatReply = this.chatScript
+      ? await this.chatScript(input, turn)
+      : { text: `[mock-llm] ${(lastUser?.role === 'user' ? lastUser.content : '').slice(0, 80)}` };
+
+    const toolCalls = (reply.toolCalls ?? []).map((call, index) => ({
+      id: call.id ?? `mock_call_${turn}_${index}`,
+      name: call.name,
+      input: call.input,
+    }));
+    const inputTokens = reply.inputTokens ?? 0;
+    const outputTokens = reply.outputTokens ?? 0;
+    return {
+      data: {
+        message: {
+          role: 'assistant',
+          content: reply.text ?? '',
+          ...(toolCalls.length > 0 && { toolCalls }),
+        },
+        stopReason: reply.stopReason ?? (toolCalls.length > 0 ? 'tool_calls' : 'end'),
+        inputTokens,
+        outputTokens,
+        model: 'mock-llm-small',
+      },
+      telemetry: {
+        ...fakeTelemetry('mock-llm-small', 'tokens'),
+        costUSD: reply.costUSD ?? 0,
+        inputUnits: inputTokens,
+        outputUnits: outputTokens,
+      },
+    };
+  }
 
   capabilities(): ProviderCapabilities {
     return {
@@ -72,9 +142,7 @@ export class MockLLMProvider implements LLMProvider {
         musicMood: 'mock calm acoustic',
       }),
       IdeaList: JSON.stringify({
-        items: [
-          { title: '[mock] Idea title', summary: '[mock] Idea summary', themes: ['mock'] },
-        ],
+        items: [{ title: '[mock] Idea title', summary: '[mock] Idea summary', themes: ['mock'] }],
       }),
     };
     const raw = stubs[input.schemaName] ?? '{}';

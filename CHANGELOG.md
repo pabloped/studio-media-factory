@@ -26,6 +26,8 @@ First public version, prepared from a private repository.
   `review` to approve or reject reviews, `publish` to publish approved videos. `scripts/mcp-server.sh` starts
   it, and `npm run check:mcp`, which CI runs, checks the built server over
   standard input and output.
+- Tool calling in the language model interface: a `chat` call in which the
+  model may ask for tools. The Ollama adapter implements it through `/api/chat`.
 - License (Apache-2.0), `NOTICE` and a new README.
 - A container for the application, in `infra/app`, with ffmpeg included, the port
   on loopback only, no Linux capabilities and no root. Not tested yet. It replaces
