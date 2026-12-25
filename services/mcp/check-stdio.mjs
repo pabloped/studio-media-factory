@@ -30,6 +30,8 @@ const EXPECTED_TOOLS = [
   'wait_for_job',
   'list_assets',
   'get_asset',
+  'create_persona',
+  'set_persona_face',
 ];
 
 const OPERATOR_KEY = 'operator-key-for-the-stdio-check-000001';
@@ -99,7 +101,7 @@ try {
   const { tools } = await client.listTools();
   const names = tools.map((t) => t.name);
   check(
-    'lists the nine tools',
+    'lists the default tools',
     JSON.stringify(names) === JSON.stringify(EXPECTED_TOOLS),
     names.join(', '),
   );

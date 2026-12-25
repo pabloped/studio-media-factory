@@ -88,6 +88,8 @@ times before it answers. That is normal.
 
 ## The tools
 
+These are offered by default.
+
 | Tool | What it does | Route of the API |
 |---|---|---|
 | `list_personas` | Lists the personas by handle | `GET /personas` |
@@ -99,20 +101,54 @@ times before it answers. That is normal.
 | `wait_for_job` | Waits up to 50 seconds for a job to end | `GET /render-jobs/:id` |
 | `list_assets` | Lists the files a job produced | `GET /assets` |
 | `get_asset` | Shows one file and its path on this computer | `GET /assets/:id` |
+| `create_persona` | Creates a new character, with no face and no voice yet | `POST /personas`, `POST /personas/:id/activate` |
+| `set_persona_face` | Sets the reference photos of a persona from images the studio generated | `POST /personas/:id/visual-identity` |
 
-The input of `generate_image` and `import_script` is the request schema of the
-API itself, so a tool accepts exactly what its route accepts. A script has the
-same fields as a [spec file](../../scripts/specs/README.md).
+The input of a tool is the request schema of the API itself, so a tool
+accepts exactly what its route accepts. A script has the same fields as a
+[spec file](../../scripts/specs/README.md).
+
+## Levels: how much the assistant may do
+
+`SMF_MCP_LEVEL` decides which tools the client is offered. Each level adds
+tools to the one before it. A tool of a higher level is not listed and cannot
+be called.
+
+| Level | Adds | Use it when |
+|---|---|---|
+| `create` (default) | The eleven tools above | You review and publish yourself |
+| `review` | `list_reviews`, `decide_review` | The assistant may approve or reject finished work |
+| `publish` | `publish_video` | The assistant may also publish what a review approved |
+
+Every finished video waits in the review queue. At the default level that
+review is yours: the assistant can produce a video and cannot approve it. At
+the `review` level the assistant that made a video can also approve it, so the
+review no longer checks its work. Choose that on purpose.
+
+Publishing writes a package with the video and its caption to the export
+folder of the app, and a person posts it from there. `publish_video` fails
+while a review of the video is pending or rejected.
+
+### The voice of a persona
+
+Cloning a voice needs a recording, and a model never chooses a path on your
+disk. Set `SMF_VOICE_SAMPLES_DIR` to a folder that holds the recordings you
+allow, and the server adds one tool:
+
+| Tool | What it does | Route of the API |
+|---|---|---|
+| `set_persona_voice` | Clones the voice of a persona from a `.wav` file in that folder, by its name | `POST /personas/:id/voice-profile-from-path` |
+
+Only put there recordings of voices you have the right to clone. See
+[Intended use](../../README.md#intended-use).
 
 ## What the assistant cannot do
 
-- **Publish.** There is no tool to publish, to schedule or to approve a
-  review. A finished video waits in the review queue for a person, as it does
-  for a video made with the scripts.
+- **Publish or approve a review**, unless you raise the level.
 - **Administer.** The server holds the operator key only. The app refuses it
   on the audit log, the provider list and the prompt versions.
-- **Create or change a persona.** Registering a face or a voice stays a
-  decision of a person, made with `./scripts/create-persona.sh`.
+- **Use a file of your disk as a face or a voice.** A face comes only from
+  images the studio generated, and a voice only from the samples folder.
 - **Delete.** No tool removes or overwrites a file.
 
 A request to generate is not free of cost: it uses your GPU for minutes. The
@@ -122,13 +158,16 @@ before you approve a tool call, if your client asks.
 ## Settings
 
 The server reads these from the environment the client gives it. None is
-required when you use `scripts/mcp-server.sh` with the default setup.
+required when you use `scripts/mcp-server.sh` with the default setup. In the
+JSON block of the client they go in an `"env"` object next to `"command"`.
 
 | Var | Description |
 |---|---|
 | `SMF_API_URL` | Address of the app, without `/api/v1`. Default: `http://localhost:3000`. |
 | `SMF_API_KEY` | Used in place of `API_KEY_OPERATOR` from `.env`. |
 | `SMF_ENV_FILE` | Path of the env file the script reads the key from. Default: `.env` at the root of the repository. |
+| `SMF_MCP_LEVEL` | `create`, `review` or `publish`. Default: `create`. See [Levels](#levels-how-much-the-assistant-may-do). |
+| `SMF_VOICE_SAMPLES_DIR` | Absolute path of a folder of `.wav` recordings a voice may be cloned from. Not set by default. |
 
 ## Troubleshooting
 
@@ -156,15 +195,16 @@ scenes takes 7 to 10 minutes on a laptop with 8 GB of VRAM.
 
 ## How it is built
 
-The code is in [services/mcp](../../services/mcp).
+The tools are in [packages/agent-tools](../../packages/agent-tools). They do
+not depend on MCP: the agent loop of the app uses the same list.
 
 | File | What it holds |
 |---|---|
-| `src/tools.ts` | The nine tools: their descriptions, inputs and the requests they send |
-| `src/job-state.ts` | The rule that tells when a job has finished |
-| `src/api-client.ts` | The requests to the app and the error messages |
-| `src/server.ts` | The server and the instructions it gives to the model |
-| `src/main.ts` | The entry point, over standard input and output |
+| `packages/agent-tools/src/tools.ts` | The tools: their descriptions, inputs, levels and the requests they send |
+| `packages/agent-tools/src/job-state.ts` | The rule that tells when a job has finished |
+| `packages/agent-tools/src/api-client.ts` | The requests to the app and the error messages |
+| `services/mcp/src/server.ts` | The MCP server and the instructions it gives to the model |
+| `services/mcp/src/main.ts` | The entry point, over standard input and output |
 
 The tests start the real app with simulated providers and call every tool
 through a real MCP client. `npm test` runs them.

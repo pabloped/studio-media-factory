@@ -18,9 +18,14 @@ async function main(): Promise<void> {
     throw error;
   }
 
-  const server = createServer(new ApiClient(config));
+  const server = createServer(new ApiClient(config), {
+    level: config.level,
+    ...(config.voiceSamplesDir !== undefined && { voiceSamplesDir: config.voiceSamplesDir }),
+  });
   await server.connect(new StdioServerTransport());
-  console.error(`Studio Media Factory MCP server ready. App: ${config.apiUrl}`);
+  console.error(
+    `Studio Media Factory MCP server ready. App: ${config.apiUrl}. Level: ${config.level}.`,
+  );
 }
 
 main().catch((error: unknown) => {

@@ -5,7 +5,11 @@ const KEY = 'test-operator-key-0000000000000000000001';
 
 describe('loadMcpConfig', () => {
   it('reads the key from SMF_API_KEY and uses the default address', () => {
-    expect(loadMcpConfig({ SMF_API_KEY: KEY })).toEqual({ apiUrl: DEFAULT_API_URL, apiKey: KEY });
+    expect(loadMcpConfig({ SMF_API_KEY: KEY })).toEqual({
+      apiUrl: DEFAULT_API_URL,
+      apiKey: KEY,
+      level: 'create',
+    });
   });
 
   it('falls back to API_KEY_OPERATOR', () => {
@@ -56,6 +60,29 @@ describe('loadMcpConfig', () => {
     } catch (error: unknown) {
       expect((error as Error).message).not.toContain('hunter2');
     }
+  });
+
+  it.each(['create', 'review', 'publish'] as const)('accepts the level %s', (level) => {
+    expect(loadMcpConfig({ SMF_API_KEY: KEY, SMF_MCP_LEVEL: level }).level).toBe(level);
+  });
+
+  it.each(['admin', 'PUBLISH', 'all', '3'])(
+    'refuses the level %s, naming the valid ones',
+    (level) => {
+      expect(() => loadMcpConfig({ SMF_API_KEY: KEY, SMF_MCP_LEVEL: level })).toThrow(
+        /create, review, publish/,
+      );
+    },
+  );
+
+  it('reads the voice samples folder only as an absolute path', () => {
+    expect(
+      loadMcpConfig({ SMF_API_KEY: KEY, SMF_VOICE_SAMPLES_DIR: '/data/voices' }).voiceSamplesDir,
+    ).toBe('/data/voices');
+    expect(loadMcpConfig({ SMF_API_KEY: KEY })).not.toHaveProperty('voiceSamplesDir');
+    expect(() => loadMcpConfig({ SMF_API_KEY: KEY, SMF_VOICE_SAMPLES_DIR: 'voices' })).toThrow(
+      McpConfigError,
+    );
   });
 
   it('never puts the key in an error message', () => {

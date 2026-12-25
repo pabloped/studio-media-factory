@@ -50,7 +50,7 @@ These two have no guide in this folder. Their README is the guide.
 
 | Guide | When to use |
 |---|---|
-| [MCP server](mcp-server.md) | Let an AI assistant make images and videos through nine tools. Works with any client that speaks MCP; the server holds the operator key only. |
+| [MCP server](mcp-server.md) | Let an AI assistant make images and videos through tools, with three levels of autonomy. Works with any client that speaks MCP; the server holds the operator key only. |
 
 ## Conventions
 

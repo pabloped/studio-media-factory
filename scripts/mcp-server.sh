@@ -14,6 +14,8 @@
 #   SMF_API_URL   address of the app. Default: http://localhost:3000
 #   SMF_API_KEY   use this key instead of API_KEY_OPERATOR from .env
 #   SMF_ENV_FILE  read the key from another env file
+#   SMF_MCP_LEVEL create (default), review or publish: how much the tools may do
+#   SMF_VOICE_SAMPLES_DIR  folder of recordings a voice may be cloned from
 #   SMF_MCP_MAIN  path of the built server. Default: services/mcp/dist/main.js
 set -euo pipefail
 

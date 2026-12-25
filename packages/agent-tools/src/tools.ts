@@ -1,4 +1,11 @@
-import { generateImageRequest, importScriptRequest } from '@aivg/contracts';
+import { readdir, realpath } from 'node:fs/promises';
+import { join, sep } from 'node:path';
+import {
+  createPersonaRequest,
+  createScheduleRequest,
+  generateImageRequest,
+  importScriptRequest,
+} from '@aivg/contracts';
 import { z } from 'zod';
 import { ApiError, type ApiClient } from './api-client.js';
 import { summarizeJob, type JobStage, type JobSummary } from './job-state.js';
@@ -15,6 +22,12 @@ export interface ToolOptions {
    * loop of the app has no such limit and waits longer.
    */
   maxWaitSec?: number;
+  /**
+   * A folder of voice recordings a model may clone a voice from. Without it
+   * there is no tool to give a persona a voice: a model never chooses a path
+   * on the disk, only the name of a file in this folder.
+   */
+  voiceSamplesDir?: string;
 }
 
 /** `wait_for_job` answers before an MCP client gives up on the call. */
@@ -26,6 +39,15 @@ interface Persona {
   displayName: string;
   niche?: string[];
   status?: string;
+}
+
+interface ReviewTask {
+  id: string;
+  assetId: string;
+  stage: string;
+  status: string;
+  reviewerNote?: string;
+  createdAt?: string;
 }
 
 interface PersonaPage {
@@ -58,6 +80,10 @@ const pipelineRunId = z
 // what the route behind it accepts. Only the descriptions are added here.
 const imageShape = generateImageRequest.shape;
 const scriptShape = importScriptRequest.shape;
+const personaShape = createPersonaRequest.shape;
+const scheduleShape = createScheduleRequest.shape;
+
+const handle = z.string().min(1).describe('The handle of the persona, for example "mara".');
 
 /**
  * The tools a model may call, bound to one app through `api`. Only the tools
@@ -67,6 +93,7 @@ export function createTools(api: ApiClient, options: ToolOptions = {}): AgentToo
   const level = options.level ?? 'create';
   const pollIntervalMs = options.pollIntervalMs ?? 2_000;
   const maxWaitSec = options.maxWaitSec ?? DEFAULT_MAX_WAIT_SEC;
+  const voiceSamplesDir = options.voiceSamplesDir;
 
   const tools: AgentTool[] = [
     defineTool({
@@ -95,11 +122,9 @@ export function createTools(api: ApiClient, options: ToolOptions = {}): AgentToo
         'Show one persona and whether it is ready: a video needs its cloned voice, and reference photos are needed only to keep its face in the images.',
       level: 'create',
       readOnly: true,
-      input: {
-        handle: z.string().min(1).describe('The handle of the persona, for example "mara".'),
-      },
-      run: async ({ handle }) => {
-        const persona = await findPersona(api, handle);
+      input: { handle },
+      run: async (args) => {
+        const persona = await findPersona(api, args.handle);
         const [voice, face] = await Promise.all([
           api.find<{ settings?: { language?: string } }>(`/personas/${persona.id}/voice-profile`),
           api.find<{ referenceAssetIds?: string[] }>(`/personas/${persona.id}/visual-identity`),
@@ -303,7 +328,196 @@ export function createTools(api: ApiClient, options: ToolOptions = {}): AgentToo
         };
       },
     }),
+
+    defineTool({
+      name: 'create_persona',
+      title: 'Create a persona',
+      description:
+        'Create a new persona, a character that images and videos belong to. It starts with no face and no voice. To give it a face, generate a portrait with generate_image and pass the image to set_persona_face. Invent the character: do not base it on a real person.',
+      level: 'create',
+      readOnly: false,
+      input: {
+        handle: personaShape.handle.describe(
+          'A short unique name: lowercase letters, digits and underscores.',
+        ),
+        displayName: personaShape.displayName.describe('The name shown to people.'),
+        niche: personaShape.niche.describe('Topic tags, for example ["travel"].'),
+      },
+      run: async (request) => {
+        const created = await api.post<Persona>('/personas', request);
+        const active = await api.post<Persona>(`/personas/${created.id}/activate`);
+        return {
+          ...describePersona(active),
+          next: 'Generate a portrait with generate_image, then call set_persona_face.',
+        };
+      },
+    }),
+
+    defineTool({
+      name: 'set_persona_face',
+      title: 'Give a persona its face',
+      description:
+        'Set the reference photos of a persona from images this studio generated, so that later images keep the same face. Pass the ids of one to ten image assets from list_assets. A clear portrait that looks at the camera works best. It replaces the reference photos the persona had.',
+      level: 'create',
+      readOnly: false,
+      input: {
+        handle,
+        assetIds: z
+          .array(z.string().min(1))
+          .min(1)
+          .max(10)
+          .describe('Ids of generated images, from list_assets.'),
+      },
+      run: async (args) => {
+        const persona = await findPersona(api, args.handle);
+        await api.post(`/personas/${persona.id}/visual-identity`, {
+          referenceAssetIds: args.assetIds,
+        });
+        return { handle: persona.handle, referencePhotos: args.assetIds.length };
+      },
+    }),
   ];
+
+  if (voiceSamplesDir !== undefined) {
+    tools.push(
+      defineTool({
+        name: 'set_persona_voice',
+        title: 'Give a persona its voice',
+        description:
+          'Clone the voice of a persona from one of the recordings a person put in the voice samples folder. Pass the name of the file. When the name is wrong the answer lists the files that exist. A persona needs a voice to narrate a video.',
+        level: 'create',
+        readOnly: false,
+        input: {
+          handle,
+          sample: z
+            .string()
+            .regex(
+              /^[A-Za-z0-9][A-Za-z0-9._-]*\.wav$/,
+              'must be the name of a .wav file, with no folder',
+            )
+            .describe('The name of a .wav file in the voice samples folder.'),
+          language: z
+            .string()
+            .min(2)
+            .max(10)
+            .default('en')
+            .describe('The language of the recording, as a code such as "en" or "es".'),
+        },
+        run: async (args) => {
+          const persona = await findPersona(api, args.handle);
+          const path = await resolveSample(voiceSamplesDir, args.sample);
+          await api.post(`/personas/${persona.id}/voice-profile-from-path`, {
+            path,
+            language: args.language,
+          });
+          return { handle: persona.handle, voice: { ready: true, language: args.language } };
+        },
+      }),
+    );
+  }
+
+  tools.push(
+    defineTool({
+      name: 'list_reviews',
+      title: 'List the reviews that are waiting',
+      description:
+        'List the finished work that waits for a review before it can be published. Each review names the asset it is about: look at it with get_asset.',
+      level: 'review',
+      readOnly: true,
+      input: {},
+      run: async () => {
+        const page = await api.get<{ items: ReviewTask[] }>('/reviews');
+        return {
+          reviews: page.items.map((review) => ({
+            reviewId: review.id,
+            assetId: review.assetId,
+            stage: review.stage,
+            status: review.status,
+            ...(review.reviewerNote !== undefined && { note: review.reviewerNote }),
+          })),
+        };
+      },
+    }),
+
+    defineTool({
+      name: 'decide_review',
+      title: 'Approve or reject a review',
+      description:
+        'Approve or reject a review. Approving lets the asset be published; rejecting marks the asset as rejected. Decide only on what you were asked to judge, and give the reason when you reject.',
+      level: 'review',
+      readOnly: false,
+      input: {
+        reviewId: z.string().min(1).describe('The reviewId, from list_reviews.'),
+        decision: z.enum(['approve', 'reject']),
+        note: z
+          .string()
+          .min(1)
+          .max(1000)
+          .optional()
+          .describe('Why. Required when the decision is "reject".'),
+      },
+      run: async (args) => {
+        const id = encodeURIComponent(args.reviewId);
+        if (args.decision === 'reject') {
+          if (args.note === undefined) {
+            throw new ApiError('invalid_request', 'Give the reason in "note" when you reject.');
+          }
+          const rejected = await api.post<ReviewTask>(`/reviews/${id}/reject`, {
+            reason: args.note,
+          });
+          return { reviewId: rejected.id, assetId: rejected.assetId, status: rejected.status };
+        }
+        const approved = await api.post<ReviewTask>(`/reviews/${id}/approve`, {
+          ...(args.note !== undefined && { note: args.note }),
+        });
+        return { reviewId: approved.id, assetId: approved.assetId, status: approved.status };
+      },
+    }),
+
+    defineTool({
+      name: 'publish_video',
+      title: 'Publish a reviewed video',
+      description:
+        'Publish a video whose review was approved. Publishing writes a package with the video and its caption to the export folder of the app; a person posts it from there. It fails while a review of the video is pending or rejected.',
+      level: 'publish',
+      readOnly: false,
+      input: {
+        assetId: z.string().min(1).describe('The id of the video asset, from list_assets.'),
+        caption: scheduleShape.caption.describe('The text that goes with the video.'),
+        hashtags: scheduleShape.hashtags.describe('Hashtags, each with its "#".'),
+      },
+      run: async (args) => {
+        const asset = await api.get<{ id: string; personaId: string }>(
+          `/assets/${encodeURIComponent(args.assetId)}`,
+        );
+        const persona = await api.get<Persona>(`/personas/${asset.personaId}`);
+        const accounts = await api.get<{ items: Array<{ id: string; platform: string }> }>(
+          '/publishing-accounts',
+          { personaId: persona.id },
+        );
+        const account =
+          accounts.items.find((a) => a.platform === 'manual') ??
+          (await api.post<{ id: string }>('/publishing-accounts', {
+            personaId: persona.id,
+            platform: 'manual',
+            accountHandle: persona.handle,
+          }));
+        const schedule = await api.post<{ id: string }>('/schedules', {
+          accountId: account.id,
+          assetId: asset.id,
+          caption: args.caption,
+          hashtags: args.hashtags,
+          scheduledFor: new Date().toISOString(),
+        });
+        await api.post('/posts', { scheduleId: schedule.id });
+        return {
+          scheduleId: schedule.id,
+          status: 'publishing',
+          note: 'The package is being written to the export folder. A person posts it from there.',
+        };
+      },
+    }),
+  );
 
   return tools.filter((tool) => levelAllows(level, tool.level));
 }
@@ -357,6 +571,31 @@ function localPathOf(signedUrl: string | undefined): string | undefined {
   if (!signedUrl?.startsWith('file://')) return undefined;
   const path = signedUrl.slice('file://'.length).split('?')[0];
   return path || undefined;
+}
+
+/**
+ * The path of a voice recording, by its file name. The name was checked to
+ * hold no folder, and the file has to be inside the samples folder itself
+ * once links are followed.
+ */
+async function resolveSample(dir: string, name: string): Promise<string> {
+  const root = await realpath(dir).catch(() => undefined);
+  if (root === undefined) {
+    throw new ApiError('invalid_request', 'The voice samples folder does not exist.');
+  }
+  const path = await realpath(join(root, name)).catch(() => undefined);
+  if (path === undefined || !path.startsWith(`${root}${sep}`)) {
+    const files = (await readdir(root)).filter((f) => f.endsWith('.wav')).sort();
+    throw new ApiError(
+      'not_found',
+      `There is no recording named "${name}" in the voice samples folder. ${
+        files.length > 0
+          ? `The recordings are: ${files.join(', ')}.`
+          : 'The folder has no .wav files.'
+      }`,
+    );
+  }
+  return path;
 }
 
 function sleep(ms: number): Promise<void> {

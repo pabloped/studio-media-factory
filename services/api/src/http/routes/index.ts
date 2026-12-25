@@ -925,6 +925,15 @@ export async function registerAllRoutes(
     reply.status(201).send(account);
   });
 
+  app.get('/publishing-accounts', async (request) => {
+    const ctx = requireAuth(request);
+    const { personaId } = request.query as { personaId?: string };
+    if (!personaId) throw new ValidationError('personaId required');
+    const persona = await rt.persistence.personas.findById(ctx.tenantId, personaId);
+    if (!persona) throw new NotFoundError('Persona not found');
+    return { items: await rt.persistence.publishingAccounts.listByPersona(persona.id) };
+  });
+
   app.post('/schedules', async (request, reply) => {
     const ctx = requireRole(request, 'admin', 'operator');
     const parsed = createScheduleRequest.safeParse(request.body);

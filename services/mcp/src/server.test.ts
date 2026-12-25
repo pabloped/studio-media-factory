@@ -1,4 +1,7 @@
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer as createTcpServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -6,8 +9,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLogger, loadConfig } from '@aivg/core';
 import { registerAllWorkers } from '@aivg/worker';
 import { buildApp } from '../../api/src/app.js';
-import { ApiClient } from '@aivg/agent-tools';
-import { createServer, INSTRUCTIONS, SERVER_NAME } from './server.js';
+import { ApiClient, type ToolOptions } from '@aivg/agent-tools';
+import { createServer, SERVER_NAME } from './server.js';
 
 // The real app, with simulated providers and nothing stored on disk. The
 // tools reach it over HTTP, as they do in use, and a real MCP client calls
@@ -52,6 +55,8 @@ const DEFAULT_TOOLS = [
   'wait_for_job',
   'list_assets',
   'get_asset',
+  'create_persona',
+  'set_persona_face',
 ];
 
 interface ToolReply {
@@ -97,9 +102,10 @@ describe('MCP server against the app', () => {
   const closers: Array<() => Promise<void>> = [];
 
   /** Connect a real client to a server that uses the given address and key. */
-  async function connect(url: string, apiKey: string): Promise<Client> {
+  async function connect(url: string, apiKey: string, options: ToolOptions = {}): Promise<Client> {
     const server = createServer(new ApiClient({ apiUrl: url, apiKey, timeoutMs: 5_000 }), {
       pollIntervalMs: 25,
+      ...options,
     });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     await server.connect(serverSide);
@@ -182,10 +188,12 @@ describe('MCP server against the app', () => {
   describe('what a client sees when it connects', () => {
     it('gets the name of the server and the instructions for the model', () => {
       expect(client.getServerVersion()?.name).toBe(SERVER_NAME);
-      expect(client.getInstructions()).toBe(INSTRUCTIONS);
+      const instructions = client.getInstructions() ?? '';
+      expect(instructions).toContain('import_script');
+      expect(instructions).toContain('cannot publish, approve a review, give a persona a voice');
     });
 
-    it('lists exactly the nine tools, each with a description and an input schema', async () => {
+    it('lists exactly the default tools, each with a description and an input schema', async () => {
       const { tools } = await client.listTools();
       expect(tools.map((t) => t.name)).toEqual(DEFAULT_TOOLS);
       for (const tool of tools) {
@@ -199,7 +207,7 @@ describe('MCP server against the app', () => {
       const { tools } = await client.listTools();
       for (const tool of tools) {
         expect(tool.name).not.toMatch(
-          /publish|post|review|reject|schedule|audit|vendor|prompt|delete|remove|persona_create|create_persona/,
+          /publish|post|review|reject|schedule|audit|vendor|prompt|delete|remove|voice/,
         );
         expect(tool.annotations?.destructiveHint, tool.name).toBe(false);
       }
@@ -410,6 +418,276 @@ describe('MCP server against the app', () => {
       const reply = await call('start_video', { scriptId: 's_missing' });
       expect(reply.isError).toBe(true);
       expect(reply.text).toContain('Script not found');
+    });
+  });
+
+  describe('a new character', () => {
+    it('creates a persona, generates its portrait and sets it as its face', async () => {
+      const created = await call('create_persona', {
+        handle: 'nova',
+        displayName: 'Nova',
+        niche: ['science'],
+      });
+      expect(created.isError, created.text).toBe(false);
+      expect(created.data).toMatchObject({ handle: 'nova', status: 'active' });
+
+      const portrait = await call('generate_image', {
+        personaHandle: 'nova',
+        prompt: 'portrait of an invented woman scientist, looking at the camera',
+      });
+      const pipelineRunId = portrait.data['pipelineRunId'] as string;
+      await waitUntilDone(pipelineRunId);
+      const listed = await call('list_assets', { pipelineRunId, type: 'image' });
+      const assetId = (listed.data['assets'] as Array<{ id: string }>)[0]!.id;
+
+      const before = await call('get_persona', { handle: 'nova' });
+      expect(before.data).toMatchObject({ face: { ready: false } });
+
+      const face = await call('set_persona_face', { handle: 'nova', assetIds: [assetId] });
+      expect(face.isError, face.text).toBe(false);
+
+      const after = await call('get_persona', { handle: 'nova' });
+      expect(after.data).toMatchObject({
+        face: { ready: true, referencePhotos: 1 },
+        canNarrateVideos: false,
+      });
+    });
+
+    it('says the handle is taken', async () => {
+      const reply = await call('create_persona', { handle: 'mara', displayName: 'Other Mara' });
+      expect(reply.isError).toBe(true);
+      expect(reply.text).toContain('already in use');
+    });
+
+    it.each(['Has Capitals', 'a', 'with space', '../etc'])(
+      'refuses the handle "%s"',
+      async (handle) => {
+        const reply = await call('create_persona', { handle, displayName: 'X' });
+        expect(reply.isError).toBe(true);
+      },
+    );
+
+    it('accepts only generated images as a face', async () => {
+      const unknown = await call('set_persona_face', { handle: 'mara', assetIds: ['a_missing'] });
+      expect(unknown.isError).toBe(true);
+      expect(unknown.text).toContain('a_missing');
+
+      const none = await call('set_persona_face', { handle: 'mara', assetIds: [] });
+      expect(none.isError).toBe(true);
+
+      const tooMany = await call('set_persona_face', {
+        handle: 'mara',
+        assetIds: Array.from({ length: 11 }, (_, i) => `a_${i}`),
+      });
+      expect(tooMany.isError).toBe(true);
+    });
+  });
+
+  describe('the voice of a persona', () => {
+    let samples: string;
+    let outside: string;
+    let withVoices: Client;
+
+    beforeAll(async () => {
+      samples = mkdtempSync(join(tmpdir(), 'smf-voices-'));
+      outside = mkdtempSync(join(tmpdir(), 'smf-outside-'));
+      writeFileSync(join(samples, 'narrator.wav'), 'RIFF');
+      writeFileSync(join(samples, 'notes.txt'), 'not a recording');
+      writeFileSync(join(outside, 'secret.wav'), 'RIFF');
+      symlinkSync(join(outside, 'secret.wav'), join(samples, 'link.wav'));
+      withVoices = await connect(apiUrl, OPERATOR_KEY, { voiceSamplesDir: samples });
+    });
+
+    afterAll(() => {
+      rmSync(samples, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
+    });
+
+    it('has no tool for it unless a samples folder is configured', async () => {
+      const { tools } = await client.listTools();
+      expect(tools.map((t) => t.name)).not.toContain('set_persona_voice');
+      const offered = await withVoices.listTools();
+      expect(offered.tools.map((t) => t.name)).toContain('set_persona_voice');
+    });
+
+    it('clones the voice from a recording in the folder', async () => {
+      await call('create_persona', { handle: 'echo', displayName: 'Echo' }, withVoices);
+      const reply = await call(
+        'set_persona_voice',
+        { handle: 'echo', sample: 'narrator.wav', language: 'es' },
+        withVoices,
+      );
+      expect(reply.isError, reply.text).toBe(false);
+      const persona = await call('get_persona', { handle: 'echo' }, withVoices);
+      expect(persona.data).toMatchObject({
+        voice: { ready: true, language: 'es' },
+        canNarrateVideos: true,
+      });
+    });
+
+    it('lists the recordings when the name is wrong', async () => {
+      const reply = await call(
+        'set_persona_voice',
+        { handle: 'echo', sample: 'missing.wav' },
+        withVoices,
+      );
+      expect(reply.isError).toBe(true);
+      expect(reply.text).toContain('narrator.wav');
+      expect(reply.text).not.toContain('notes.txt');
+      expect(reply.text).not.toContain(samples);
+    });
+
+    it.each([
+      '../outside/secret.wav',
+      '/etc/passwd',
+      'sub/narrator.wav',
+      'notes.txt',
+      '.hidden.wav',
+    ])('refuses the name "%s"', async (sample) => {
+      const reply = await call('set_persona_voice', { handle: 'echo', sample }, withVoices);
+      expect(reply.isError).toBe(true);
+    });
+
+    it('refuses a link that leads out of the folder', async () => {
+      const reply = await call(
+        'set_persona_voice',
+        { handle: 'echo', sample: 'link.wav' },
+        withVoices,
+      );
+      expect(reply.isError).toBe(true);
+      expect(reply.text).not.toContain(outside);
+    });
+  });
+
+  describe('levels: reviewing and publishing', () => {
+    let reviewer: Client;
+    let publisher: Client;
+    let videoAssetId: string;
+    let reviewId: string;
+
+    beforeAll(async () => {
+      reviewer = await connect(apiUrl, OPERATOR_KEY, { level: 'review' });
+      publisher = await connect(apiUrl, OPERATOR_KEY, { level: 'publish' });
+
+      const imported = await call('import_script', scriptFor('mara'));
+      const started = await call('start_video', { scriptId: imported.data['scriptId'] });
+      const pipelineRunId = started.data['pipelineRunId'] as string;
+      await waitUntilDone(pipelineRunId);
+      const videos = await call('list_assets', { pipelineRunId, type: 'video' });
+      videoAssetId = (videos.data['assets'] as Array<{ id: string; stage: string }>).find(
+        (a) => a.stage === 'composite',
+      )!.id;
+    });
+
+    it('offers the review tools only from the review level up', async () => {
+      const names = async (c: Client): Promise<string[]> =>
+        (await c.listTools()).tools.map((t) => t.name);
+      const reviewTools = ['list_reviews', 'decide_review'];
+
+      expect(await names(client)).toEqual(DEFAULT_TOOLS);
+      expect(await names(reviewer)).toEqual([...DEFAULT_TOOLS, ...reviewTools]);
+      expect(await names(publisher)).toEqual([...DEFAULT_TOOLS, ...reviewTools, 'publish_video']);
+    });
+
+    it('tells the model only about the tools it has', () => {
+      expect(reviewer.getInstructions()).toContain('decide_review');
+      expect(reviewer.getInstructions()).toContain('cannot publish');
+      expect(publisher.getInstructions()).toContain('publish_video');
+      expect(publisher.getInstructions()).not.toContain('cannot publish');
+      expect(client.getInstructions()).not.toContain('decide_review');
+    });
+
+    it('refuses a call to a tool of a higher level', async () => {
+      for (const [name, args] of [
+        ['list_reviews', {}],
+        ['decide_review', { reviewId: 'x', decision: 'approve' }],
+        ['publish_video', { assetId: videoAssetId, caption: 'c' }],
+      ] as const) {
+        const reply = await call(name, args);
+        expect(reply.isError, name).toBe(true);
+      }
+      const reply = await call('publish_video', { assetId: videoAssetId, caption: 'c' }, reviewer);
+      expect(reply.isError).toBe(true);
+    });
+
+    it('lists the review of the finished video', async () => {
+      const reply = await call('list_reviews', {}, reviewer);
+      expect(reply.isError, reply.text).toBe(false);
+      const review = (reply.data['reviews'] as Array<Record<string, string>>).find(
+        (r) => r['assetId'] === videoAssetId,
+      );
+      expect(review).toMatchObject({ stage: 'composite', status: 'pending' });
+      reviewId = review!['reviewId']!;
+    });
+
+    it('does not publish a video whose review is pending', async () => {
+      const reply = await call('publish_video', { assetId: videoAssetId, caption: 'c' }, publisher);
+      expect(reply.isError).toBe(true);
+      expect(reply.text).toContain('unresolved review');
+    });
+
+    it('asks for the reason of a rejection', async () => {
+      const reply = await call('decide_review', { reviewId, decision: 'reject' }, reviewer);
+      expect(reply.isError).toBe(true);
+      expect(reply.text).toContain('note');
+    });
+
+    it('approves the review, and then the video can be published', async () => {
+      const approved = await call(
+        'decide_review',
+        { reviewId, decision: 'approve', note: 'Looks right.' },
+        reviewer,
+      );
+      expect(approved.data).toMatchObject({ assetId: videoAssetId, status: 'approved' });
+
+      const published = await call(
+        'publish_video',
+        { assetId: videoAssetId, caption: 'A walk a day', hashtags: ['#walking'] },
+        publisher,
+      );
+      expect(published.isError, published.text).toBe(false);
+      expect(published.data).toMatchObject({ status: 'publishing' });
+
+      // Publishing again uses the account that the first call created.
+      const again = await call(
+        'publish_video',
+        { assetId: videoAssetId, caption: 'Again' },
+        publisher,
+      );
+      expect(again.isError, again.text).toBe(false);
+      const persona = (await api('GET', '/personas')) as {
+        items: Array<{ id: string; handle: string }>;
+      };
+      const mara = persona.items.find((p) => p.handle === 'mara')!;
+      const accounts = (await api('GET', `/publishing-accounts?personaId=${mara.id}`)) as {
+        items: unknown[];
+      };
+      expect(accounts.items).toHaveLength(1);
+    });
+
+    it('rejects a review with its reason', async () => {
+      const imported = await call('import_script', scriptFor('mara'));
+      const started = await call('start_video', { scriptId: imported.data['scriptId'] });
+      const pipelineRunId = started.data['pipelineRunId'] as string;
+      await waitUntilDone(pipelineRunId);
+      const videos = await call('list_assets', { pipelineRunId, type: 'video' });
+      const assetId = (videos.data['assets'] as Array<{ id: string }>)[0]!.id;
+      const reviews = await call('list_reviews', {}, reviewer);
+      const review = (reviews.data['reviews'] as Array<Record<string, string>>).find(
+        (r) => r['assetId'] === assetId,
+      )!;
+
+      const rejected = await call(
+        'decide_review',
+        { reviewId: review['reviewId'], decision: 'reject', note: 'The second scene is wrong.' },
+        reviewer,
+      );
+      expect(rejected.data).toMatchObject({ status: 'rejected' });
+
+      const reply = await call('publish_video', { assetId, caption: 'c' }, publisher);
+      expect(reply.isError).toBe(true);
+      const asset = await call('get_asset', { assetId });
+      expect(asset.data).toMatchObject({ status: 'rejected' });
     });
   });
 

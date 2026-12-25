@@ -71,6 +71,8 @@ The [MCP server](../setup/mcp-server.md) reads the same two, and one more:
 | Var | Description |
 |---|---|
 | `SMF_API_URL` | Address of the app the MCP server calls, without `/api/v1`. Default: `http://localhost:3000`. |
+| `SMF_MCP_LEVEL` | How much the tools may do: `create` (default), `review` or `publish`. |
+| `SMF_VOICE_SAMPLES_DIR` | Absolute path of a folder of `.wav` recordings a voice may be cloned from. Not set by default. |
 
 ## Database
 
