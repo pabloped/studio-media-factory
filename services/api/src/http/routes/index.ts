@@ -579,6 +579,7 @@ export async function registerAllRoutes(
       };
       if (sh.transitionIn !== undefined) out.transitionIn = sh.transitionIn;
       if (sh.dialogText !== undefined) out.dialogText = sh.dialogText;
+      if (sh.motion !== undefined) out.motion = sh.motion;
       return out;
     });
     const structure: Script['structure'] = {

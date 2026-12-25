@@ -44,6 +44,10 @@ First public version, prepared from a private repository.
 - Diagrams in the documentation that failed to render.
 - Shots with motion had the wrong length: three 1-second shots produced a
   75-second video.
+- The camera motion of a shot was dropped when a script was imported, so a
+  video made from a spec file had fades but no pans or zooms.
+- `ideaSummary` is required in a spec, as the API already demanded. The guide
+  called it optional, and `run-from-spec.sh` now names it when it is missing.
 
 ### Removed
 

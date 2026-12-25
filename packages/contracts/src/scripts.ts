@@ -91,7 +91,8 @@ export const importScriptRequest = z
     durationTargetSec: z.number().int().min(5).max(1800),
     /** Idea metadata so the Script has a parent. Synthetic — no LLM. */
     ideaTitle: z.string().min(1),
-    ideaSummary: z.string().min(1).default(''),
+    /** Required: one or two sentences on the idea. */
+    ideaSummary: z.string().min(1),
     ideaThemes: z.array(z.string()).default([]),
     /** The full pre-baked script structure. The operator wrote every
      *  word and every imagePrompt. */

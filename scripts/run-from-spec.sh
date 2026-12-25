@@ -44,9 +44,10 @@ H='content-type: application/json'
 API=http://localhost:3000/api/v1
 
 # Quick sanity on the spec — fields the import endpoint requires.
-jq -e '.personaHandle and .durationTargetSec and .ideaTitle and .structure.hook and .structure.beats and .structure.cta' \
+# The three text fields must not be empty either: the API refuses an empty one.
+jq -e '([.personaHandle, .ideaTitle, .ideaSummary] | all(type == "string" and length > 0)) and .durationTargetSec and .structure.hook and .structure.beats and .structure.cta' \
   "$SPEC" >/dev/null \
-  || { echo "spec missing required fields (personaHandle, durationTargetSec, ideaTitle, structure.hook/beats/cta)" >&2; exit 3; }
+  || { echo "spec missing required fields (personaHandle, durationTargetSec, ideaTitle, ideaSummary, structure.hook/beats/cta)" >&2; exit 3; }
 
 PERSONA_HANDLE=$(jq -r .personaHandle "$SPEC")
 SHOT_COUNT=$(jq -r '.structure.shots | length' "$SPEC")

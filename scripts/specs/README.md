@@ -17,7 +17,7 @@ Run any of them with:
   "personaHandle": "mara",            // persona handle for voice clone
   "durationTargetSec": 180,           // target length. The video ends when the narration or the shots end, whichever comes first
   "ideaTitle": "Title for browse UI", // operator-defined; not used in video
-  "ideaSummary": "...",               // optional; for browse only
+  "ideaSummary": "One or two sentences on the idea.", // required; for browse only
   "ideaThemes": ["tag1", "tag2"],     // optional; for browse only
 
   "structure": {
