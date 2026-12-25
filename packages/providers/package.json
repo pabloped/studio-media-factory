@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@aivg/core": "0.1.0",
-    "@aivg/domain": "0.1.0"
+    "@aivg/domain": "0.1.0",
+    "@anthropic-ai/sdk": "^1.25.0"
   }
 }

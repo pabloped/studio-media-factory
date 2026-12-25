@@ -127,6 +127,19 @@ const envObject = z.object({
   OLLAMA_BASE_URL: z.string().optional(),
   OLLAMA_MODEL: z.string().default('llama3.2:3b'),
   OLLAMA_TIMEOUT_MS: numberFromString.default(120_000),
+
+  // --- Claude API (hosted LLM provider; optional, and each call costs money) ---
+  // Off by default. When on, it is used only where it is named: as
+  // LLM_DEFAULT_VENDOR=anthropic or as the model of the agent. It is never a
+  // silent fallback for a local model.
+  ANTHROPIC_LLM_PROVIDER_ENABLED: booleanFromString.default(false),
+  // Optional: without it the SDK looks for ANTHROPIC_AUTH_TOKEN or a profile
+  // from `ant auth login`.
+  ANTHROPIC_API_KEY: z.string().optional(),
+  ANTHROPIC_MODEL: z.string().default('claude-haiku-5-5'),
+  ANTHROPIC_MAX_TOKENS: numberFromString.default(16_000),
+  ANTHROPIC_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional(),
+  ANTHROPIC_TIMEOUT_MS: numberFromString.default(600_000),
   // --- Wav2Lip (local lipsync provider) ---
   // When enabled, the render-job pipeline enqueues a `lipsync-render`
   // stage between image+voice and composite. The adapter is gated by

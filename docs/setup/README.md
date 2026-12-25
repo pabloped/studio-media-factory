@@ -29,6 +29,7 @@ documents **the manual procedures** an operator runs once.
 
 | Guide | When to use |
 |---|---|
+| [Hosted LLM (Claude API)](hosted-llm-claude.md) | Optional and paid. A stronger model for the agent, or for ideas and scripts. Off by default; the prompts leave your machine. |
 | [Local LLM (Ollama)](local-llm-ollama.md) | Run idea + script generation with a real LLM on the host (default `llama3.2:3b`, ~2 GB). Replaces the mock LLM that returns placeholder text. Single biggest jump in audio coherence. |
 
 ## Lipsync (talking-head)

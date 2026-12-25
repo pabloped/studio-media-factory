@@ -149,6 +149,21 @@ registers `LocalOllamaProvider`. See
 | `OLLAMA_MODEL` | no | Model name in the local cache. Default `llama3.2:3b`. Must be pulled with `./scripts/pull.sh <model>`. |
 | `OLLAMA_TIMEOUT_MS` | no | HTTP timeout for generations. Default 120000. Increase for larger models on CPU. |
 
+### Hosted (Claude API)
+
+Optional, off by default, and the only provider that is not local. It is used
+only where it is named and is never a fallback. See
+[`/docs/setup/hosted-llm-claude.md`](../setup/hosted-llm-claude.md).
+
+| Var | Required | Description |
+|---|---|---|
+| `ANTHROPIC_LLM_PROVIDER_ENABLED` | no | Default false. Registers the Claude API adapter, vendor `anthropic`. |
+| `ANTHROPIC_API_KEY` | no | The API key. Not needed when you signed in with `ant auth login`. |
+| `ANTHROPIC_MODEL` | no | Default `claude-haiku-5-5`, the cheapest current model. |
+| `ANTHROPIC_MAX_TOKENS` | no | Most tokens of one answer. Default 16000. |
+| `ANTHROPIC_EFFORT` | no | `low`, `medium`, `high`, `xhigh` or `max`. Not set: the default of the model. |
+| `ANTHROPIC_TIMEOUT_MS` | no | Timeout of one request. Default 600000. |
+
 ## Image Providers
 
 ### Cloud (illustrative — wire when needed)

@@ -108,3 +108,34 @@ describe('loadConfig: API keys', () => {
     }
   });
 });
+
+describe('loadConfig: the hosted language model', () => {
+  it('is off by default, with the cheapest model as its default', () => {
+    const config = loadConfig(baseEnv);
+    expect(config.ANTHROPIC_LLM_PROVIDER_ENABLED).toBe(false);
+    expect(config.ANTHROPIC_MODEL).toBe('claude-haiku-5-5');
+    expect(config.ANTHROPIC_MAX_TOKENS).toBe(16_000);
+    expect(config.ANTHROPIC_API_KEY).toBeUndefined();
+    expect(config.ANTHROPIC_EFFORT).toBeUndefined();
+  });
+
+  it('reads its settings', () => {
+    const config = loadConfig({
+      ...baseEnv,
+      ANTHROPIC_LLM_PROVIDER_ENABLED: 'true',
+      ANTHROPIC_MODEL: 'claude-opus-5-6',
+      ANTHROPIC_EFFORT: 'low',
+      ANTHROPIC_MAX_TOKENS: '4000',
+    });
+    expect(config).toMatchObject({
+      ANTHROPIC_LLM_PROVIDER_ENABLED: true,
+      ANTHROPIC_MODEL: 'claude-opus-5-6',
+      ANTHROPIC_EFFORT: 'low',
+      ANTHROPIC_MAX_TOKENS: 4_000,
+    });
+  });
+
+  it('refuses an effort that does not exist', () => {
+    expect(() => loadConfig({ ...baseEnv, ANTHROPIC_EFFORT: 'extreme' })).toThrow(ConfigError);
+  });
+});

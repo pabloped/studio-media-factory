@@ -8,6 +8,7 @@ import {
 } from '@aivg/persistence';
 import { PromptRegistry, seedDefaultPrompts } from '@aivg/prompts';
 import {
+  AnthropicLLMProvider,
   CapabilityRegistry,
   FfmpegEditingProvider,
   InMemoryStorageProvider,
@@ -230,6 +231,22 @@ function registerProviders(
         baseUrl: config.OLLAMA_BASE_URL,
         defaultModel: config.OLLAMA_MODEL,
         timeoutMs: config.OLLAMA_TIMEOUT_MS,
+        logger,
+      }),
+    );
+  }
+
+  // The hosted model is registered only when it is turned on, and it is not
+  // part of the fallback chain: a failing local model never moves work to a
+  // paid one by itself.
+  if (config.ANTHROPIC_LLM_PROVIDER_ENABLED) {
+    registry.register(
+      new AnthropicLLMProvider({
+        ...(config.ANTHROPIC_API_KEY !== undefined && { apiKey: config.ANTHROPIC_API_KEY }),
+        defaultModel: config.ANTHROPIC_MODEL,
+        maxTokens: config.ANTHROPIC_MAX_TOKENS,
+        ...(config.ANTHROPIC_EFFORT !== undefined && { effort: config.ANTHROPIC_EFFORT }),
+        timeoutMs: config.ANTHROPIC_TIMEOUT_MS,
         logger,
       }),
     );

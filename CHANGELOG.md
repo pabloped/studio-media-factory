@@ -28,6 +28,9 @@ First public version, prepared from a private repository.
   standard input and output.
 - Tool calling in the language model interface: a `chat` call in which the
   model may ask for tools. The Ollama adapter implements it through `/api/chat`.
+- An optional hosted language model, the Claude API through its official SDK,
+  with tool calling and the cost of each call recorded. It is off by default,
+  used only where it is named, and never a fallback for a local model.
 - License (Apache-2.0), `NOTICE` and a new README.
 - A container for the application, in `infra/app`, with ffmpeg included, the port
   on loopback only, no Linux capabilities and no root. Not tested yet. It replaces

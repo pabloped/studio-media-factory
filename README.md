@@ -35,7 +35,7 @@ Every model runs on your own computer: SDXL for images, XTTS-v2 for the voice, a
 
 It is built for modest hardware. The whole workflow was developed on a laptop with **8 GB of VRAM**, and by default only image generation uses the GPU.
 
-**Local is the starting point, not the limit.** Each capability, such as images, voice or script, sits behind its own interface, with routing, fallbacks and spending caps already in place. A stage can move to a bigger GPU, a rented one or a hosted API by adding an adapter for it, and the rest of the workflow stays the same. See [Provider routing](#provider-routing).
+**Local is the starting point, not the limit.** Each capability, such as images, voice or script, sits behind its own interface, with routing, fallbacks and spending caps already in place. A stage can move to a bigger GPU, a rented one or a hosted API by adding an adapter for it, and the rest of the workflow stays the same. One such adapter ships as an example: an optional [hosted language model](docs/setup/hosted-llm-claude.md), off by default. See [Provider routing](#provider-routing).
 
 ## Reproduce the demo
 
@@ -637,7 +637,7 @@ flowchart LR
     P2 -- ok --> D
 ```
 
-Today every real provider is local and records a cost of zero. The routing, the caps and the cost records are in place for when you connect a paid service; no paid provider ships with the project. The shell scripts call the HTTP API.
+Every provider that is on by default is local and records a cost of zero. One paid provider ships with the project, off by default: a [hosted language model](docs/setup/hosted-llm-claude.md), which records what each call cost. It is used only where you name it and is never a fallback for a local model. The shell scripts call the HTTP API.
 
 #### What the app records
 
