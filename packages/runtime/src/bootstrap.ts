@@ -39,6 +39,7 @@ import {
   CircuitBreakerRegistry,
   Router,
 } from '@aivg/routing';
+import { explainDatabaseError } from './database-error.js';
 import type { Runtime } from './runtime.js';
 
 export interface BootstrapOptions {
@@ -55,7 +56,12 @@ export interface BootstrapOptions {
 export async function bootstrapRuntime(options: BootstrapOptions): Promise<Runtime> {
   const { config, logger } = options;
   const persistence = openPersistence(config, logger);
-  await seedDefaultTenant(persistence, logger);
+  // This is the first query, so it is where a stopped Postgres shows up.
+  try {
+    await seedDefaultTenant(persistence, logger);
+  } catch (error: unknown) {
+    throw explainDatabaseError(error, config.DATABASE_URL);
+  }
   await seedDefaultPrompts(persistence.promptTemplates, persistence.promptVersions);
 
   const registry = new CapabilityRegistry();

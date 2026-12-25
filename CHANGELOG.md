@@ -33,6 +33,9 @@ First public version, prepared from a private repository.
 - Node.js 22 or later is required. CI and the Docker images use Node.js 24.
 - The API listens on `127.0.0.1` by default instead of on every network
   interface. Set `HOST` to change it. The app container sets its own value.
+- When Postgres cannot be reached at startup, the app stops with a message that
+  names the address and the command to start the database, instead of a raw
+  network error.
 - Scripts and their messages are in English, and `create-persona.sh` expects an
   English voice sample by default. Set `LANG_CODE` for another language.
 

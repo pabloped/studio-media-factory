@@ -1,4 +1,5 @@
 import { ConfigError, createLogger, loadConfig } from '@aivg/core';
+import { DatabaseUnavailableError } from '@aivg/runtime';
 import { registerAllWorkers } from '@aivg/worker';
 import { buildApp } from './app.js';
 
@@ -16,7 +17,18 @@ async function bootstrap(): Promise<void> {
   }
 
   const logger = createLogger({ service: 'api', level: config.LOG_LEVEL });
-  const { app, runtime } = await buildApp({ config, logger });
+  let built: Awaited<ReturnType<typeof buildApp>>;
+  try {
+    built = await buildApp({ config, logger });
+  } catch (error: unknown) {
+    if (error instanceof DatabaseUnavailableError) {
+      // eslint-disable-next-line no-console
+      console.error(error.message);
+      process.exit(1);
+    }
+    throw error;
+  }
+  const { app, runtime } = built;
   const port = config.PORT ?? 3000;
   const host = config.HOST;
 

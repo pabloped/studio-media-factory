@@ -122,6 +122,17 @@ cat packages/persistence/src/postgres/migrations/0001_<name>.sql
 
 ## Troubleshooting
 
+**`Cannot connect to Postgres at localhost:5433`** — the app could not
+reach the database when it started, and it stops with this message. Start
+Postgres and start the app again:
+
+```bash
+infra/postgres/scripts/start.sh
+```
+
+If Docker has only just started, give the container a few seconds. The
+address in the message comes from `DATABASE_URL` in `.env`.
+
 **`password authentication failed for user "aivg"`** — the password in
 `DATABASE_URL` doesn't match the one Postgres was initialized with. The
 password is set on FIRST start from `POSTGRES_PASSWORD` and burned into
