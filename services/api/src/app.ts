@@ -1,11 +1,12 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { AppConfig, Logger } from '@aivg/core';
-import { toProblemDetail, withLogContext } from '@aivg/core';
+import { withLogContext } from '@aivg/core';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { inProcessFetch } from './agent/in-process-fetch.js';
 import { AgentService } from './agent/service.js';
 import { makeAuthMiddleware, requireAuth } from './auth/middleware.js';
 import { composeDependencies, type AppDependencies } from './composition.js';
+import { toApiProblem } from './http/problem.js';
 import { registerAgentRoutes } from './http/routes/agent.js';
 import { registerHealthRoutes } from './http/routes/health.js';
 import { registerAllRoutes } from './http/routes/index.js';
@@ -146,7 +147,7 @@ export async function buildApp(
           code: 'Forbidden',
         });
     }
-    const problem = toProblemDetail(error);
+    const problem = toApiProblem(error);
     runtime.logger.warn(
       {
         correlationId: request.correlationId,

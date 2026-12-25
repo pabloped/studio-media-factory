@@ -166,8 +166,28 @@ function toApiError(status: number, body: unknown): ApiError {
 
 function readDetail(body: unknown): string | undefined {
   if (typeof body !== 'object' || body === null) return undefined;
-  const { detail, message } = body as { detail?: unknown; message?: unknown };
-  if (typeof detail === 'string' && detail !== '') return detail;
-  if (typeof message === 'string' && message !== '') return message;
-  return undefined;
+  const { detail, message, issues } = body as {
+    detail?: unknown;
+    message?: unknown;
+    issues?: unknown;
+  };
+  const text =
+    typeof detail === 'string' && detail !== ''
+      ? detail
+      : typeof message === 'string' && message !== ''
+        ? message
+        : undefined;
+  if (text === undefined) return undefined;
+  // A request the app refused names the fields that are wrong.
+  const fields = Array.isArray(issues)
+    ? issues
+        .filter(
+          (issue): issue is { path: string; message: string } =>
+            typeof issue === 'object' &&
+            issue !== null &&
+            typeof (issue as { message?: unknown }).message === 'string',
+        )
+        .map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message))
+    : [];
+  return fields.length > 0 ? `${text} (${fields.join('; ')})` : text;
 }

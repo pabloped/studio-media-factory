@@ -71,6 +71,8 @@ First public version, prepared from a private repository.
   75-second video.
 - The camera motion of a shot was dropped when a script was imported, so a
   video made from a spec file had fades but no pans or zooms.
+- A request with an invalid body got a 500 from seven routes. Every route now
+  answers 400, and the answer names each field that is wrong.
 - `ideaSummary` is required in a spec, as the API already demanded. The guide
   called it optional, and `run-from-spec.sh` now names it when it is missing.
 
