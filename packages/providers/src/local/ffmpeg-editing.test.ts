@@ -126,6 +126,105 @@ describe.skipIf(!hasFfmpeg)('FfmpegEditingProvider, with the real ffmpeg', () =>
   }
 });
 
+describe.skipIf(!hasFfmpeg)('FfmpegEditingProvider: the length it reports', () => {
+  let dir: string;
+  let provider: FfmpegEditingProvider;
+  const image = (color: string): string => {
+    const path = join(dir, `${color}.png`);
+    spawnSync('ffmpeg', [
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      `color=${color}:s=320x180`,
+      '-frames:v',
+      '1',
+      path,
+    ]);
+    return path;
+  };
+  const sound = (seconds: number): string => {
+    const path = join(dir, `voice-${seconds}.wav`);
+    spawnSync('ffmpeg', [
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      `sine=frequency=440:duration=${seconds}`,
+      path,
+    ]);
+    return path;
+  };
+  const realMs = (storagePath: string): number => {
+    const probe = spawnSync(
+      'ffprobe',
+      [
+        '-v',
+        'error',
+        '-show_entries',
+        'format=duration',
+        '-of',
+        'csv=p=0',
+        storagePath.replace('file://', ''),
+      ],
+      { encoding: 'utf8' },
+    );
+    return Math.round(Number(probe.stdout.trim()) * 1000);
+  };
+
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'smf-ffmpeg-len-'));
+    provider = new FfmpegEditingProvider({
+      workingDir: dir,
+      videoCodec: 'libx264',
+      preset: 'ultrafast',
+    });
+  });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('is the length of the file, not of the scenes, when the narration ends first', async () => {
+    // Three scenes of 4 seconds and 3 seconds of sound: the video ends with
+    // the sound. The app used to store 12 seconds for it.
+    const result = await provider.composite({
+      timeline: {
+        width: 180,
+        height: 320,
+        fps: 30,
+        overlays: [],
+        audioTracks: [{ sourcePath: sound(3), volume: 1 }],
+        clips: ['red', 'green', 'blue'].map((color, i) => ({
+          sourcePath: image(color),
+          type: 'image' as const,
+          startMs: i * 4000,
+          endMs: (i + 1) * 4000,
+          transitionIn: 'cut' as const,
+        })),
+      },
+      context: { tenantId: 't_test', pipelineRunId: 'r_short_sound' },
+    });
+    expect(result.data.durationMs).toBe(realMs(result.data.storagePath));
+    expect(result.data.durationMs).toBeLessThan(6000);
+    expect(result.data.durationMs).toBeGreaterThan(2500);
+  }, 60_000);
+
+  it('is the length of the file for a video of one image, which has none in its timeline', async () => {
+    // One image with its sound: the timeline says 8 seconds whatever the sound is.
+    const result = await provider.composite({
+      timeline: {
+        width: 180,
+        height: 320,
+        fps: 30,
+        overlays: [],
+        audioTracks: [{ sourcePath: sound(2), volume: 1 }],
+        clips: [{ sourcePath: image('red'), type: 'image', startMs: 0, endMs: 8000 }],
+      },
+      context: { tenantId: 't_test', pipelineRunId: 'r_one_image' },
+    });
+    expect(result.data.durationMs).toBe(realMs(result.data.storagePath));
+    expect(result.data.durationMs).toBeLessThan(4000);
+  }, 60_000);
+});
+
 describe('FfmpegEditingProvider', () => {
   it('gives every clip the same frame rate and timebase before it joins them', () => {
     const provider = new FfmpegEditingProvider({ workingDir: tmpdir() });

@@ -10,6 +10,7 @@ import type {
   TimelineClip,
 } from '../capabilities/editing.js';
 import { FADE_TRANSITION_MS } from '../capabilities/editing.js';
+import { ffprobeFor, probeDurationSec } from './ffprobe.js';
 
 export interface FfmpegEditingProviderOptions {
   binary?: string;
@@ -167,7 +168,13 @@ export class FfmpegEditingProvider implements EditingProvider {
         : new TransientError('ffmpeg failed');
     }
 
-    return this.result(outputPath, startedAt, durationOf(input.timeline));
+    // The length of the file, as it came out. The video ends with the
+    // narration, so it is often shorter than its scenes add up to, and a
+    // video of one image has no length in its timeline at all. The planned
+    // length stands in when ffprobe is not there to measure.
+    const realSec = await probeDurationSec(outputPath, ffprobeFor(this.binary));
+    const durationMs = realSec !== null ? Math.round(realSec * 1000) : durationOf(input.timeline);
+    return this.result(outputPath, startedAt, durationMs);
   }
 
   /**

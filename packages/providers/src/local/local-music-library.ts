@@ -1,8 +1,8 @@
-import { spawn } from 'node:child_process';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { ValidationError, type Logger } from '@aivg/core';
 import type { ProviderCapabilities, ProviderHealth, ProviderResult } from '../common.js';
+import { probeDurationSec } from './ffprobe.js';
 import type {
   MusicProvider,
   PickMusicInput,
@@ -238,36 +238,6 @@ function tagsFromFilename(name: string): string[] {
     .replace(/\.[^.]+$/, '')        // strip extension
     .split(/[-_.\s]+/)
     .filter((t) => t.length > 1 && !/^\d+$/.test(t) && !stop.has(t));
-}
-
-/**
- * ffprobe the audio file for its real duration in seconds. Best-effort:
- * if ffprobe is missing or fails, returns null and the caller falls
- * back to a default (e.g. 60 s).
- */
-async function probeDurationSec(audioPath: string): Promise<number | null> {
-  return new Promise((resolve) => {
-    const proc = spawn(
-      'ffprobe',
-      [
-        '-v', 'error',
-        '-show_entries', 'format=duration',
-        '-of', 'default=noprint_wrappers=1:nokey=1',
-        audioPath,
-      ],
-      { stdio: ['ignore', 'pipe', 'ignore'] },
-    );
-    let out = '';
-    proc.stdout.on('data', (d: Buffer) => {
-      out += d.toString();
-    });
-    proc.on('error', () => resolve(null));
-    proc.on('close', (code) => {
-      if (code !== 0) return resolve(null);
-      const n = parseFloat(out.trim());
-      resolve(Number.isFinite(n) ? n : null);
-    });
-  });
 }
 
 function tokenize(s: string): Set<string> {
