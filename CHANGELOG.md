@@ -112,6 +112,10 @@ First public version, prepared from a private repository.
   could not be run again for it. It now sends absolute paths, stops at the
   step that fails with the reason the app gives, and completes a persona that
   already exists. It also showed 0 photos saved when they had been saved.
+- Two scripts printed the API key inside a command to copy:
+  `generate-video.sh`, when the persona has no voice, and `run-batch.sh`.
+  The messages name `./scripts/api-key.sh` instead, and
+  `npm run check:scripts` fails when a script prints a key.
 - Shots with motion had the wrong length: three 1-second shots produced a
   75-second video.
 - The camera motion of a shot was dropped when a script was imported, so a

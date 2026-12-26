@@ -41,10 +41,8 @@ echo "    PID=$PID"
 VOICE_HTTP=$(curl -s -o /dev/null -w '%{http_code}' -H "$T" "$API/personas/$PID/voice-profile")
 if [ "$VOICE_HTTP" != "200" ]; then
   echo "Persona '$HANDLE' has no voice, and a video needs one."
-  echo "Create the persona with ./scripts/create-persona.sh, or add a voice to this one:"
-  echo "  curl -X POST -H '$T' -H '$H' \\"
-  echo "    $API/personas/$PID/voice-profile-from-path \\"
-  echo "    -d '{\"path\":\"/absolute/path/to/voice.wav\",\"language\":\"en\"}'"
+  echo "Add it with the script that creates a persona. It completes one that already exists:"
+  echo "  ./scripts/create-persona.sh $HANDLE \"<displayName>\" <face.jpg> <voice.wav>"
   exit 1
 fi
 

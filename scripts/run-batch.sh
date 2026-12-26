@@ -178,7 +178,7 @@ done
 if [ "$pending" -gt 0 ]; then
   echo ""
   echo "$pending not ready yet. Images are made in the background. Check a run again with:"
-  echo "  curl -s -H '$T' $API/render-jobs/<run id>"
+  echo "  curl -s -H \"Authorization: Bearer \$(./scripts/api-key.sh)\" $API/render-jobs/<run id>"
 fi
 
 echo ""
