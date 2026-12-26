@@ -66,6 +66,19 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 
+# An older Node.js stops with a syntax error that says nothing, so check the
+# version first. A client starts this script with a PATH of its own: with nvm
+# that is often the Node.js of the system and not the one of your terminal.
+NODE_VERSION="$(node --version 2>/dev/null || true)"
+NODE_MAJOR="${NODE_VERSION#v}"
+NODE_MAJOR="${NODE_MAJOR%%.*}"
+if ! [[ "$NODE_MAJOR" =~ ^[0-9]+$ ]] || [ "$NODE_MAJOR" -lt 20 ]; then
+  echo "The MCP server needs Node.js 20 or later. Found ${NODE_VERSION:-an unknown version} at $(command -v node)." >&2
+  echo "The client starts this script with its own PATH, which may not be the one of your terminal." >&2
+  echo "Put the folder of a newer Node.js first on that PATH. See \"Connect a client\" in docs/setup/mcp-server.md." >&2
+  exit 1
+fi
+
 unset API_KEY_ADMIN
 
 if [ "$TRANSPORT" = "http" ]; then

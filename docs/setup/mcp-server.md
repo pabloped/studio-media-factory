@@ -55,22 +55,34 @@ client; its documentation says where.
 }
 ```
 
+The script needs Node.js 20 or later, and it finds `node` on the `PATH` the
+client gives it. That is not always the `PATH` of your terminal: a version
+manager such as nvm sets its own only in a terminal, so the client may find
+an older Node.js of the system. The script checks the version and says so.
+When that happens, give the client the folder of your Node.js. Find it with
+`dirname "$(command -v node)"` in a terminal where `node --version` is right.
+
 When the client runs on Windows and the repository is inside WSL, the command
-is `wsl.exe` and the script is its argument:
+is `wsl.exe` and the script is its argument. `env` sets the `PATH` first:
 
 ```json
 {
   "mcpServers": {
     "studio-media-factory": {
       "command": "wsl.exe",
-      "args": ["-e", "/home/you/studio-media-factory/scripts/mcp-server.sh"]
+      "args": [
+        "-e",
+        "env",
+        "PATH=/home/you/.nvm/versions/node/v22.24.0/bin:/usr/bin:/bin",
+        "/home/you/studio-media-factory/scripts/mcp-server.sh"
+      ]
     }
   }
 }
 ```
 
-The script needs `node` on the `PATH` of the client. Node.js 18 or later is
-enough for the server.
+Leave the `env` and `PATH=…` lines out when the Node.js of the system is 20
+or later.
 
 To check the server without a client:
 
@@ -318,6 +330,10 @@ the server.
 **Over HTTP, the server says the port is already in use.** Another program
 listens on it, or the server is already running. Choose another port:
 `SMF_MCP_PORT=3400 ./scripts/mcp-server.sh --http`.
+
+**The script says it needs Node.js 20 or later.** The client found an older
+Node.js than your terminal does. Give it the right folder on its `PATH`, as
+in [Connect a client](#connect-a-client).
 
 **A tool answers "The app is not running".** Start the app with
 `npm run dev:all`. The server does not need a restart.

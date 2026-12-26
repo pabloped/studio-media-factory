@@ -64,6 +64,11 @@ NODE_LOG="$WORK/node.log"
 mkdir -p "$BIN"
 cat >"$BIN/node" <<'STUB'
 #!/usr/bin/env bash
+# The launcher asks for the version before it starts the server.
+if [ "${1:-}" = "--version" ]; then
+  printf '%s\n' "${STUB_NODE_VERSION-v22.0.0}"
+  exit 0
+fi
 {
   printf 'args=%s\n' "$*"
   printf 'SMF_API_KEY=%s\n' "${SMF_API_KEY:-}"
@@ -141,6 +146,27 @@ ERR="$(cat "$WORK/err")"
 assert_contains "says what is missing" "$ERR" "not built"
 assert_contains "says how to build it" "$ERR" "npm run build"
 assert_not_contains "does not print the key" "$ERR" "$OPERATOR"
+
+echo "mcp-server.sh stops when Node.js is too old"
+
+for OLD in v12.22.9 v18.19.1 v19.9.0 "" "not-a-version"; do
+  launch STUB_NODE_VERSION="$OLD"
+  assert_eq "exit code for '$OLD'" "1" "$?"
+  assert_eq "does not start the server with '$OLD'" "no" "$([ -f "$NODE_LOG" ] && echo yes || echo no)"
+  assert_eq "writes nothing on standard output with '$OLD'" "" "$(cat "$WORK/out")"
+done
+launch STUB_NODE_VERSION="v12.22.9"
+ERR="$(cat "$WORK/err")"
+assert_contains "says which version is needed" "$ERR" "Node.js 20 or later"
+assert_contains "says which version it found" "$ERR" "v12.22.9"
+assert_contains "says where it found it" "$ERR" "$BIN/node"
+assert_contains "points to the guide" "$ERR" "docs/setup/mcp-server.md"
+assert_not_contains "does not print the key" "$ERR" "$OPERATOR"
+
+for NEW in v20.0.0 v22.24.0 v24.1.0; do
+  launch STUB_NODE_VERSION="$NEW"
+  assert_eq "starts with $NEW" "0" "$?"
+done
 
 echo "mcp-server.sh --http starts the server on HTTP, with a key of its own"
 
