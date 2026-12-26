@@ -11,7 +11,7 @@ import type { LLMProvider } from '@aivg/providers';
 import type { Runtime } from '@aivg/runtime';
 import { z } from 'zod';
 import { registerStageWorker, type BaseJobPayload } from './_helpers.js';
-import { narrationBudget } from './_narration-timing.js';
+import { MAX_BEATS_LONG, MAX_BEATS_SHORT, narrationBudget } from './_narration-timing.js';
 
 interface ScriptJob extends BaseJobPayload {
   tenantId: TenantId;
@@ -98,9 +98,13 @@ export function registerScriptWorker(runtime: Runtime): void {
         durationTargetSec: payload.durationTargetSec,
         tone: 'casual',
         language,
-        // The long-form prompt is told how much text fits in the length that
-        // was asked for, as a number of beats and of words.
-        ...(format === 'long_form' && { shotCount, ...narrationBudget(payload.durationTargetSec) }),
+        // The prompt is told how much text fits in the length that was asked
+        // for, as a number of beats and of words.
+        ...narrationBudget(
+          payload.durationTargetSec,
+          format === 'long_form' ? MAX_BEATS_LONG : MAX_BEATS_SHORT,
+        ),
+        ...(format === 'long_form' && { shotCount }),
       },
       { tenantId: persona.tenantId },
     );
@@ -198,7 +202,7 @@ function parseShortForm(raw: string, language: string): ShortFormResult {
     .filter((b): b is string => typeof b === 'string' && b.length > 0)
     .map(clean)
     .filter((b) => b.length > 0)
-    .slice(0, 5);
+    .slice(0, MAX_BEATS_SHORT);
 
   if (beats.length === 0) {
     throw new ValidationError(
@@ -236,7 +240,7 @@ function parseLongForm(
     .filter((b): b is string => typeof b === 'string' && b.length > 0)
     .map(clean)
     .filter((b) => b.length > 0)
-    .slice(0, 25);
+    .slice(0, MAX_BEATS_LONG);
 
   if (beats.length === 0) {
     throw new ValidationError(

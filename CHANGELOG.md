@@ -99,6 +99,9 @@ First public version, prepared from a private repository.
   proportion when the narration is longer, and shortened when the last shot
   would not have appeared. The prompt of the long script is also told how
   many beats and words fit in the length asked for.
+- The prompt of the short script counted 180 words a minute, and the voice
+  reads 140: a video asked for at 30 seconds had 41 of narration. It is
+  given the same budget of beats and words as the long one.
 - Shots with motion had the wrong length: three 1-second shots produced a
   75-second video.
 - The camera motion of a shot was dropped when a script was imported, so a

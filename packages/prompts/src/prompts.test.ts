@@ -206,6 +206,32 @@ describe('seedDefaultPrompts', () => {
     expect(result.rendered).toContain('Make a video.');
     expect(result.systemPrompt).toContain('production agent');
   });
+  it('tells the short script how much text fits in the video', async () => {
+    const { templates, versions } = stores();
+    await seedDefaultPrompts(templates, versions);
+    const short = (await templates.findByName(null, 'scripts.generate'))!;
+    const active = (await versions.findActive(short.id))!;
+    const variables: Record<string, unknown> = {
+      idea: { title: 'Small models', summary: 'Why they matter.' },
+      durationTargetSec: 30,
+      beatCount: 3,
+      wordsPerBeat: 15,
+      wordBudget: 70,
+      tone: 'casual',
+      language: 'en',
+    };
+    const result = renderPrompt(active, variables);
+    expect(result.rendered).toContain('exactly 3 beats');
+    expect(result.rendered).toContain('about 70 words');
+    expect(result.rendered).not.toContain('{{');
+    // The rule of thumb it replaces counted 180 words a minute.
+    expect(result.systemPrompt).not.toContain('15 words per 5 seconds');
+    expect(result.systemPrompt).toContain('140 words a minute');
+
+    delete variables['beatCount'];
+    expect(() => renderPrompt(active, variables)).toThrow(ValidationError);
+  });
+
   it('tells the long-form script how much text fits in the video', async () => {
     const { templates, versions } = stores();
     await seedDefaultPrompts(templates, versions);

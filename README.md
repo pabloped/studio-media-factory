@@ -564,6 +564,8 @@ For a batch, put one topic per line in `data/themes.txt` and run `./scripts/batc
 
 A video takes several minutes. The voice is the slowest step, because XTTS runs on the CPU by default: in one test it needed about 4.5 minutes for 40 seconds of narration. While a script waits on the voice, `infra/xtts/scripts/logs.sh` shows the progress.
 
+The narration decides how long a video is. The script asks the local model for the amount of text that fits in the seconds you gave, and a small model keeps to it only roughly: a video of 30 seconds can come out at 27 or at 40.
+
 **3. Find the result.** Each script prints the path of the MP4. It looks in the folder you set as `LOCAL_ASSET_STORAGE_PATH` in `.env`; you do not need to export the variable in the terminal. Check the narration, the face and the caption timing yourself.
 
 While they run, the scripts that start from a topic print the idea and the script the model wrote (hook, beats and call to action). Every script prints the script id as `SID=…`. To read the script again later:

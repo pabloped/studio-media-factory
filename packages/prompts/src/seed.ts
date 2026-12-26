@@ -88,23 +88,27 @@ const SEEDS: SeedSpec[] = [
       'Output ONLY a JSON object with exactly these keys: { "hook": string, "beats": string[], "cta": string }. ' +
       'No markdown, no extra keys, no labels, no numbering. ' +
       'Each value must be plain prose in the requested language — never include words like "Beat", "Hook", "CTA", or numeric prefixes like "1." inside the strings, since the TTS will read them out loud. ' +
-      'Keep total spoken runtime close to the target duration (rough rule: ~15 words per 5 seconds).',
+      'The length of the narration decides the length of the video: the narrator reads about 140 words a minute, so every extra sentence makes the video longer than the target. Keep to the number of beats and words you are given.',
     userTemplate:
       'Language for the spoken text: {{language}}\n' +
       'Idea: {{idea.title}} — {{idea.summary}}\n' +
       'Duration target: {{durationTargetSec}}s\n' +
       'Voice tone: {{tone}}\n\n' +
-      'Write the hook (1 sentence, attention-grabbing), 3-5 beats (one sentence each, prose only), and a CTA (1 short sentence). ' +
+      'Write the hook (1 sentence, attention-grabbing, 15 words at most), exactly {{beatCount}} beats (prose only, about {{wordsPerBeat}} words each), and a CTA (1 short sentence, 10 words at most). ' +
+      'The whole narration (hook + beats + cta) must have about {{wordBudget}} words, which is what fits in {{durationTargetSec}} seconds. Do not write more. ' +
       'All strings MUST be in {{language}}.',
     variableSchema: {
       type: 'object',
       properties: {
         idea: { type: 'object' },
         durationTargetSec: { type: 'number' },
+        beatCount: { type: 'number' },
+        wordsPerBeat: { type: 'number' },
+        wordBudget: { type: 'number' },
         tone: { type: 'string' },
         language: { type: 'string' },
       },
-      required: ['idea', 'durationTargetSec', 'language'],
+      required: ['idea', 'durationTargetSec', 'beatCount', 'wordsPerBeat', 'wordBudget', 'language'],
     },
   },
   {

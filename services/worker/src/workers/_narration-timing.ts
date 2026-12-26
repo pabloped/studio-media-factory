@@ -19,8 +19,10 @@ const HOOK_AND_CTA_WORDS = 25;
 /** A beat of this many words is one sentence that reads well aloud. */
 const WORDS_PER_BEAT = 18;
 const MIN_BEATS = 3;
-/** The script worker keeps at most this many beats. */
-const MAX_BEATS = 25;
+/** The script worker keeps at most this many beats of a short script. */
+export const MAX_BEATS_SHORT = 5;
+/** And at most this many of a long one. */
+export const MAX_BEATS_LONG = 25;
 
 export interface NarrationBudget {
   /** Words of the whole narration: hook, beats and closing sentence. */
@@ -34,12 +36,13 @@ export interface NarrationBudget {
  *
  * A model that is asked for "a script of 60 seconds" does not count words.
  * It is told the number of beats and the words in each one instead, which
- * are figures it can follow.
+ * are figures it can follow. `maxBeats` is how many beats the script worker
+ * keeps: past that, each beat gets longer.
  */
-export function narrationBudget(durationSec: number): NarrationBudget {
+export function narrationBudget(durationSec: number, maxBeats: number): NarrationBudget {
   const wordBudget = Math.max(40, Math.round((durationSec * NARRATION_WORDS_PER_SEC) / 5) * 5);
   const forBeats = Math.max(MIN_BEATS * 5, wordBudget - HOOK_AND_CTA_WORDS);
-  const beatCount = Math.max(MIN_BEATS, Math.min(MAX_BEATS, Math.round(forBeats / WORDS_PER_BEAT)));
+  const beatCount = Math.max(MIN_BEATS, Math.min(maxBeats, Math.round(forBeats / WORDS_PER_BEAT)));
   const wordsPerBeat = Math.max(5, Math.round(forBeats / beatCount));
   return { wordBudget, beatCount, wordsPerBeat };
 }

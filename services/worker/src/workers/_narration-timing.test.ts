@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { fitScenesToNarration, narrationBudget } from './_narration-timing.js';
+import {
+  fitScenesToNarration,
+  MAX_BEATS_LONG,
+  MAX_BEATS_SHORT,
+  narrationBudget,
+} from './_narration-timing.js';
 
 const FADE = 500;
 const cut = (durationMs: number) => ({ durationMs, fadeIn: false });
@@ -8,7 +13,7 @@ const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
 describe('narrationBudget', () => {
   it('gives a minute about 140 words, as the voice reads them', () => {
-    const budget = narrationBudget(60);
+    const budget = narrationBudget(60, MAX_BEATS_LONG);
     expect(budget.wordBudget).toBe(140);
     // Hook and closing sentence take about 25 words, the beats the rest.
     expect(budget.beatCount * budget.wordsPerBeat).toBeGreaterThanOrEqual(105);
@@ -16,19 +21,35 @@ describe('narrationBudget', () => {
   });
 
   it('asks for more beats when the video is longer', () => {
-    expect(narrationBudget(180).beatCount).toBeGreaterThan(narrationBudget(60).beatCount);
-    expect(narrationBudget(180).wordBudget).toBe(420);
+    expect(narrationBudget(180, MAX_BEATS_LONG).beatCount).toBeGreaterThan(
+      narrationBudget(60, MAX_BEATS_LONG).beatCount,
+    );
+    expect(narrationBudget(180, MAX_BEATS_LONG).wordBudget).toBe(420);
   });
 
   it('never asks for more beats than the script worker keeps', () => {
-    const budget = narrationBudget(1800);
+    const budget = narrationBudget(1800, MAX_BEATS_LONG);
     expect(budget.beatCount).toBe(25);
     // The text still has to fill the time: each beat gets longer.
     expect(budget.beatCount * budget.wordsPerBeat).toBeGreaterThan(4000);
   });
 
+  it('gives a short video of 30 seconds about 70 words in three beats', () => {
+    // The old rule of thumb, 15 words every 5 seconds, gave 90 words: 39 seconds.
+    const budget = narrationBudget(30, MAX_BEATS_SHORT);
+    expect(budget.wordBudget).toBe(70);
+    expect(budget.beatCount).toBe(3);
+    expect(budget.wordsPerBeat).toBe(15);
+  });
+
+  it('keeps a short script to five beats, and makes them longer instead', () => {
+    const budget = narrationBudget(90, MAX_BEATS_SHORT);
+    expect(budget.beatCount).toBe(5);
+    expect(budget.beatCount * budget.wordsPerBeat).toBeGreaterThan(170);
+  });
+
   it('still gives a very short video a hook, three beats and an ending', () => {
-    const budget = narrationBudget(5);
+    const budget = narrationBudget(5, MAX_BEATS_LONG);
     expect(budget.beatCount).toBe(3);
     expect(budget.wordsPerBeat).toBeGreaterThanOrEqual(5);
   });
