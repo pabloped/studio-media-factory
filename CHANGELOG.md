@@ -14,6 +14,10 @@ First public version, prepared from a private repository.
 
 ### Added
 
+- `FACE=off` in front of `generate-video.sh`, `generate-longform.sh` or
+  `batch-videos.sh` makes a video where the persona only narrates: the images
+  are scenes with no person in them. It is `useIdentity: false` in the request
+  for a script, which before could only be set in a spec file.
 - API keys. Every request to `/api/v1` sends `API_KEY_OPERATOR` or `API_KEY_ADMIN`,
   and the roles come from the key. `./scripts/setup-api-keys.sh` creates both in
   `.env`, and the app does not start without them. This replaces the placeholder
@@ -92,6 +96,11 @@ First public version, prepared from a private repository.
 ### Fixed
 
 - Diagrams in the documentation that failed to render.
+- The one image of a short video was always a close portrait: its prompt
+  was a fixed portrait framing plus the first sentence of the narration,
+  which describes nothing to draw. The local model now writes a scene for
+  it, as it does for each shot of a long video, and both prompts say whether
+  the persona is in the scene.
 - A video with several shots cut the narration where the shots ended: a
   long script written by the local model for 60 seconds had 129 seconds of
   narration, and the video stopped at 60, in the middle of a sentence. The

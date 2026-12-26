@@ -77,8 +77,11 @@ printf '%s\n' "API_KEY_OPERATOR=operator-key-for-the-longform-test-0001" >"$ENV_
 # STUB_DONE=yes. The last argument of every call is the address.
 BIN="$WORK/bin"
 mkdir -p "$BIN"
+CURL_LOG="$WORK/curl.log"
+export CURL_LOG
 cat >"$BIN/curl" <<'STUB'
 #!/usr/bin/env bash
+printf '%s\n' "$*" >>"$CURL_LOG"
 for last; do :; done
 case "$*" in *"%{http_code}"*) printf '200'; exit 0 ;; esac
 case "$last" in
@@ -102,8 +105,9 @@ chmod +x "$BIN/curl" "$BIN/sleep"
 
 # run_longform runs the script with the stand-ins. The output goes to $OUT.
 run_longform() {
+  : >"$CURL_LOG"
   OUT="$(env -u SMF_API_KEY -u LOCAL_ASSET_STORAGE_PATH PATH="$BIN:$PATH" SMF_ENV_FILE="$ENV_FILE" \
-    WAIT_MIN="${WAIT_MIN:-}" STUB_DONE="${STUB_DONE:-}" \
+    WAIT_MIN="${WAIT_MIN:-}" STUB_DONE="${STUB_DONE:-}" FACE="${FACE:-}" \
     "$SCRIPTS/generate-longform.sh" "a topic" mara 60 2 2>&1)"
   STATUS=$?
 }
@@ -129,6 +133,27 @@ WAIT_MIN=soon run_longform
 assert_eq "a wrong WAIT_MIN: exit code" "2" "$STATUS"
 assert_contains "a wrong WAIT_MIN: says why" "$OUT" "whole number of minutes"
 assert_not_contains "a wrong WAIT_MIN: nothing was started" "$OUT" "Persona:"
+
+echo "generate-longform.sh leaves the face of the persona out with FACE=off"
+
+# Every request of the run. Only the one that asks for the script can carry
+# the option.
+script_request() { cat "$CURL_LOG"; }
+
+WAIT_MIN=1 STUB_DONE=yes run_longform
+assert_contains "without FACE: asks for a long script" "$(script_request)" '"format": "long_form"'
+assert_not_contains "without FACE: the request does not mention it" "$(script_request)" "useIdentity"
+
+FACE=off WAIT_MIN=1 STUB_DONE=yes run_longform
+assert_contains "FACE=off: asks for scenes without the persona" "$(script_request)" '"useIdentity": false'
+
+FACE=on WAIT_MIN=1 STUB_DONE=yes run_longform
+assert_contains "FACE=on: asks for the persona" "$(script_request)" '"useIdentity": true'
+
+FACE=maybe WAIT_MIN=1 run_longform
+assert_eq "a wrong FACE: exit code" "2" "$STATUS"
+assert_contains "a wrong FACE: says why" "$OUT" "FACE must be 'on' or 'off'"
+assert_eq "a wrong FACE: sends no request" "0" "$(wc -l <"$CURL_LOG" | tr -d ' ')"
 
 echo ""
 echo "$PASSED passed, $FAILED failed"

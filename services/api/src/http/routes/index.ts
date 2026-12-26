@@ -490,6 +490,7 @@ export async function registerAllRoutes(
         // detects multi-shot by metadata.shotIndex on the assets.
         format: parsed.data.format,
         ...(parsed.data.shotCount !== undefined && { shotCount: parsed.data.shotCount }),
+        ...(parsed.data.useIdentity !== undefined && { useIdentity: parsed.data.useIdentity }),
       },
     });
     reply.status(202).send({ jobId: job.id, pipelineRunId });

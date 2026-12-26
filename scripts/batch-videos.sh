@@ -7,6 +7,7 @@
 #   ./scripts/batch-videos.sh path/to/themes.txt                   # another file
 #   ./scripts/batch-videos.sh path/to/themes.txt mara              # explicit persona
 #   ./scripts/batch-videos.sh path/to/themes.txt mara 30           # gap between videos (default 10 s)
+#   FACE=off ./scripts/batch-videos.sh path/to/themes.txt mara     # the persona only narrates
 #
 # File format (one per line, # = comment, blank lines ignored):
 #   why small AI models matter

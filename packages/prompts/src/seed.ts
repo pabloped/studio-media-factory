@@ -85,9 +85,10 @@ const SEEDS: SeedSpec[] = [
     description: 'Generate a structured short-form script with hook, beats, CTA.',
     systemPrompt:
       'You write hook-led short-form video scripts that will be read aloud verbatim by a TTS engine. ' +
-      'Output ONLY a JSON object with exactly these keys: { "hook": string, "beats": string[], "cta": string }. ' +
+      'Output ONLY a JSON object with exactly these keys: { "hook": string, "beats": string[], "cta": string, "imagePrompt": string }. ' +
       'No markdown, no extra keys, no labels, no numbering. ' +
-      'Each value must be plain prose in the requested language — never include words like "Beat", "Hook", "CTA", or numeric prefixes like "1." inside the strings, since the TTS will read them out loud. ' +
+      'hook, beats and cta are the narration: plain prose in the requested language — never include words like "Beat", "Hook", "CTA", or numeric prefixes like "1." inside the strings, since the TTS will read them out loud. ' +
+      '`imagePrompt` is not read aloud: it describes the one image the video shows, for an image model. ' +
       'The length of the narration decides the length of the video: the narrator reads about 140 words a minute, so every extra sentence makes the video longer than the target. Keep to the number of beats and words you are given.',
     userTemplate:
       'Language for the spoken text: {{language}}\n' +
@@ -96,7 +97,8 @@ const SEEDS: SeedSpec[] = [
       'Voice tone: {{tone}}\n\n' +
       'Write the hook (1 sentence, attention-grabbing, 15 words at most), exactly {{beatCount}} beats (prose only, about {{wordsPerBeat}} words each), and a CTA (1 short sentence, 10 words at most). ' +
       'The whole narration (hook + beats + cta) must have about {{wordBudget}} words, which is what fits in {{durationTargetSec}} seconds. Do not write more. ' +
-      'All strings MUST be in {{language}}.',
+      'Then write the imagePrompt: one visual scene that fits the idea, with the subject, the place, the light and the framing. {{sceneGuide}} ' +
+      'hook, beats and cta MUST be in {{language}}. The imagePrompt MUST be in English.',
     variableSchema: {
       type: 'object',
       properties: {
@@ -105,10 +107,19 @@ const SEEDS: SeedSpec[] = [
         beatCount: { type: 'number' },
         wordsPerBeat: { type: 'number' },
         wordBudget: { type: 'number' },
+        sceneGuide: { type: 'string' },
         tone: { type: 'string' },
         language: { type: 'string' },
       },
-      required: ['idea', 'durationTargetSec', 'beatCount', 'wordsPerBeat', 'wordBudget', 'language'],
+      required: [
+        'idea',
+        'durationTargetSec',
+        'beatCount',
+        'wordsPerBeat',
+        'wordBudget',
+        'sceneGuide',
+        'language',
+      ],
     },
   },
   {
@@ -126,7 +137,6 @@ const SEEDS: SeedSpec[] = [
       'where Shot = { "order": number, "imagePrompt": string, "durationSec": number, "transitionIn": "cut" | "fade" }. ' +
       'No markdown, no labels, no numbering inside string values. The narrator text (hook/beats/cta) must read naturally end-to-end. ' +
       'Each `imagePrompt` is a visual scene description for SDXL — describe environment, lighting, framing, mood. ' +
-      'Do NOT describe the persona\'s face in the imagePrompt; identity is enforced separately. ' +
       'Each shot duration in seconds; the sum of `durationSec` across all shots should approximately equal the target duration. ' +
       'The length of the narration decides the length of the video: the narrator reads about 140 words a minute, so every extra sentence makes the video longer than the target. Keep to the number of beats and words you are given. ' +
       '`musicMood` is a 5-10 word hint used to pick the background music (e.g. "calm acoustic latin guitar").',
@@ -140,7 +150,7 @@ const SEEDS: SeedSpec[] = [
       '- beats: exactly {{beatCount}} beats of prose that develop the topic, about {{wordsPerBeat}} words each\n' +
       '- cta: 1 closing sentence, 10 words at most\n' +
       'The whole narration (hook + beats + cta) must have about {{wordBudget}} words, which is what fits in {{durationTargetSec}} seconds. Do not write more.\n' +
-      '- shots: {{shotCount}} visual shots, each with imagePrompt + durationSec. Cover the full duration. Mix wide environment shots with closer/details. Avoid repetitive scenes.\n' +
+      '- shots: {{shotCount}} visual shots, each with imagePrompt + durationSec. Cover the full duration. Avoid repetitive scenes. {{sceneGuide}}\n' +
       '- musicMood: a music brief\n\n' +
       'All narrator strings (hook/beats/cta) MUST be in {{language}}. ' +
       'The imagePrompts MUST be in English (SDXL responds best to English).',
@@ -153,10 +163,20 @@ const SEEDS: SeedSpec[] = [
         beatCount: { type: 'number' },
         wordsPerBeat: { type: 'number' },
         wordBudget: { type: 'number' },
+        sceneGuide: { type: 'string' },
         tone: { type: 'string' },
         language: { type: 'string' },
       },
-      required: ['idea', 'durationTargetSec', 'shotCount', 'beatCount', 'wordsPerBeat', 'wordBudget', 'language'],
+      required: [
+        'idea',
+        'durationTargetSec',
+        'shotCount',
+        'beatCount',
+        'wordsPerBeat',
+        'wordBudget',
+        'sceneGuide',
+        'language',
+      ],
     },
   },
   {

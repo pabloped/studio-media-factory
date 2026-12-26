@@ -268,6 +268,101 @@ describe('importing a script', () => {
     expect(scripts[0]!.structure.beats.length).toBeGreaterThan(0);
   });
 
+  /** Ask for a script on a topic and give it back when it is written. */
+  async function generatedScript(request: Record<string, unknown>): Promise<{
+    id: string;
+    structure: { shots?: Array<{ imagePrompt: string }>; useIdentity?: boolean };
+  }> {
+    const personas = (await get('/personas')) as { items: Array<{ id: string; handle: string }> };
+    const personaId = personas.items.find((p) => p.handle === 'narrator')!.id;
+    const before = (
+      (await get(`/content-ideas?personaId=${personaId}`)) as { items: Array<{ id: string }> }
+    ).items.map((idea) => idea.id);
+    await post('/content-ideas', { personaId, count: 1, themes: ['small models'] });
+
+    let ideaId: string | undefined;
+    for (let i = 0; i < 100 && !ideaId; i += 1) {
+      await new Promise((r) => setTimeout(r, 20));
+      const ideas = (await get(`/content-ideas?personaId=${personaId}`)) as {
+        items: Array<{ id: string }>;
+      };
+      ideaId = ideas.items.find((idea) => !before.includes(idea.id))?.id;
+    }
+    expect(ideaId).toBeDefined();
+    await post(`/content-ideas/${ideaId}/approve`);
+
+    const asked = await post('/scripts', {
+      ideaId,
+      durationTargetSec: 30,
+      variants: 1,
+      ...request,
+    });
+    expect(asked.status).toBe(202);
+    type Stored = Awaited<ReturnType<typeof generatedScript>>;
+    let scripts: Stored[] = [];
+    for (let i = 0; i < 100 && scripts.length === 0; i += 1) {
+      await new Promise((r) => setTimeout(r, 20));
+      scripts = ((await get(`/scripts?ideaId=${ideaId}`)) as { items: Stored[] }).items;
+    }
+    expect(scripts).toHaveLength(1);
+    return scripts[0]!;
+  }
+
+  /** Make the video of a script and give back the prompt of its image. */
+  async function imagePromptOf(scriptId: string): Promise<string> {
+    await post(`/scripts/${scriptId}/approve`);
+    const started = await post('/render-jobs', { scriptId, deliverables: ['short_video'] });
+    const { pipelineRunId } = started.body as { pipelineRunId: string };
+    for (let i = 0; i < 100; i += 1) {
+      await new Promise((r) => setTimeout(r, 50));
+      const page = (await get(`/assets?pipelineRunId=${pipelineRunId}&type=image`)) as {
+        items: Array<{ source: { prompt: string } }>;
+      };
+      if (page.items.length > 0) return page.items[0]!.source.prompt;
+    }
+    throw new Error('the image never appeared');
+  }
+
+  it('gives a short video a scene for its image, with the persona in it', async () => {
+    const script = await generatedScript({});
+    // The scene comes from the model: before, the image prompt was the first
+    // sentence of the narration, which describes nothing to draw.
+    expect(script.structure.shots).toEqual([
+      { order: 0, imagePrompt: '[mock] a desk by a window in morning light', durationSec: 30 },
+    ]);
+    expect(script.structure).not.toHaveProperty('useIdentity');
+
+    const prompt = await imagePromptOf(script.id);
+    expect(prompt).toContain('[mock] a desk by a window in morning light');
+    expect(prompt).toContain('portrait');
+  });
+
+  it('leaves the persona out of the image when the request says so', async () => {
+    const script = await generatedScript({ useIdentity: false });
+    expect(script.structure.useIdentity).toBe(false);
+
+    const prompt = await imagePromptOf(script.id);
+    expect(prompt).toContain('[mock] a desk by a window in morning light');
+    // No portrait framing: the image is the scene and nothing else.
+    expect(prompt).not.toContain('portrait');
+    expect(prompt).not.toContain('looking directly at camera');
+  });
+
+  it('leaves the persona out of every image of a long video as well', async () => {
+    const script = await generatedScript({ format: 'long_form', shotCount: 4, useIdentity: false });
+    expect(script.structure.useIdentity).toBe(false);
+    expect(script.structure.shots).toHaveLength(4);
+  });
+
+  it('refuses a value of useIdentity that is not true or false', async () => {
+    const refused = await post('/scripts', {
+      ideaId: 'i_any',
+      durationTargetSec: 30,
+      useIdentity: 'off',
+    });
+    expect(refused.status).toBe(400);
+  });
+
   it('refuses a motion it does not know', async () => {
     const structure = spec()['structure'] as Record<string, unknown>;
     const res = await post(

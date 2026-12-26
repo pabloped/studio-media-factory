@@ -217,12 +217,17 @@ describe('seedDefaultPrompts', () => {
       beatCount: 3,
       wordsPerBeat: 15,
       wordBudget: 70,
+      sceneGuide: 'No person appears in the images.',
       tone: 'casual',
       language: 'en',
     };
     const result = renderPrompt(active, variables);
     expect(result.rendered).toContain('exactly 3 beats');
     expect(result.rendered).toContain('about 70 words');
+    // The scene of the one image, and whether the presenter is in it.
+    expect(result.systemPrompt).toContain('"imagePrompt": string');
+    expect(result.rendered).toContain('No person appears in the images.');
+    expect(result.rendered).toContain('The imagePrompt MUST be in English');
     expect(result.rendered).not.toContain('{{');
     // The rule of thumb it replaces counted 180 words a minute.
     expect(result.systemPrompt).not.toContain('15 words per 5 seconds');
@@ -244,6 +249,7 @@ describe('seedDefaultPrompts', () => {
       beatCount: 6,
       wordsPerBeat: 19,
       wordBudget: 140,
+      sceneGuide: 'The presenter appears in every image.',
       tone: 'casual',
       language: 'en',
     };
@@ -251,6 +257,7 @@ describe('seedDefaultPrompts', () => {
     expect(result.rendered).toContain('exactly 6 beats');
     expect(result.rendered).toContain('about 19 words each');
     expect(result.rendered).toContain('about 140 words');
+    expect(result.rendered).toContain('The presenter appears in every image.');
     expect(result.rendered).not.toContain('{{');
 
     // Without the figures the prompt would ask for "exactly beats".

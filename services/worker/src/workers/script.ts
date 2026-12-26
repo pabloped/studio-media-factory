@@ -25,7 +25,16 @@ interface ScriptJob extends BaseJobPayload {
   format?: 'short_form' | 'long_form';
   /** Hint to the LLM for `long_form` only. Default 8 shots. */
   shotCount?: number;
+  /** `false` when the persona only narrates and does not appear in the
+   *  images. Saved on the script, where the image worker reads it. */
+  useIdentity?: boolean;
 }
+
+/** What the script prompt is told about the images, for each of the two cases. */
+const SCENE_WITH_PRESENTER =
+  'The presenter appears in every image, so each imagePrompt describes a person in a place: where they are, what is around them and the light, as a medium shot. Do not describe their face, which comes from reference photos.';
+const SCENE_WITHOUT_PEOPLE =
+  'No person appears in the images, because the presenter only narrates. Each imagePrompt describes a place, an object or a detail, with no people in it.';
 
 // Loose shape for short-form — every field optional. Salvage in parse.
 const shortFormSchema = z
@@ -33,6 +42,7 @@ const shortFormSchema = z
     hook: z.string().optional(),
     beats: z.array(z.unknown()).optional(),
     cta: z.string().optional(),
+    imagePrompt: z.unknown().optional(),
   })
   .passthrough();
 
@@ -69,6 +79,8 @@ interface ShortFormResult {
   hook: string;
   beats: string[];
   cta: string;
+  /** The scene of the one image of a short video, when the model wrote one. */
+  imagePrompt?: string;
 }
 interface LongFormResult extends ShortFormResult {
   shots: Shot[];
@@ -98,6 +110,7 @@ export function registerScriptWorker(runtime: Runtime): void {
         durationTargetSec: payload.durationTargetSec,
         tone: 'casual',
         language,
+        sceneGuide: payload.useIdentity === false ? SCENE_WITHOUT_PEOPLE : SCENE_WITH_PRESENTER,
         // The prompt is told how much text fits in the length that was asked
         // for, as a number of beats and of words.
         ...narrationBudget(
@@ -156,6 +169,13 @@ export function registerScriptWorker(runtime: Runtime): void {
 
       const isLong = format === 'long_form';
       const longResult = isLong ? (result.data as LongFormResult) : null;
+      const shortShots = isLong
+        ? undefined
+        : shotsOfShortScript(result.data as ShortFormResult, {
+            idea,
+            durationTargetSec: payload.durationTargetSec,
+            ...(payload.useIdentity !== undefined && { useIdentity: payload.useIdentity }),
+          });
       const script: Script = {
         id: newPrefixedId('s'),
         ideaId: idea.id,
@@ -166,6 +186,8 @@ export function registerScriptWorker(runtime: Runtime): void {
           beats: result.data.beats,
           cta: result.data.cta,
           ...(longResult && { shots: longResult.shots }),
+          ...(shortShots && { shots: shortShots }),
+          ...(payload.useIdentity !== undefined && { useIdentity: payload.useIdentity }),
           ...(longResult?.musicMood !== undefined && { musicMood: longResult.musicMood }),
         },
         durationTargetSec: payload.durationTargetSec,
@@ -194,7 +216,39 @@ function defaultShotCount(durationSec: number): number {
   return Math.max(3, Math.min(20, Math.round(durationSec / 14)));
 }
 
-function parseShortForm(raw: string, language: string): ShortFormResult {
+/**
+ * The one scene of a short video, as the list of shots the image worker
+ * reads. The scene comes from the model. When the model wrote none, the
+ * script has no shots and the image is the portrait of the persona, as
+ * before; unless the persona does not appear, where a portrait would show
+ * a stranger, so the idea stands in for the scene.
+ */
+export function shotsOfShortScript(
+  result: { imagePrompt?: string },
+  options: {
+    idea: { title: string; summary: string };
+    durationTargetSec: number;
+    useIdentity?: boolean;
+  },
+): Shot[] | undefined {
+  const scene =
+    result.imagePrompt ??
+    (options.useIdentity === false
+      ? `${options.idea.title}, ${options.idea.summary}`
+      : undefined);
+  if (scene === undefined) return undefined;
+  return [
+    {
+      order: 0,
+      imagePrompt: scene,
+      // A shot lasts 60 seconds at most. The length of a video with one
+      // image is the length of its narration, whatever this says.
+      durationSec: Math.max(1, Math.min(60, options.durationTargetSec)),
+    },
+  ];
+}
+
+export function parseShortForm(raw: string, language: string): ShortFormResult {
   const obj = extractJsonObject(raw);
   const parsed = shortFormSchema.parse(obj);
 
@@ -222,7 +276,14 @@ function parseShortForm(raw: string, language: string): ShortFormResult {
         ? 'Seguime para más.'
         : 'Follow for more.';
 
-  return { hook, beats, cta };
+  // The scene is optional: a small model sometimes leaves it out, or uses
+  // another name for it.
+  const loose = parsed as Record<string, unknown>;
+  const scene = [loose['imagePrompt'], loose['image_prompt'], loose['scene']].find(
+    (value): value is string => typeof value === 'string' && value.trim().length > 0,
+  );
+
+  return { hook, beats, cta, ...(scene !== undefined && { imagePrompt: scene.trim() }) };
 }
 
 function parseLongForm(

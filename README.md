@@ -558,11 +558,18 @@ curl -s -X POST -H "Authorization: Bearer $(./scripts/api-key.sh)" -H 'content-t
 ./scripts/run-from-spec.sh scripts/specs/example-tech-en.json
 ```
 
-Videos made from a topic show the persona on screen. For a video with no character, use a spec file with `"useIdentity": false`: the persona then only gives the voice, and each image follows its own description. A video always needs a persona with a voice.
+Videos made from a topic show the persona on screen unless you put `FACE=off` in front of the command, as shown below. In a spec file the same choice is `"useIdentity": false`: the persona then only gives the voice, and each image follows its own description. A video always needs a persona with a voice.
 
 Motion, fades, caption style, music and visual style are set in the spec file. [scripts/specs](scripts/specs/README.md) documents every field, and `example-full-quality-en.json` uses all of them.
 
 For a batch, put one topic per line in `data/themes.txt` and run `./scripts/batch-videos.sh data/themes.txt mara`.
+
+In the commands that start from a topic, the local model also writes what each image shows, and the persona appears in it. When the persona should only narrate, put `FACE=off` in front: the images are then scenes with no person in them, and each one takes a minute or two instead of three or four.
+
+```bash
+FACE=off ./scripts/generate-video.sh "why small AI models matter" mara
+FACE=off ./scripts/generate-longform.sh "the story of the Silk Road" mara 60 4
+```
 
 A video takes several minutes. The voice is the slowest step, because XTTS runs on the CPU by default: in one test it needed about 4.5 minutes for 40 seconds of narration. While a script waits on the voice, `infra/xtts/scripts/logs.sh` shows the progress.
 

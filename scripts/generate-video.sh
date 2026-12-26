@@ -6,6 +6,10 @@
 #   ./scripts/generate-video.sh "three tips for travelling on a budget"
 #   ./scripts/generate-video.sh "why small AI models matter" mara    # another persona
 #
+# The persona appears in the image, with the face of its reference photos.
+# When it should only narrate, over a scene with no person in it:
+#   FACE=off ./scripts/generate-video.sh "why small AI models matter" mara
+#
 # Before the first run:
 #   - the app running (npm run dev:all)
 #   - Ollama up, with llama3.2:3b pulled  (infra/ollama/scripts/start.sh)
@@ -17,6 +21,10 @@ set -euo pipefail
 
 THEME="${1:?usage: $0 \"<topic>\" [persona]}"
 HANDLE="${2:-mara}"
+
+# FACE=off: the persona only narrates. A wrong value stops the script here.
+source "$(cd "$(dirname "$0")" && pwd)/lib/face-option.sh"
+FACE_JSON=$(face_option) || exit 2
 
 # The API key comes from SMF_API_KEY or from API_KEY_OPERATOR in .env.
 source "$(cd "$(dirname "$0")" && pwd)/lib/api-auth.sh"
@@ -90,7 +98,8 @@ curl -s -X POST -H "$T" "$API/content-ideas/$IID/approve" >/dev/null
 
 echo "==> Script (Ollama, in the language of the voice profile)"
 curl -s -X POST -H "$T" -H "$H" "$API/scripts" \
-  -d "{\"ideaId\":\"$IID\",\"durationTargetSec\":30,\"variants\":1}" >/dev/null
+  -d "$(jq -cn --arg iid "$IID" --argjson face "$FACE_JSON" \
+    '{ideaId:$iid, durationTargetSec:30, variants:1} + $face')" >/dev/null
 
 # Poll for the script. Ollama in JSON mode takes ~15 s, or 60-90 s when
 # Wav2Lip is also using the CPU. Allow 3 min.

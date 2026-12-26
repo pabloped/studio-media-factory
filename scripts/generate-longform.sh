@@ -19,6 +19,11 @@
 #
 # Defaults: persona=mara, duration=180s (3 min), shotCount=auto (~14s/shot).
 #
+# The persona appears in every image, with the face of its reference photos.
+# When it should only narrate, over scenes with no person in them (each image
+# is then faster too):
+#   FACE=off ./scripts/generate-longform.sh "three days in Salta" mara 60 4
+#
 # The script waits 10 minutes plus 5 for each shot, and at least 30. To set
 # another limit, in minutes:  WAIT_MIN=120 ./scripts/generate-longform.sh ...
 set -euo pipefail
@@ -31,6 +36,10 @@ SHOT_COUNT="${4:-}"
 # A wrong WAIT_MIN stops the script here, before anything is generated.
 source "$(cd "$(dirname "$0")" && pwd)/lib/wait-time.sh"
 longform_wait_min 0 >/dev/null || exit 2
+
+# FACE=off: the persona only narrates. A wrong value stops the script too.
+source "$(cd "$(dirname "$0")" && pwd)/lib/face-option.sh"
+FACE_JSON=$(face_option) || exit 2
 
 # The API key comes from SMF_API_KEY or from API_KEY_OPERATOR in .env.
 source "$(cd "$(dirname "$0")" && pwd)/lib/api-auth.sh"
@@ -73,8 +82,9 @@ SCRIPT_PAYLOAD=$(jq -n \
   --arg iid "$IID" \
   --argjson dur "$DURATION" \
   --arg sc "$SHOT_COUNT" \
+  --argjson face "$FACE_JSON" \
   '{ideaId:$iid, durationTargetSec:$dur, variants:1, format:"long_form"}
-   + (if $sc == "" then {} else {shotCount:($sc|tonumber)} end)')
+   + (if $sc == "" then {} else {shotCount:($sc|tonumber)} end) + $face')
 
 echo "==> Script LONG-FORM (Ollama JSON-mode, ~30-90s; long-form output takes longer)"
 curl -s -X POST -H "$T" -H "$H" "$API/scripts" -d "$SCRIPT_PAYLOAD" >/dev/null

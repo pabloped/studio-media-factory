@@ -123,6 +123,7 @@ export class MockLLMProvider implements LLMProvider {
         hook: '[mock] Hook line.',
         beats: ['[mock] Beat one.', '[mock] Beat two.', '[mock] Beat three.'],
         cta: '[mock] Call to action.',
+        imagePrompt: '[mock] a desk by a window in morning light',
       }),
       LongFormScript: JSON.stringify({
         hook: '[mock] Long-form opener.',

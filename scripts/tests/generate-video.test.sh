@@ -79,6 +79,63 @@ assert_not_contains "does not print the key" "$OUT" "$KEY"
 assert_not_contains "does not print the header that carries it" "$OUT" "Bearer"
 assert_eq "starts nothing" "0" "$(grep -c -- '-X POST' "$CURL_LOG" || true)"
 
+echo "generate-video.sh leaves the face of the persona out with FACE=off"
+
+# A second stand-in: an app where the persona has a voice and the video is
+# made at once. The first list of ideas is empty and the next one has the new
+# idea, which is how the script tells that its idea arrived.
+cat >"$BIN/curl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$CURL_LOG"
+for last; do :; done
+case "$*" in *"%{http_code}"*) printf '200'; exit 0 ;; esac
+case "$last" in
+  */personas) printf '{"items":[{"id":"p_nova","handle":"nova"}]}' ;;
+  */content-ideas\?*)
+    if [ -f "$CURL_LOG.asked" ]; then
+      printf '{"items":[{"id":"i_1","createdAt":"2026-01-01","title":"t","summary":"s"}]}'
+    else
+      : >"$CURL_LOG.asked"
+      printf '{"items":[]}'
+    fi
+    ;;
+  */scripts\?*) printf '{"items":[{"id":"s_1","structure":{"hook":"h","beats":["b"],"cta":"c"}}]}' ;;
+  */render-jobs/r_1) printf '{"stages":[{"stage":"subtitle","status":"succeeded"}]}' ;;
+  */assets\?*) printf '{"items":[]}' ;;
+  *) printf '{"pipelineRunId":"r_1"}' ;;
+esac
+STUB
+printf '#!/usr/bin/env bash\nexit 0\n' >"$BIN/sleep"
+chmod +x "$BIN/curl" "$BIN/sleep"
+
+# run_video runs the script with that stand-in. The output goes to $OUT.
+run_video() {
+  : >"$CURL_LOG"
+  rm -f "$CURL_LOG.asked"
+  OUT="$(env -u SMF_API_KEY -u LOCAL_ASSET_STORAGE_PATH PATH="$BIN:$PATH" SMF_ENV_FILE="$ENV_FILE" \
+    FACE="${FACE:-}" "$SCRIPTS/generate-video.sh" "a topic" nova 2>&1)"
+  STATUS=$?
+}
+# The request that asks for the script.
+script_request() { grep -- '"durationTargetSec"' "$CURL_LOG" || true; }
+
+run_video
+assert_contains "without FACE: the video is made" "$OUT" "subtitle OK"
+assert_contains "without FACE: asks for a script" "$(script_request)" '"ideaId":"i_1"'
+assert_not_contains "without FACE: the request does not mention it" "$(script_request)" "useIdentity"
+
+FACE=off run_video
+assert_contains "FACE=off: the video is made" "$OUT" "subtitle OK"
+assert_contains "FACE=off: asks for a scene without the persona" "$(script_request)" '"useIdentity":false'
+
+FACE=on run_video
+assert_contains "FACE=on: asks for the persona" "$(script_request)" '"useIdentity":true'
+
+FACE=maybe run_video
+assert_eq "a wrong FACE: exit code" "2" "$STATUS"
+assert_contains "a wrong FACE: says why" "$OUT" "FACE must be 'on' or 'off'"
+assert_eq "a wrong FACE: sends no request" "0" "$(wc -l <"$CURL_LOG" | tr -d ' ')"
+
 echo ""
 echo "$PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ]

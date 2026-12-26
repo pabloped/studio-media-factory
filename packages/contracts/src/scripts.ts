@@ -21,6 +21,10 @@ export const createScriptRequest = z
      *  produce. The LLM is allowed to deviate; the multi-shot composite
      *  trims/clamps as needed. Ignored for `short_form`. */
     shotCount: z.number().int().min(3).max(30).optional(),
+    /** `false` when the persona only narrates: the images are scenes with
+     *  no person in them, and the face of the persona is not used. Left
+     *  out, the persona appears in the images. */
+    useIdentity: z.boolean().optional(),
   })
   .strict();
 
