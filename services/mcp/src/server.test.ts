@@ -213,6 +213,16 @@ describe('MCP server against the app', () => {
       expect(client.getInstructions()).toMatch(/cannot be cancelled.*one at a time/);
     });
 
+    it('tells the model how fast the voice reads, and what keeping the face costs', async () => {
+      const { tools } = await client.listTools();
+      const text = tools.find((t) => t.name === 'import_script')?.description ?? '';
+      expect(text).toContain('130 to 150 words a minute');
+      expect(text).toContain('30 seconds is about 65 to 75 words');
+      expect(text).toMatch(/a few seconds shorter or longer.*not a reason to make it again/);
+      expect(text).toMatch(/useIdentity.*on unless you set it to false/);
+      expect(text).toMatch(/several minutes instead of one or two/);
+    });
+
     it('lists exactly the default tools, each with a description and an input schema', async () => {
       const { tools } = await client.listTools();
       expect(tools.map((t) => t.name)).toEqual(DEFAULT_TOOLS);

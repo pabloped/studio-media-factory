@@ -184,9 +184,9 @@ export function createTools(api: ApiClient, options: ToolOptions = {}): AgentToo
       title: 'Save a video script',
       description: [
         'Save the script of a video that you wrote: the narration and the scenes. Nothing is generated yet. Returns a scriptId for start_video.',
-        'The narration is structure.hook, then structure.beats, then structure.cta, read aloud in that order by the cloned voice of the persona. Count about 130 words for each minute.',
+        'The narration is structure.hook, then structure.beats, then structure.cta, read aloud in that order by the cloned voice of the persona. The voice reads from 130 to 150 words a minute, so 30 seconds is about 65 to 75 words. The exact length is known only when the voice stage ends, and it changes from one run to the next: a video a few seconds shorter or longer than what was asked for is normal, and is not a reason to make it again.',
         'structure.shots are the scenes, one generated image each: "imagePrompt" says what the image shows, "durationSec" how long it stays, "transitionIn" may be "fade", and "motion" may be "zoom-in", "zoom-out", "pan-left" or "pan-right". Number them with "order" from 0.',
-        'Make the shots last a few seconds longer in total than the narration, because the video ends when either one ends. Set structure.useIdentity to false when the persona only narrates and does not appear in the images.',
+        'Make the shots last a few seconds longer in total than the narration, because the video ends when either one ends. structure.useIdentity keeps the face of the persona in every image, and is on unless you set it to false. It is slow: each image then takes several minutes instead of one or two. Set it to false when the persona only narrates and does not appear in the images, and leave people out of the image prompts then.',
       ].join(' '),
       level: 'create',
       readOnly: false,
