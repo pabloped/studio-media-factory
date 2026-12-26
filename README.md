@@ -761,7 +761,6 @@ The limits today:
 
 ### Known limits
 
-- Image generation is the part used the most. Longer videos are still to be verified.
 - It is built for local use. Access is controlled by two API keys, with no user accounts, no rate limit and no encryption of the connection, so do not expose the API to the internet.
 - The job queue lives in memory. Pending jobs are lost when the app stops, and the API and the workers have to run in one process, which is what `npm run dev:all` does.
 - The check that a face matches its persona is a placeholder that always passes.
