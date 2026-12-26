@@ -639,7 +639,29 @@ By default the assistant cannot approve a review or publish: a finished video wa
 
 ### Containers
 
-Every model runs in its own Docker container, published on `127.0.0.1` only. ComfyUI and XTTS also drop all Linux capabilities, and Postgres keeps only the five it needs to manage its data folder. ComfyUI and XTTS run as an unprivileged user.
+The models and the programs that run them are other people's code. ComfyUI in particular loads custom nodes and model files, and both can run code. So each one runs in its own Docker container instead of directly on your computer.
+
+| Container | Runs as | Linux capabilities | What it reaches on your disk |
+|---|---|---|---|
+| ComfyUI | An unprivileged user | All dropped | Its folders in `infra/comfyui`: models, custom nodes, input and output |
+| XTTS | An unprivileged user | All dropped | Its folders in `infra/xtts`: models, speakers and output |
+| Postgres | The `postgres` user of the image | All dropped, except the five it needs for its data folder | `infra/postgres/data` |
+| Ollama | root | The default set of Docker | `infra/ollama/data` |
+| whisper.cpp | root | The default set of Docker | Its folders in `infra/whisper`: models and output |
+| Wav2Lip | root | The default set of Docker | Its folders in `infra/lipsync`: checkpoints and output |
+
+What holds for all of them:
+
+- **This computer only.** Each one is published on `127.0.0.1`, so no other machine can connect to it.
+- **Its own folders only.** A container sees the folders in the table and nothing else of your disk.
+- ComfyUI, XTTS and Postgres also cannot gain new privileges once started.
+
+What a container does not give you:
+
+- **It is not cut off from the internet.** The containers can connect out, which is how they download their models.
+- **Ollama, whisper.cpp and Wav2Lip are not hardened** beyond the two points above. They run as root inside their container, with the capabilities Docker gives by default.
+- **The application is not in a container.** The API, the workers, FFmpeg and the scripts run directly on your machine, as your user.
+- **It is not a guarantee.** A container limits what a custom node or a model file can reach. Install them only from sources you trust.
 
 The application itself runs on your machine with `npm run dev:all`. A container for it is in [infra/app](infra/app/README.md). **It is new and has not been tested yet.**
 
