@@ -772,6 +772,8 @@ Read each license before you use a model in your own work.
 - Speech-aligned caption timing improvements.
 - A web interface.
 
+The full list, in the order I plan to work on it, is in [ROADMAP.md](ROADMAP.md).
+
 This is a personal project, shared as is. Bug reports and ideas are welcome as issues. I am not reviewing pull requests yet; feel free to fork it.
 
 ### About this repository
