@@ -568,7 +568,7 @@ A video takes several minutes. The voice is the slowest step, because XTTS runs 
 
 A video with several shots needs one image for each. An image that keeps the face of the persona takes 3 to 4 minutes on a laptop GPU of 8 GB, so the 13 shots of a video of 180 seconds take about 45 minutes. `generate-longform.sh` waits 10 minutes plus 5 for each shot; `WAIT_MIN=120 ./scripts/generate-longform.sh ...` sets another limit. When the wait ends first, the app goes on working and the script says how to follow the job.
 
-The narration decides how long a video is. The script asks the local model for the amount of text that fits in the seconds you gave, and a small model keeps to it only roughly: a video of 30 seconds can come out at 27 or at 40.
+The narration decides how long a video is. The script asks the local model for the amount of text that fits in the seconds you gave, and a small model keeps to it only roughly: a video can come out a quarter shorter or longer than what you asked for.
 
 **3. Find the result.** Each script prints the path of the MP4. It looks in the folder you set as `LOCAL_ASSET_STORAGE_PATH` in `.env`; you do not need to export the variable in the terminal. Check the narration, the face and the caption timing yourself.
 

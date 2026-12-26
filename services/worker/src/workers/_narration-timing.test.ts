@@ -34,12 +34,19 @@ describe('narrationBudget', () => {
     expect(budget.beatCount * budget.wordsPerBeat).toBeGreaterThan(4000);
   });
 
-  it('gives a short video of 30 seconds about 70 words in three beats', () => {
+  it('gives a short video of 30 seconds about 70 words in four beats', () => {
     // The old rule of thumb, 15 words every 5 seconds, gave 90 words: 39 seconds.
     const budget = narrationBudget(30, MAX_BEATS_SHORT);
     expect(budget.wordBudget).toBe(70);
-    expect(budget.beatCount).toBe(3);
-    expect(budget.wordsPerBeat).toBe(15);
+    expect(budget.beatCount).toBe(4);
+    expect(budget.wordsPerBeat).toBe(11);
+  });
+
+  it('asks for beats of the length the local model writes, 10 to 12 words', () => {
+    // Asked for 6 beats of 19 words, the model wrote 6 of 11: 43 seconds for 60.
+    const budget = narrationBudget(60, MAX_BEATS_LONG);
+    expect(budget.beatCount).toBe(10);
+    expect(budget.wordsPerBeat).toBe(12);
   });
 
   it('keeps a short script to five beats, and makes them longer instead', () => {

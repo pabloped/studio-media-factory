@@ -101,7 +101,9 @@ First public version, prepared from a private repository.
   many beats and words fit in the length asked for.
 - The prompt of the short script counted 180 words a minute, and the voice
   reads 140: a video asked for at 30 seconds had 41 of narration. It is
-  given the same budget of beats and words as the long one.
+  given the same budget of beats and words as the long one. The budget asks
+  for beats of 11 words, the length the local model writes: asked for fewer
+  and longer beats, it kept the number and wrote them short.
 - `generate-longform.sh` waited 30 minutes whatever the number of shots,
   which a video of 180 seconds does not fit in. It waits 10 minutes plus 5
   for each shot, `WAIT_MIN` sets another limit, and when the wait ends first

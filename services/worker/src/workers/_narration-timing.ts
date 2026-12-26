@@ -16,8 +16,13 @@ export const NARRATION_WORDS_PER_SEC = 140 / 60;
 
 /** Words kept for the opening and the closing sentence. */
 const HOOK_AND_CTA_WORDS = 25;
-/** A beat of this many words is one sentence that reads well aloud. */
-const WORDS_PER_BEAT = 18;
+/**
+ * Words in a beat. The local model writes sentences of 10 to 11 words also
+ * when it is asked for longer ones, and keeps to the number of beats: asked
+ * for 3 beats of 15 words it wrote 52 words where 70 fit. So the budget is
+ * given as more beats of the length the model writes.
+ */
+const WORDS_PER_BEAT = 11;
 const MIN_BEATS = 3;
 /** The script worker keeps at most this many beats of a short script. */
 export const MAX_BEATS_SHORT = 5;
