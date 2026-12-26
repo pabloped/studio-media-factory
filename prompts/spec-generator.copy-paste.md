@@ -161,7 +161,7 @@ Output ONLY a JSON object. No markdown fences. No commentary. No preamble. No tr
 - [ ] Every `imagePrompt` is CONCRETE (subject + environment + mood + lighting), never abstract.
 - [ ] No `imagePrompt` contains the style — style lives only in `stylePreference`.
 - [ ] Hook ≤25 words; doesn't open with banned phrases.
-- [ ] Beat count matches duration (~130 wpm, the slow end: the voice reads at 130 to 150). Narration longer than the shots is cut at the end.
+- [ ] Beat count matches duration (~130 wpm, the slow end: the voice reads at 130 to 150). More words give a longer video: the shots are stretched to the narration.
 - [ ] CTA asks for a specific action.
 - [ ] Motion patterns vary (no 3-in-a-row).
 

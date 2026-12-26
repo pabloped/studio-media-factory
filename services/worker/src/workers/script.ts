@@ -11,6 +11,7 @@ import type { LLMProvider } from '@aivg/providers';
 import type { Runtime } from '@aivg/runtime';
 import { z } from 'zod';
 import { registerStageWorker, type BaseJobPayload } from './_helpers.js';
+import { narrationBudget } from './_narration-timing.js';
 
 interface ScriptJob extends BaseJobPayload {
   tenantId: TenantId;
@@ -97,7 +98,9 @@ export function registerScriptWorker(runtime: Runtime): void {
         durationTargetSec: payload.durationTargetSec,
         tone: 'casual',
         language,
-        ...(format === 'long_form' && { shotCount }),
+        // The long-form prompt is told how much text fits in the length that
+        // was asked for, as a number of beats and of words.
+        ...(format === 'long_form' && { shotCount, ...narrationBudget(payload.durationTargetSec) }),
       },
       { tenantId: persona.tenantId },
     );

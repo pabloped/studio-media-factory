@@ -545,7 +545,8 @@ curl -s -X POST -H "Authorization: Bearer $(./scripts/api-key.sh)" -H 'content-t
 # A topic: one shot, about 30 seconds
 ./scripts/generate-video.sh "three days hiking in Patagonia" mara
 
-# A topic, as a longer video with several shots (here 180 seconds)
+# A topic, as a longer video with several shots (here about 180 seconds:
+# the video lasts as long as the narration the local model writes)
 ./scripts/generate-longform.sh "the story of the Silk Road" mara 180
 
 # A spec saved from a chatbot

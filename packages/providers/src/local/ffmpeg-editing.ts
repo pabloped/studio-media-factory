@@ -9,6 +9,7 @@ import type {
   EditingProvider,
   TimelineClip,
 } from '../capabilities/editing.js';
+import { FADE_TRANSITION_MS } from '../capabilities/editing.js';
 
 export interface FfmpegEditingProviderOptions {
   binary?: string;
@@ -219,7 +220,7 @@ export class FfmpegEditingProvider implements EditingProvider {
     outputPath: string,
   ): string[] {
     const args: string[] = ['-y'];
-    const fadeDur = 0.5;
+    const fadeDur = FADE_TRANSITION_MS / 1000;
 
     // Per-clip durations (seconds) — needed both for `-t` flags and
     // for computing xfade `offset`s in the chain.

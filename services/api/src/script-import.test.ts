@@ -158,6 +158,116 @@ describe('importing a script', () => {
     }
   });
 
+  /** Run a script to the end and give back the length of the edited video. */
+  async function editedVideoMs(overrides: Record<string, unknown>): Promise<number> {
+    const imported = await post('/scripts/import', spec(overrides));
+    expect(imported.status).toBe(201);
+    const { scriptId } = imported.body as { scriptId: string };
+    await post(`/scripts/${scriptId}/approve`);
+    const started = await post('/render-jobs', { scriptId, deliverables: ['short_video'] });
+    const { pipelineRunId } = started.body as { pipelineRunId: string };
+
+    for (let i = 0; i < 200; i += 1) {
+      await new Promise((r) => setTimeout(r, 50));
+      const page = (await get(`/assets?pipelineRunId=${pipelineRunId}&type=video`)) as {
+        items: Array<{ stage: string; durationMs: number }>;
+      };
+      const edited = page.items.find((asset) => asset.stage === 'composite');
+      if (edited) return edited.durationMs;
+    }
+    throw new Error('the edited video never appeared');
+  }
+
+  /** The placeholder voice reads 2.5 words a second. */
+  const narration = (words: number) => ({
+    hook: 'One two three four five.',
+    beats: [Array.from({ length: words - 10 }, () => 'word').join(' ')],
+    cta: 'Six seven eight nine ten.',
+    aspect: '16:9',
+    useIdentity: false,
+    captionStyle: 'none',
+  });
+
+  it('lengthens the scenes when the narration is longer, so the voice is not cut', async () => {
+    // 100 words are 40 seconds of narration, over 8 seconds of scenes.
+    const ms = await editedVideoMs({
+      structure: {
+        ...narration(100),
+        shots: [
+          { order: 0, imagePrompt: 'first', durationSec: 2 },
+          { order: 1, imagePrompt: 'second', durationSec: 6 },
+        ],
+      },
+    });
+    expect(ms).toBe(40_200);
+  });
+
+  it('keeps the scenes of a script whose narration ends during the last one', async () => {
+    // 50 words are 20 seconds: the last scene starts at 16 and runs to 30.
+    const ms = await editedVideoMs({
+      structure: {
+        ...narration(50),
+        shots: [
+          { order: 0, imagePrompt: 'first', durationSec: 16 },
+          { order: 1, imagePrompt: 'second', durationSec: 14 },
+        ],
+      },
+    });
+    expect(ms).toBe(30_000);
+  });
+
+  it('shortens the scenes when the last one would never be shown', async () => {
+    // 50 words are 20 seconds, and the last scene would start at 40.
+    const ms = await editedVideoMs({
+      structure: {
+        ...narration(50),
+        shots: [
+          { order: 0, imagePrompt: 'first', durationSec: 40 },
+          { order: 1, imagePrompt: 'second', durationSec: 20 },
+        ],
+      },
+    });
+    expect(ms).toBe(20_200);
+  });
+
+  it('writes a long script from a topic, with the scenes that were asked for', async () => {
+    const personas = (await get('/personas')) as { items: Array<{ id: string; handle: string }> };
+    const personaId = personas.items.find((p) => p.handle === 'narrator')!.id;
+    await post('/content-ideas', { personaId, count: 1, themes: ['the Silk Road'] });
+
+    let ideaId: string | undefined;
+    for (let i = 0; i < 100 && !ideaId; i += 1) {
+      await new Promise((r) => setTimeout(r, 20));
+      const ideas = (await get(`/content-ideas?personaId=${personaId}`)) as {
+        items: Array<{ id: string; title: string }>;
+      };
+      // The scripts imported above left ideas of their own on this persona.
+      ideaId = ideas.items.find((idea) => idea.title.startsWith('[mock]'))?.id;
+    }
+    expect(ideaId).toBeDefined();
+    await post(`/content-ideas/${ideaId}/approve`);
+
+    // The prompt of a long script needs the number of beats and of words that
+    // fit in the length asked for: without them no script is written at all.
+    const asked = await post('/scripts', {
+      ideaId,
+      durationTargetSec: 60,
+      variants: 1,
+      format: 'long_form',
+      shotCount: 4,
+    });
+    expect(asked.status).toBe(202);
+
+    let scripts: Array<{ structure: { shots?: unknown[]; beats: string[] } }> = [];
+    for (let i = 0; i < 100 && scripts.length === 0; i += 1) {
+      await new Promise((r) => setTimeout(r, 20));
+      scripts = ((await get(`/scripts?ideaId=${ideaId}`)) as { items: typeof scripts }).items;
+    }
+    expect(scripts).toHaveLength(1);
+    expect(scripts[0]!.structure.shots).toHaveLength(4);
+    expect(scripts[0]!.structure.beats.length).toBeGreaterThan(0);
+  });
+
   it('refuses a motion it does not know', async () => {
     const structure = spec()['structure'] as Record<string, unknown>;
     const res = await post(

@@ -206,6 +206,32 @@ describe('seedDefaultPrompts', () => {
     expect(result.rendered).toContain('Make a video.');
     expect(result.systemPrompt).toContain('production agent');
   });
+  it('tells the long-form script how much text fits in the video', async () => {
+    const { templates, versions } = stores();
+    await seedDefaultPrompts(templates, versions);
+    const longForm = (await templates.findByName(null, 'scripts.generate-long-form'))!;
+    const active = (await versions.findActive(longForm.id))!;
+    const variables = {
+      idea: { title: 'The Silk Road', summary: 'How it began.' },
+      durationTargetSec: 60,
+      shotCount: 4,
+      beatCount: 6,
+      wordsPerBeat: 19,
+      wordBudget: 140,
+      tone: 'casual',
+      language: 'en',
+    };
+    const result = renderPrompt(active, variables);
+    expect(result.rendered).toContain('exactly 6 beats');
+    expect(result.rendered).toContain('about 19 words each');
+    expect(result.rendered).toContain('about 140 words');
+    expect(result.rendered).not.toContain('{{');
+
+    // Without the figures the prompt would ask for "exactly beats".
+    const withoutBudget: Record<string, unknown> = { ...variables };
+    delete withoutBudget['wordBudget'];
+    expect(() => renderPrompt(active, withoutBudget)).toThrow(ValidationError);
+  });
 });
 
 describe('PromptRegistry', () => {

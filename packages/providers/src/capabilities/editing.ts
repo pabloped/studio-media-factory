@@ -1,5 +1,11 @@
 import type { Adapter, CallContext, ProviderResult } from '../common.js';
 
+/**
+ * How long a `fade` between two clips lasts. The two clips overlap for this
+ * long, so each fade takes this much from the total length of the video.
+ */
+export const FADE_TRANSITION_MS = 500;
+
 export interface TimelineClip {
   sourcePath: string;
   startMs: number;

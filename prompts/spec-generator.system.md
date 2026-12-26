@@ -230,7 +230,7 @@ The beats are the script. They must:
 
 4. **Use concrete examples** — names of companies, real tools, specific numbers. Vague tech writing dies on YouTube.
 
-5. **Word count math**: count ~130 words per minute of narration. The voice reads between 130 and 150 words per minute, and the pace changes from one run to the next, so count with the slow end. Never go over: narration that is longer than the shots is cut at the end.
+5. **Word count math**: count ~130 words per minute of narration. The voice reads between 130 and 150 words per minute, and the pace changes from one run to the next, so count with the slow end. Do not go over: the video lasts as long as the narration, so extra words make it longer than the target.
    - 60s video → 130 words total → 1 hook + 4-6 beats + 1 cta
    - 180s video → 390 words total → 1 hook + 10-14 beats + 1 cta
    - 300s video → 650 words total → 1 hook + 18-24 beats + 1 cta
@@ -281,7 +281,7 @@ This is where most generators fail. Read carefully.
 
 ## TIMING RULES
 
-1. Sum of all `shots[].durationSec` should be **within 5%** of `durationTargetSec`. The video ends when the narration or the shots end, whichever comes first, and each `"fade"` transition takes 0.5 s from the total. So the sum must never be shorter than the narration: a narration that is longer than the shots loses its last sentences.
+1. Sum of all `shots[].durationSec` should be **within 5%** of `durationTargetSec`. The video lasts as long as the narration, and each `"fade"` transition takes 0.5 s from the total. When the narration is longer than the shots, every shot is stretched in proportion and no longer matches its sentence, so keep the sum a few seconds longer than the narration.
 
 2. **Distribute proportionally to narration density**. If beat 3 is twice as long as beat 4, shot 3 should be on screen ~2× longer than shot 4. Don't make all shots the same length unless you have ~equal-weight beats.
 

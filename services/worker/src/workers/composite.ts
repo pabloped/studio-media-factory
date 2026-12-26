@@ -18,8 +18,10 @@ import type {
   StorageProvider,
   Timeline,
 } from '@aivg/providers';
+import { FADE_TRANSITION_MS } from '@aivg/providers';
 import type { Runtime } from '@aivg/runtime';
 import { materializeAssetBody } from './_asset-bytes.js';
+import { fitScenesToNarration } from './_narration-timing.js';
 import { registerStageWorker, type BaseJobPayload } from './_helpers.js';
 
 /**
@@ -147,16 +149,36 @@ export function registerCompositeWorker(runtime: Runtime): void {
 
     let timeline: Timeline;
     if (isMultiShot) {
-      // Build N image clips with their per-shot durations + motion +
-      // transition. Motion and transitionIn come from the script's
-      // Shot definition; the image worker stamped them into asset
-      // metadata so the composite doesn't need to re-query the script.
+      // Build N image clips with their motion and transition. Both come
+      // from the script's Shot definition; the image worker stamped them
+      // into asset metadata so the composite doesn't need to re-query the
+      // script. The durations come from the script too, and are then
+      // fitted to the narration that was really recorded, so that the
+      // voice is never cut and every scene is shown.
+      const scenes = images.map((img) => ({
+        durationMs: Math.round(
+          ((img.metadata?.['shotDurationSec'] as number | undefined) ?? 8) * 1000,
+        ),
+        fadeIn: img.metadata?.['shotTransitionIn'] === 'fade',
+      }));
+      const fitted = fitScenesToNarration(scenes, audio.durationMs, FADE_TRANSITION_MS);
+      if (fitted.change !== 'kept') {
+        rt.logger.info(
+          {
+            pipelineRunId: payload.pipelineRunId,
+            narrationMs: audio.durationMs,
+            scenesMs: scenes.reduce((sum, s) => sum + s.durationMs, 0),
+            fittedMs: fitted.durationsMs.reduce((sum, d) => sum + d, 0),
+            change: fitted.change,
+          },
+          'composite: scene durations fitted to the narration',
+        );
+      }
+
       const clips: Timeline['clips'] = [];
       let cursor = 0;
-      for (const img of images) {
-        const durSec =
-          (img.metadata?.['shotDurationSec'] as number | undefined) ?? 8;
-        const durMs = Math.round(durSec * 1000);
+      for (const [i, img] of images.entries()) {
+        const durMs = fitted.durationsMs[i] as number;
         const absPath = await materializeToFile(img, rt, payload.pipelineRunId);
         const motion = img.metadata?.['shotMotion'] as
           | Timeline['clips'][number]['motion']

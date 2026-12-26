@@ -15,7 +15,7 @@ Run any of them with:
 ```jsonc
 {
   "personaHandle": "mara",            // persona handle for voice clone
-  "durationTargetSec": 180,           // target length. The video ends when the narration or the shots end, whichever comes first
+  "durationTargetSec": 180,           // target length. The video lasts as long as the narration: see the tips below
   "ideaTitle": "Title for browse UI", // operator-defined; not used in video
   "ideaSummary": "One or two sentences on the idea.", // required; for browse only
   "ideaThemes": ["tag1", "tag2"],     // optional; for browse only
@@ -47,7 +47,7 @@ Run any of them with:
     "musicMood": "modern electronic, upbeat tech",
     "musicVolume": 0.15,       // 0 to 1, relative to the voice. Default 0.15
 
-    // The visual timeline. Make the sum of durationSec a few seconds longer than the narration.
+    // The visual timeline. Give each shot the seconds its part of the narration takes.
     "shots": [
       {
         "order": 0,             // starts at 0, no gaps
@@ -84,19 +84,26 @@ The persona named in `personaHandle` must exist and have a voice. The examples u
    Count words: 130 words a minute, a little over 2 words a second. The pace
    changes from one run to the next: the example voice read 108 words in 49
    seconds in one run (132 words a minute) and 99 words in 40 seconds in the
-   next (150). It also depends on the cloned voice. Count with 130, the slow
-   end, so that the narration is not cut. So 180 s ≈ 390 words across
-   hook+beats+cta.
+   next (150). It also depends on the cloned voice. The narration is never
+   cut: the video lasts as long as the voice, so more words give a longer
+   video. For 180 s write about 390 words across hook+beats+cta.
 
-2. **Then shots**. One shot = one image. Make the shots last a few seconds
-   longer than the narration:
-   - The video ends when the narration or the shots end, whichever comes
-     first. When the narration is longer than the shots, its last sentences
-     are cut, with no warning. When it is shorter, the last shot is cut short.
+2. **Then shots**. One shot = one image. Give each shot the seconds its
+   part of the narration takes, and leave the last one a few seconds long.
+   The video lasts as long as the narration, and the shots are fitted to it:
+   - Narration that ends while the last shot is on screen: your durations
+     are used as they are, and the last shot is cut short where the voice
+     ends. This is the case to aim for: each shot stays with its sentence.
+   - Narration longer than the shots: every shot is lengthened in the same
+     proportion, so no sentence is lost.
+   - Narration so short that the last shot would not appear: every shot is
+     shortened in the same proportion, so all of them are shown.
    - Each `"transitionIn": "fade"` takes half a second from the total. Six
-     shots that add up to 45 s, with five fades, give a video of 42.5 s.
-   - After the first run, compare the length of the `.wav` in the `voice`
-     folder of the run with the length of the mp4, and adjust.
+     shots that add up to 45 s, with five fades, cover 42.5 s.
+   - The app writes `composite: scene durations fitted to the narration`
+     in its log when it changes the durations. To time the shots yourself,
+     compare the length of the `.wav` in the `voice` folder of the run
+     with your durations, and adjust.
    For tech: 6-12 shots over 3 min works (avg 15-30 s each so the eye can read).
    For dynamic content: 15-25 shots over 3 min (faster cuts).
 

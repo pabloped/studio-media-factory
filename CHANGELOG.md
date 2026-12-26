@@ -92,6 +92,13 @@ First public version, prepared from a private repository.
 ### Fixed
 
 - Diagrams in the documentation that failed to render.
+- A video with several shots cut the narration where the shots ended: a
+  long script written by the local model for 60 seconds had 129 seconds of
+  narration, and the video stopped at 60, in the middle of a sentence. The
+  video now lasts as long as the narration: the shots are lengthened in
+  proportion when the narration is longer, and shortened when the last shot
+  would not have appeared. The prompt of the long script is also told how
+  many beats and words fit in the length asked for.
 - Shots with motion had the wrong length: three 1-second shots produced a
   75-second video.
 - The camera motion of a shot was dropped when a script was imported, so a

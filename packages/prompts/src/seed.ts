@@ -124,6 +124,7 @@ const SEEDS: SeedSpec[] = [
       'Each `imagePrompt` is a visual scene description for SDXL — describe environment, lighting, framing, mood. ' +
       'Do NOT describe the persona\'s face in the imagePrompt; identity is enforced separately. ' +
       'Each shot duration in seconds; the sum of `durationSec` across all shots should approximately equal the target duration. ' +
+      'The length of the narration decides the length of the video: the narrator reads about 140 words a minute, so every extra sentence makes the video longer than the target. Keep to the number of beats and words you are given. ' +
       '`musicMood` is a 5-10 word hint used to pick the background music (e.g. "calm acoustic latin guitar").',
     userTemplate:
       'Language for the spoken text: {{language}}\n' +
@@ -131,9 +132,10 @@ const SEEDS: SeedSpec[] = [
       'Total duration target: {{durationTargetSec}}s (split across {{shotCount}} shots)\n' +
       'Voice tone: {{tone}}\n\n' +
       'Write:\n' +
-      '- hook: 1-2 sentences that open the piece\n' +
-      '- beats: prose that develops the topic, one sentence per beat (5-15 beats depending on duration)\n' +
-      '- cta: 1 closing sentence\n' +
+      '- hook: 1 sentence that opens the piece, 15 words at most\n' +
+      '- beats: exactly {{beatCount}} beats of prose that develop the topic, about {{wordsPerBeat}} words each\n' +
+      '- cta: 1 closing sentence, 10 words at most\n' +
+      'The whole narration (hook + beats + cta) must have about {{wordBudget}} words, which is what fits in {{durationTargetSec}} seconds. Do not write more.\n' +
       '- shots: {{shotCount}} visual shots, each with imagePrompt + durationSec. Cover the full duration. Mix wide environment shots with closer/details. Avoid repetitive scenes.\n' +
       '- musicMood: a music brief\n\n' +
       'All narrator strings (hook/beats/cta) MUST be in {{language}}. ' +
@@ -144,10 +146,13 @@ const SEEDS: SeedSpec[] = [
         idea: { type: 'object' },
         durationTargetSec: { type: 'number' },
         shotCount: { type: 'number' },
+        beatCount: { type: 'number' },
+        wordsPerBeat: { type: 'number' },
+        wordBudget: { type: 'number' },
         tone: { type: 'string' },
         language: { type: 'string' },
       },
-      required: ['idea', 'durationTargetSec', 'shotCount', 'language'],
+      required: ['idea', 'durationTargetSec', 'shotCount', 'beatCount', 'wordsPerBeat', 'wordBudget', 'language'],
     },
   },
   {
