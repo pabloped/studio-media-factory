@@ -37,6 +37,37 @@ It is built for modest hardware. The whole workflow was developed on a laptop wi
 
 **Local is the starting point, not the limit.** Each capability, such as images, voice or script, sits behind its own interface, with routing, fallbacks and spending caps already in place. A stage can move to a bigger GPU, a rented one or a hosted API by adding an adapter for it, and the rest of the workflow stays the same. One such adapter ships as an example: an optional [hosted language model](docs/setup/hosted-llm-claude.md), off by default. See [Provider routing](#provider-routing).
 
+## Ask your AI assistant for a video
+
+Studio Media Factory speaks [MCP](https://modelcontextprotocol.io), the open standard that gives tools to AI assistants. Connect it to an assistant that supports MCP, and the studio becomes something the assistant can use.
+
+You ask in plain words:
+
+> *"Make a 30-second video about the benefits of walking every day, narrated by mara, with four scenes."*
+
+The assistant plans the work. It picks the narrator, writes the script, starts the video, waits for it and tells you where the file is. The images, the voice and the video are still made on your computer.
+
+> [!IMPORTANT]
+> **You stay in control.** By default the assistant can create, but it cannot approve or publish. A finished video waits for your review.
+
+[Connect an assistant](#use-it-from-an-ai-assistant)
+
+## Or give it a goal and let the agent work
+
+You do not need an outside assistant. The app has its own agent: you give it a goal, and a language model works on it step by step with the same tools.
+
+```bash
+./scripts/agent.sh "make a 30-second video about the benefits of walking every day, narrated by mara, with four scenes"
+```
+
+A script follows fixed steps. The agent decides each step from the result of the last one. It checks that the narrator has a voice before it starts, reads an error and tries another way, or stops and says what is missing.
+
+It works within limits you set: a number of steps, a spending cap and a time limit. Every step is recorded, so you can see what it did and why.
+
+**This is where the project grows.** A new capability is added once, as a tool, and the agent and every connected assistant can use it. There is no new workflow to write.
+
+[Run the agent, and which models work](#let-the-agent-do-it)
+
 ## Reproduce the demo
 
 ```bash
