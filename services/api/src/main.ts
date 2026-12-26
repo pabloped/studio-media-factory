@@ -9,7 +9,6 @@ async function bootstrap(): Promise<void> {
     config = loadConfig();
   } catch (error: unknown) {
     if (error instanceof ConfigError) {
-      // eslint-disable-next-line no-console
       console.error(error.message);
       process.exit(1);
     }
@@ -22,7 +21,6 @@ async function bootstrap(): Promise<void> {
     built = await buildApp({ config, logger });
   } catch (error: unknown) {
     if (error instanceof DatabaseUnavailableError) {
-      // eslint-disable-next-line no-console
       console.error(error.message);
       process.exit(1);
     }
