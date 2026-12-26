@@ -1,3 +1,7 @@
+import { LOG_TEXT_LIMIT, shorten } from '@aivg/core';
+
+export { LOG_TEXT_LIMIT, shorten };
+
 /** The part of a logger this needs. The logger of the app has it. */
 export interface CallLogger {
   info(fields: Record<string, unknown>, message: string): void;
@@ -18,9 +22,6 @@ export interface ToolCallRecord {
 }
 
 export type ToolCallListener = (record: ToolCallRecord) => void;
-
-/** A text longer than this is cut in the log, unless the level is `debug`. */
-export const LOG_TEXT_LIMIT = 500;
 
 /**
  * Writes one line for each tool call: the tool, its input, whether it worked,
@@ -46,20 +47,4 @@ export function logToolCalls(logger: CallLogger): ToolCallListener {
     if (record.ok) logger.info(fields, 'tool call');
     else logger.warn(fields, 'tool call');
   };
-}
-
-/** A copy of `value` in which every text longer than `limit` is cut. */
-export function shorten(value: unknown, limit: number): unknown {
-  if (typeof value === 'string') {
-    return value.length > limit
-      ? `${value.slice(0, limit)}… (${value.length - limit} more characters)`
-      : value;
-  }
-  if (Array.isArray(value)) return value.map((item) => shorten(item, limit));
-  if (typeof value === 'object' && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, shorten(item, limit)]),
-    );
-  }
-  return value;
 }

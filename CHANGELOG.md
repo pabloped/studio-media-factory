@@ -35,6 +35,10 @@ First public version, prepared from a private repository.
   are made so far and for how long the current job has been running.
   `GET /api/v1/render-jobs/:id` returns when each job was queued, taken and
   ended, and the `get_job` and `wait_for_job` tools tell the model.
+- The app writes each step of an agent run on its standard output as it
+  happens: the start, each turn of the model, each tool call with its input
+  and result, and the end. `FULL=1 ./scripts/agent.sh` prints every step
+  whole.
 - The MCP server writes a line for each tool call, with its input, its result
   and its time, and over HTTP for each request, in the format of the log of
   the app. `SMF_MCP_LOG_LEVEL` sets how much.

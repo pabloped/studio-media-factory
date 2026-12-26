@@ -116,7 +116,7 @@ agent() {
     shift
   done
   shift
-  OUT="$(env -u SMF_API_KEY -u MAX_STEPS -u MAX_COST_USD -u LEVEL \
+  OUT="$(env -u SMF_API_KEY -u MAX_STEPS -u MAX_COST_USD -u LEVEL -u FULL \
     PATH="$BIN:$PATH" SMF_ENV_FILE="$ENV_FILE" POLL_SEC=0 "${envs[@]}" \
     "$SCRIPTS/agent.sh" "$@" 2>&1)"
   STATUS=$?
@@ -189,6 +189,31 @@ agent SMF_ENV_FILE="$WORK/missing" -- "x"
 assert_eq "no key: exit code" "1" "$STATUS"
 assert_contains "no key: says how to create it" "$OUT" "setup-api-keys.sh"
 assert_eq "no key: sends nothing" "0" "$(wc -l <"$CURL_LOG" | tr -d ' ')"
+
+echo "agent.sh cuts a long step, and FULL=1 prints it whole"
+
+LONG="$(printf 'word %.0s' $(seq 1 60))" # 300 characters
+LONG_MODEL="{\"index\":4,\"type\":\"model\",\"text\":\"$LONG\",\"toolCalls\":[]}"
+long_run() {
+  stub_run succeeded "The model finished."
+  echo "{\"id\":\"ar_1\",\"status\":\"succeeded\",\"stopDetail\":\"The model finished.\",\"result\":\"Done.\",\"stepsUsed\":3,\"inputTokens\":1,\"outputTokens\":1,\"costUSD\":0,\"steps\":[$MODEL_0,$TOOL_1,$MODEL_2,$TOOL_3,$LONG_MODEL]}" >"$STUB_DIR/poll-last.json"
+}
+
+long_run
+agent -- "Say something long."
+assert_eq "exit code" "0" "$STATUS"
+assert_contains "cuts the step at 160 characters" "$OUT" "[4] model: ${LONG:0:160}…"
+assert_not_contains "does not print the whole step" "$OUT" "[4] model: $LONG"
+
+long_run
+agent FULL=1 -- "Say something long."
+assert_eq "FULL=1: exit code" "0" "$STATUS"
+assert_contains "FULL=1 prints the whole step" "$OUT" "[4] model: $LONG"
+assert_not_contains "FULL=1 adds no cut mark" "$OUT" "…"
+
+long_run
+agent FULL=yes -- "Say something long."
+assert_not_contains "only FULL=1 turns it on" "$OUT" "[4] model: $LONG"
 
 echo ""
 echo "$PASSED passed, $FAILED failed"

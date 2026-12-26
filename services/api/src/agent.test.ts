@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createLogger, loadConfig } from '@aivg/core';
 import type { AgentRun, AgentStep } from '@aivg/domain';
 import type { LLMChatInput, MockChatReply, MockLLMProvider } from '@aivg/providers';
@@ -287,6 +287,166 @@ describe('the agent', () => {
       const runs = list.body['items'] as AgentRun[];
       expect(runs[0]).toMatchObject({ id: run.id, status: 'succeeded' });
       expect(runs[0]).not.toHaveProperty('steps');
+    });
+  });
+
+  describe('what the app writes about a run, as it happens', () => {
+    interface Line {
+      level: 'info' | 'warn';
+      fields: Record<string, unknown>;
+      message: string;
+    }
+
+    /** Run a goal and collect every line the app wrote while it ran. */
+    async function runAndCollect(
+      payload: Record<string, unknown>,
+    ): Promise<{ run: RunWithSteps; lines: Line[] }> {
+      const lines: Line[] = [];
+      const collect =
+        (level: Line['level']) =>
+        (fields: unknown, message?: unknown): void => {
+          if (typeof fields === 'object' && fields !== null && typeof message === 'string') {
+            lines.push({ level, fields: fields as Record<string, unknown>, message });
+          }
+        };
+      const info = vi.spyOn(built.runtime.logger, 'info').mockImplementation(collect('info'));
+      const warn = vi.spyOn(built.runtime.logger, 'warn').mockImplementation(collect('warn'));
+      try {
+        return { run: await runToEnd(built, payload), lines };
+      } finally {
+        info.mockRestore();
+        warn.mockRestore();
+      }
+    }
+
+    it('writes the start, every turn of the model, every tool call and the end, in order', async () => {
+      llm.setChatScript((_input, turn) =>
+        turn === 0
+          ? {
+              text: 'Looking at the personas.',
+              toolCalls: [
+                { id: 'c1', name: 'list_personas', input: {} },
+                { id: 'c2', name: 'get_persona', input: { handle: 'nobody' } },
+              ],
+              inputTokens: 900,
+              outputTokens: 40,
+              costUSD: 0.0002,
+            }
+          : { text: 'There is one persona: mara.', inputTokens: 1100, outputTokens: 12 },
+      );
+      const { run, lines } = await runAndCollect({ goal: 'Which personas exist?' });
+      const agent = lines.filter((line) => line.message.startsWith('agent '));
+
+      expect(agent.map((line) => line.message)).toEqual([
+        'agent run started',
+        'agent model turn',
+        'agent tool call',
+        'agent tool call',
+        'agent model turn',
+        'agent run ended',
+      ]);
+      for (const line of agent) expect(line.fields['runId']).toBe(run.id);
+      // A field must not take the name of a key the logger writes itself:
+      // it would replace the level, the time or the message of the line.
+      for (const line of lines) {
+        for (const reserved of ['level', 'time', 'msg', 'service']) {
+          expect(Object.keys(line.fields), line.message).not.toContain(reserved);
+        }
+      }
+
+      expect(agent[0]?.fields).toMatchObject({
+        goal: 'Which personas exist?',
+        toolLevel: 'create',
+        startedBy: 'operator',
+        limits: { maxSteps: 30 },
+      });
+      expect(agent[1]?.fields).toMatchObject({
+        step: 0,
+        text: 'Looking at the personas.',
+        toolCalls: [
+          { name: 'list_personas', input: {} },
+          { name: 'get_persona', input: { handle: 'nobody' } },
+        ],
+        stopReason: 'tool_calls',
+        inputTokens: 900,
+        outputTokens: 40,
+        costUSD: 0.0002,
+      });
+      expect(agent[2]?.fields).toMatchObject({
+        step: 1,
+        tool: 'list_personas',
+        input: {},
+        ok: true,
+      });
+      expect(String(agent[2]?.fields['output'])).toContain('mara');
+      // A tool that answered with an error is a warning, with the error.
+      expect(agent[3]).toMatchObject({
+        level: 'warn',
+        fields: { step: 2, tool: 'get_persona', input: { handle: 'nobody' }, ok: false },
+      });
+      expect(String(agent[3]?.fields['output'])).toContain('no persona');
+      expect(agent[4]?.fields).toMatchObject({ step: 3, text: 'There is one persona: mara.' });
+      expect(agent[5]).toMatchObject({
+        level: 'info',
+        fields: {
+          status: 'succeeded',
+          modelCalls: 2,
+          inputTokens: 2000,
+          outputTokens: 52,
+          costUSD: 0.0002,
+          result: 'There is one persona: mara.',
+        },
+      });
+
+      // The steps written are the steps stored: same number, same order.
+      expect(agent.slice(1, -1)).toHaveLength(run.steps.length);
+    });
+
+    it('writes each request a tool sent to the app, like any other request', async () => {
+      llm.setChatScript((_input, turn) =>
+        turn === 0
+          ? { text: '', toolCalls: [{ id: 'c1', name: 'list_personas', input: {} }] }
+          : { text: 'Done.' },
+      );
+      const { lines } = await runAndCollect({ goal: 'Which personas exist?' });
+      const requests = lines.filter((line) => line.message === 'request');
+      expect(
+        requests.map((line) => `${String(line.fields['method'])} ${String(line.fields['url'])}`),
+      ).toEqual(expect.arrayContaining(['POST /api/v1/agent/runs', 'GET /api/v1/personas']));
+    });
+
+    it('cuts a long text in the log, and stores it whole', async () => {
+      const long = 'x'.repeat(9000);
+      llm.setChatScript(() => ({ text: long }));
+      const { run, lines } = await runAndCollect({ goal: 'Say something long.' });
+      const turn = lines.find((line) => line.message === 'agent model turn');
+      expect(String(turn?.fields['text'])).toBe(`${'x'.repeat(500)}… (8500 more characters)`);
+      // The trace, and the answer of the run, keep every character.
+      expect((run.steps[0] as { text: string }).text).toBe(long);
+      expect(run.result).toBe(long);
+    });
+
+    it('writes a run that a limit stopped as a warning, with the reason', async () => {
+      llm.setChatScript(() => ({ toolCalls: [{ name: 'list_personas', input: {} }] }));
+      const { lines } = await runAndCollect({ goal: 'Never ends.', maxSteps: 2 });
+      const ended = lines.find((line) => line.message === 'agent run ended');
+      expect(ended).toMatchObject({
+        level: 'warn',
+        fields: { status: 'stopped_steps', modelCalls: 2 },
+      });
+      expect(String(ended?.fields['stopDetail'])).toContain('limit of 2 steps');
+    });
+
+    it('never writes a key', async () => {
+      llm.setChatScript((_input, turn) =>
+        turn === 0
+          ? { text: '', toolCalls: [{ id: 'c1', name: 'list_personas', input: {} }] }
+          : { text: 'Done.' },
+      );
+      const { lines } = await runAndCollect({ goal: 'Which personas exist?' });
+      const written = JSON.stringify(lines);
+      expect(written).not.toContain(OPERATOR.replace('Bearer ', ''));
+      expect(written).not.toContain('authorization');
     });
   });
 

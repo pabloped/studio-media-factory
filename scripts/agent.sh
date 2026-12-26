@@ -12,6 +12,9 @@
 # lower what the app allows (AGENT_MAX_STEPS and the others in .env):
 #   MAX_STEPS=10 MAX_COST_USD=0.05 LEVEL=create ./scripts/agent.sh "..."
 #
+# Each step is cut to 160 characters. FULL=1 prints every step whole:
+#   FULL=1 ./scripts/agent.sh "..."
+#
 # Ctrl+C cancels the run. A job it already started keeps going.
 #
 # Exit code: 0 when the agent finished, 1 when it did not, 2 for a wrong call.
@@ -25,6 +28,8 @@ require_api_key
 H='content-type: application/json'
 API=http://localhost:3000/api/v1
 POLL_SEC="${POLL_SEC:-3}"
+# 1 prints each step whole. Anything else cuts it to 160 characters.
+if [ "${FULL:-}" = "1" ]; then FULL_STEPS=true; else FULL_STEPS=false; fi
 
 # Stop with a message when the app is not running.
 source "$(cd "$(dirname "$0")" && pwd)/lib/require-api.sh"
@@ -59,8 +64,8 @@ SHOWN=0
 while true; do
   curl -s -H "$T" "$API/agent/runs/$RID" -o "$TMP" || { echo "lost the app" >&2; exit 1; }
   # Print the steps that are new since the last look.
-  jq -r --argjson from "$SHOWN" '
-    def short: tostring | if length > 160 then .[0:160] + "…" else . end;
+  jq -r --argjson from "$SHOWN" --argjson full "$FULL_STEPS" '
+    def short: tostring | if ($full | not) and length > 160 then .[0:160] + "…" else . end;
     .steps[$from:][] |
       if .type == "model" then
         "[\(.index)] model: " + (if .text != "" then (.text | short) else "(calls \(.toolCalls | map(.name) | join(", ")))" end)

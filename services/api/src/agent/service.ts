@@ -6,7 +6,7 @@ import {
   levelAllows,
   type ToolLevel,
 } from '@aivg/agent-tools';
-import { newPrefixedId } from '@aivg/core';
+import { LOG_TEXT_LIMIT, newPrefixedId, shorten } from '@aivg/core';
 import type { AgentLimits, AgentRun, AgentStep, TenantId } from '@aivg/domain';
 import type { LLMProvider } from '@aivg/providers';
 import type { Runtime } from '@aivg/runtime';
@@ -103,6 +103,18 @@ export class AgentService {
       { level: run.level, limits: run.limits },
     );
 
+    this.rt.logger.info(
+      {
+        runId: run.id,
+        startedBy: input.startedBy,
+        goal: shorten(run.goal, this.logLimit()),
+        // Not `level`: that is the name of the level of the log line itself.
+        toolLevel: run.level,
+        limits: run.limits,
+      },
+      'agent run started',
+    );
+
     const abort = new AbortController();
     const done = this.execute(run, abort.signal).finally(() => this.active.delete(run.id));
     this.active.set(run.id, { abort, done });
@@ -150,6 +162,59 @@ export class AgentService {
       });
     }
     return stale.length;
+  }
+
+  /**
+   * How long a text may be in a log line. The trace of the run is stored in
+   * full; the log shows the start of a long text, and all of it at the level
+   * `debug`.
+   */
+  private logLimit(): number {
+    return this.rt.logger.isLevelEnabled('debug') ? Infinity : LOG_TEXT_LIMIT;
+  }
+
+  /**
+   * Write one line for a step of a run, as it happens: a turn of the model
+   * with what it said and the tools it asked for, or a tool call with its
+   * input and its result.
+   */
+  private logStep(runId: string, index: number, entry: TraceEntry): void {
+    const limit = this.logLimit();
+    if (entry.type === 'model') {
+      this.rt.logger.info(
+        {
+          runId,
+          step: index,
+          text: shorten(entry.text, limit),
+          toolCalls: shorten(
+            entry.toolCalls.map((call) => ({ name: call.name, input: call.input })),
+            limit,
+          ),
+          stopReason: entry.stopReason,
+          vendor: entry.vendor,
+          model: entry.model,
+          inputTokens: entry.inputTokens,
+          outputTokens: entry.outputTokens,
+          costUSD: entry.costUSD,
+          durationMs: entry.latencyMs,
+        },
+        'agent model turn',
+      );
+      return;
+    }
+    const fields = {
+      runId,
+      step: index,
+      tool: entry.toolName,
+      input: shorten(entry.input, limit),
+      ok: !entry.isError,
+      durationMs: entry.latencyMs,
+      output: shorten(entry.output, limit),
+    };
+    // A tool that answers with an error did not fail: the model reads the
+    // error and decides. It is a warning so that it stands out.
+    if (entry.isError) this.rt.logger.warn(fields, 'agent tool call');
+    else this.rt.logger.info(fields, 'agent tool call');
   }
 
   private async execute(run: AgentRun, signal: AbortSignal): Promise<void> {
@@ -223,6 +288,7 @@ export class AgentService {
             index,
             createdAt: new Date().toISOString(),
           } as AgentStep;
+          this.logStep(run.id, index, entry);
           index += 1;
           await persistence.agentSteps.append(step);
           await save({
@@ -248,6 +314,21 @@ export class AgentService {
         outputTokens: current.outputTokens,
       };
     }
+
+    const ended = {
+      runId: run.id,
+      status: outcome.status,
+      stopDetail: outcome.stopDetail,
+      modelCalls: outcome.steps,
+      inputTokens: outcome.inputTokens,
+      outputTokens: outcome.outputTokens,
+      costUSD: outcome.costUSD,
+      ...(outcome.vendor !== undefined && { vendor: outcome.vendor }),
+      ...(outcome.model !== undefined && { model: outcome.model }),
+      result: shorten(outcome.result, this.logLimit()),
+    };
+    if (outcome.status === 'succeeded') logger.info(ended, 'agent run ended');
+    else logger.warn(ended, 'agent run ended');
 
     try {
       await save({

@@ -49,3 +49,5 @@ export function withLogContext<T>(context: LogContext, fn: () => T): T {
 export function getLogContext(): LogContext {
   return contextStorage.getStore() ?? {};
 }
+
+export { LOG_TEXT_LIMIT, shorten } from './shorten.js';

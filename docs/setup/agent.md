@@ -115,7 +115,43 @@ called and what came back.
     model calls=2  tokens in=2901 out=118  cost=$0  model=local-ollama/llama3.2:3b
 ```
 
-The same trace is in the API, and it is stored in Postgres:
+A step is cut to 160 characters, to keep the terminal readable. `FULL=1`
+prints every step whole:
+
+```bash
+FULL=1 ./scripts/agent.sh "which personas exist?"
+```
+
+The app writes the same steps on its own standard output, the terminal of
+`npm run dev:all`, as each one happens. They are JSON lines, like the rest of
+its log:
+
+```text
+{"level":"info","service":"api","runId":"ar_5f0c…","startedBy":"operator","goal":"which personas exist?","toolLevel":"create","limits":{"maxSteps":30,"maxCostUSD":0.5,"maxDurationSec":1800},"msg":"agent run started"}
+{"level":"info","service":"api","runId":"ar_5f0c…","step":0,"text":"","toolCalls":[{"name":"list_personas","input":{}}],"stopReason":"tool_calls","vendor":"local-ollama","model":"llama3.2:3b","inputTokens":1450,"outputTokens":21,"costUSD":0,"durationMs":8120,"msg":"agent model turn"}
+{"level":"info","service":"api","method":"GET","url":"/api/v1/personas","status":200,"durationMs":4,"msg":"request"}
+{"level":"info","service":"api","runId":"ar_5f0c…","step":1,"tool":"list_personas","input":{},"ok":true,"durationMs":6,"output":"{\"personas\":[{\"handle\":\"mara\"}]}","msg":"agent tool call"}
+{"level":"info","service":"api","runId":"ar_5f0c…","step":2,"text":"There is one persona, mara.","toolCalls":[],"stopReason":"end","msg":"agent model turn"}
+{"level":"info","service":"api","runId":"ar_5f0c…","status":"succeeded","stopDetail":"The model finished.","modelCalls":2,"inputTokens":2901,"outputTokens":118,"costUSD":0,"msg":"agent run ended"}
+```
+
+- Each turn of the model has what it said, the tools it asked for with their
+  inputs, the tokens and the cost. Each tool call has its input, its result
+  and its time, and between the two is the request the tool sent to the API.
+- A tool that answered with an error, and a run that did not end as
+  `succeeded`, are written as warnings.
+- A text longer than 500 characters is cut in the log, with a note of how
+  much was left out. `LOG_LEVEL=debug` writes everything.
+- No key is ever written.
+
+To keep the log of the app in a file as well as on the screen:
+
+```bash
+npm run dev:all 2>&1 | tee -a tmp/app.log
+```
+
+The log shows a run as it happens. What is kept is the trace, in the API and
+in Postgres, where nothing is cut:
 
 ```bash
 T="Authorization: Bearer $(./scripts/api-key.sh)"
@@ -135,8 +171,9 @@ What is recorded for each run:
 | Record | Where |
 |---|---|
 | The goal, the status, the limits, the tokens and the cost | `GET /agent/runs/<runId>` |
-| Every step: each turn of the model and each tool call with its input and output | The `steps` of the same answer |
-| Every model call in full: what was sent, what came back, and the version of the agent's prompt | `GET /model-calls?pipelineRunId=<runId>`, as an administrator |
+| Every step, whole: each turn of the model and each tool call with its input and output | The `steps` of the same answer |
+| Every model call: the whole conversation that was sent, what came back, and the version of the agent's prompt. A single text of more than 8,192 characters is cut here; the step above keeps it whole | `GET /model-calls?pipelineRunId=<runId>`, as an administrator, and `tmp/model-calls.jsonl` |
+| That a run was started, by whom, and how it ended | The audit log: `agent.run_started`, `agent.run_finished`, `agent.run_cancelled` |
 | What the agent did through the API | The audit log, under the actor `agent` |
 | What the model calls cost | The cost records, under the id of the run |
 
