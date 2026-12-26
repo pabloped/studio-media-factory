@@ -106,6 +106,12 @@ First public version, prepared from a private repository.
   which a video of 180 seconds does not fit in. It waits 10 minutes plus 5
   for each shot, `WAIT_MIN` sets another limit, and when the wait ends first
   it says that the app goes on and how to follow the job.
+- `create-persona.sh` said "Done" when both of its steps had failed. It sent
+  the paths as they were typed, and the app looks for a relative path in its
+  own folder. The persona was left without a face and a voice, and the script
+  could not be run again for it. It now sends absolute paths, stops at the
+  step that fails with the reason the app gives, and completes a persona that
+  already exists. It also showed 0 photos saved when they had been saved.
 - Shots with motion had the wrong length: three 1-second shots produced a
   75-second video.
 - The camera motion of a shot was dropped when a script was imported, so a

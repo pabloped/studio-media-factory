@@ -366,7 +366,7 @@ a red fox standing in fresh snow, soft overcast light --neg people, text, waterm
 a quiet mountain lake at sunrise, mist over the water
 ```
 
-A persona created this way has no voice, and `create-persona.sh` cannot add one later. For a character you also want in videos, create the persona first as shown in [Run a video](#run-a-video), then pass its handle here.
+A persona created this way has no voice. To use it in videos too, run `create-persona.sh` with its handle as shown in [Run a video](#run-a-video): the script adds the face and the voice to a persona that already exists.
 
 **One request through the API.** List your personas to get the `personaId`:
 
@@ -518,7 +518,7 @@ Run these commands in a second terminal, from the repository folder. Replace the
 LANG_CODE=en ./scripts/create-persona.sh mara "Mara" /path/to/face.jpg /path/to/voice.wav "travel"
 ```
 
-The arguments are the handle, the display name, the face photo, the voice recording, and the persona's niche. The niche is a topic tag and is optional. Set `LANG_CODE` to the recording language, such as `es` for Spanish.
+The arguments are the handle, the display name, the face photo, the voice recording, and the persona's niche. The paths can be relative to the folder you are in. When a step fails, the script says why and stops; fix the cause and run the same command again, and it adds what the persona lacks. The niche is a topic tag and is optional. Set `LANG_CODE` to the recording language, such as `es` for Spanish.
 
 - **Face:** a photo, or an image you made with the app. For several photos of the same face, separate the paths with commas.
 - **Voice:** 10–30 seconds of clean speech from one speaker, with no music or background noise, as a mono WAV file at 22050 Hz. Convert any recording with ffmpeg:
