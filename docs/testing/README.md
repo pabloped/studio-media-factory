@@ -13,7 +13,31 @@ npm run build
 ```
 
 Nothing here needs Docker, a GPU or a model. CI runs all of it on every push,
-on Node.js 24. Use Node.js 22 or later locally, as for the app.
+on Node.js 24. Use Node.js 22.13 or later locally.
+
+## Everything, against the real models
+
+The tests above use simulated providers. One script runs every way of using
+the project against the real models, one after the other:
+
+```bash
+./scripts/e2e.sh            # every step, about an hour on a laptop GPU of 8 GB
+./scripts/e2e.sh --quick    # without the three slowest steps
+./scripts/e2e.sh --list     # the steps, and what each one does
+```
+
+It needs the containers and the app running, as in the README, and a persona
+with a cloned voice (`PERSONA=nova ./scripts/e2e.sh`; the default is `mara`).
+The steps are the code checks, the services, one image, a short video with
+and without the persona on screen, a long video, the example of the README,
+the agent with a question and with a video, the MCP server over HTTP, and a
+batch of two videos.
+
+It can be left alone. A step that fails does not stop the others, each step
+writes to its own log in `tmp/e2e/<date and time>/`, and the summary at the
+end is saved there as `summary.txt`. A video counts as made when its file
+exists and does not end before its own narration. Whether an image looks
+right and a voice sounds right is still for a person to judge.
 
 ## What is tested, and how
 

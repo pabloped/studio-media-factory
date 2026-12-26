@@ -14,6 +14,10 @@ First public version, prepared from a private repository.
 
 ### Added
 
+- `./scripts/e2e.sh` runs every way of using the project against the real
+  models, one after the other, and reports which ones worked: the code
+  checks, the services, an image, four kinds of video, the agent, the MCP
+  server over HTTP and a batch. It can be left alone for the hour it takes.
 - A shot can say where in the narration it starts, with `startsAt`: `hook`,
   `beat:2`, `cta`. Each scene is then shown when its sentence is spoken. The
   cloned voice reads up to a fifth faster or slower from one run to the next,
