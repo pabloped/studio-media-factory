@@ -158,7 +158,7 @@ export function createTools(api: ApiClient, options: ToolOptions = {}): AgentToo
           'What the image shows, in English: subject, place, light and style.',
         ),
         negativePrompt: imageShape.negativePrompt.describe(
-          'What the image must not show. It replaces the default list of the app; it is not added to it. Leave it out to keep the default.',
+          'What the image must not show. It replaces the default list of the app; it is not added to it. Leave it out to keep the default, which is written for a picture of one person: it keeps other people out, with words such as "multiple people". For a group, a couple or a crowd, send your own list without those words, for example "deformed, bad anatomy, extra limbs, blurry, low quality, watermark, text".',
         ),
         aspect: imageShape.aspect.describe('Width to height. The default is 9:16, vertical.'),
         count: imageShape.count.describe('How many images to make from this prompt.'),

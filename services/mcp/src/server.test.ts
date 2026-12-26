@@ -193,6 +193,18 @@ describe('MCP server against the app', () => {
       expect(instructions).toContain('cannot publish, approve a review, give a persona a voice');
     });
 
+    it('tells the model that the default negative prompt is for one person', async () => {
+      const { tools } = await client.listTools();
+      const properties = tools.find((t) => t.name === 'generate_image')?.inputSchema.properties as
+        | Record<string, { description?: string }>
+        | undefined;
+      const text = properties?.negativePrompt?.description ?? '';
+      expect(text).toContain('replaces the default list');
+      expect(text).toContain('one person');
+      expect(text).toMatch(/group.*send your own list/);
+      expect(client.getInstructions()).toMatch(/several people.*negativePrompt of your own/);
+    });
+
     it('lists exactly the default tools, each with a description and an input schema', async () => {
       const { tools } = await client.listTools();
       expect(tools.map((t) => t.name)).toEqual(DEFAULT_TOOLS);

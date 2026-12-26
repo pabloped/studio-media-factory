@@ -19,7 +19,7 @@ export function describeTools(tools: readonly AgentTool[]): string {
   return [
     'Studio Media Factory makes images and narrated videos on this computer.',
     'To make a video: call list_personas and get_persona to pick a persona with a cloned voice; write the narration and the scenes yourself and save them with import_script; call start_video; then call wait_for_job again and again until the state is "succeeded" or "failed"; then call list_assets to get the video file.',
-    'To make images only: call generate_image, then wait_for_job, then list_assets.',
+    'To make images only: call generate_image, then wait_for_job, then list_assets. For an image of several people, send a negativePrompt of your own: the default one keeps other people out.',
     has('create_persona') &&
       'To make a new character: call create_persona, generate a portrait of it, and pass that image to set_persona_face.',
     has('decide_review') &&
