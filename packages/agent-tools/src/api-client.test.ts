@@ -77,10 +77,10 @@ describe('ApiClient', () => {
       json(400, {
         detail: 'Invalid request',
         issues: [
-          { path: 'ideaSummary', message: 'Required' },
+          { path: 'ideaSummary', message: 'Invalid input: expected string, received undefined' },
           {
             path: 'structure.shots.0.imagePrompt',
-            message: 'String must contain at least 1 character(s)',
+            message: 'Too small: expected string to have >=1 characters',
           },
           { path: '', message: 'referenceRoles must have the same length' },
         ],
@@ -88,7 +88,7 @@ describe('ApiClient', () => {
     );
     const error = (await client.post('/scripts/import', {}).catch((e: unknown) => e)) as ApiError;
     expect(error.message).toBe(
-      'Invalid request (ideaSummary: Required; structure.shots.0.imagePrompt: String must contain at least 1 character(s); referenceRoles must have the same length)',
+      'Invalid request (ideaSummary: Invalid input: expected string, received undefined; structure.shots.0.imagePrompt: Too small: expected string to have >=1 characters; referenceRoles must have the same length)',
     );
   });
 

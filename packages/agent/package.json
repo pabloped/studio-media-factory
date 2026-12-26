@@ -20,5 +20,8 @@
     "@aivg/core": "0.1.0",
     "@aivg/domain": "0.1.0",
     "@aivg/providers": "0.1.0"
+  },
+  "devDependencies": {
+    "zod": "^4.6.7"
   }
 }

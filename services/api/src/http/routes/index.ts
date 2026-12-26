@@ -130,7 +130,7 @@ export async function registerAllRoutes(
         // to 'any' (back-compat: pre-roles behaviour where InstantID and
         // IPAdapter both saw all refs).
         referenceRoles: z.array(z.enum(['face', 'body', 'any'])).optional(),
-        descriptors: z.record(z.unknown()).default({}),
+        descriptors: z.record(z.string(), z.unknown()).default({}),
       })
       .refine(
         (v) => !v.referenceRoles || v.referenceRoles.length === v.referenceAssetIds.length,
@@ -212,7 +212,7 @@ export async function registerAllRoutes(
         // ref correctly: 'face' for tight portraits (→ InstantID),
         // 'body' for full/half-body shots (→ IPAdapter), 'any' for both.
         roles: z.array(z.enum(['face', 'body', 'any'])).optional(),
-        descriptors: z.record(z.unknown()).default({}),
+        descriptors: z.record(z.string(), z.unknown()).default({}),
       })
       .refine(
         (v) => !v.roles || v.roles.length === v.paths.length,
@@ -1184,8 +1184,8 @@ export async function registerAllRoutes(
         version: z.string(),
         systemPrompt: z.string().optional(),
         userTemplate: z.string(),
-        variableSchema: z.record(z.unknown()),
-        outputSchema: z.record(z.unknown()).optional(),
+        variableSchema: z.record(z.string(), z.unknown()),
+        outputSchema: z.record(z.string(), z.unknown()).optional(),
       })
       .parse(request.body);
     const created = await rt.prompts.createVersion({

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { zodToJsonSchema } from 'zod-to-json-schema';
 import { ApiError } from './api-client.js';
 
 /**
@@ -65,12 +64,16 @@ export function defineTool<Shape extends z.ZodRawShape>(spec: ToolSpec<Shape>): 
     readOnly: spec.readOnly,
     shape: spec.input,
     inputJsonSchema() {
-      const jsonSchema = zodToJsonSchema(schema, { $refStrategy: 'none' }) as Record<
-        string,
-        unknown
-      >;
+      // The schema of what the tool takes in: a field with a default is
+      // optional for the model. Draft 7 is the dialect the model APIs read.
+      const jsonSchema = z.toJSONSchema(schema, {
+        target: 'draft-7',
+        io: 'input',
+      }) as Record<string, unknown>;
       // The model APIs want the schema itself, without the dialect marker.
       delete jsonSchema['$schema'];
+      // A tool takes the fields it declares and no others.
+      jsonSchema['additionalProperties'] = false;
       return jsonSchema;
     },
     async execute(input: unknown): Promise<ToolOutcome> {

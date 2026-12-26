@@ -25,6 +25,7 @@
     "@aivg/providers": "0.1.0",
     "@aivg/queue": "0.1.0",
     "@aivg/routing": "0.1.0",
-    "@aivg/runtime": "0.1.0"
+    "@aivg/runtime": "0.1.0",
+    "zod": "^4.6.7"
   }
 }

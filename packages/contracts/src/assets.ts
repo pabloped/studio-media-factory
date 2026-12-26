@@ -55,7 +55,7 @@ export const assetResponse = z
     signedUrl: z.string().optional(),
     mimeType: z.string(),
     sizeBytes: z.number().int().optional(),
-    metadata: z.record(z.unknown()),
+    metadata: z.record(z.string(), z.unknown()),
     createdAt: z.string(),
   })
   .strict();

@@ -11,7 +11,13 @@ const numberFromString = z
 
 const API_KEY_MIN_LENGTH = 32;
 const apiKey = z
-  .string({ required_error: 'is not set. Run ./scripts/setup-api-keys.sh to create it' })
+  .string({
+    // Only for a key that is missing: any other problem keeps its own message.
+    error: (issue) =>
+      issue.input === undefined
+        ? 'is not set. Run ./scripts/setup-api-keys.sh to create it'
+        : undefined,
+  })
   .min(
     API_KEY_MIN_LENGTH,
     `must have at least ${API_KEY_MIN_LENGTH} characters. Run ./scripts/setup-api-keys.sh to create it`,
