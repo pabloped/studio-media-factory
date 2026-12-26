@@ -18,12 +18,19 @@
 #   ./scripts/generate-longform.sh "a short history of jazz" mara 300 20
 #
 # Defaults: persona=mara, duration=180s (3 min), shotCount=auto (~14s/shot).
+#
+# The script waits 10 minutes plus 5 for each shot, and at least 30. To set
+# another limit, in minutes:  WAIT_MIN=120 ./scripts/generate-longform.sh ...
 set -euo pipefail
 
 THEME="${1:?usage: $0 \"<topic>\" [persona] [durationSec] [shotCount]}"
 HANDLE="${2:-mara}"
 DURATION="${3:-180}"
 SHOT_COUNT="${4:-}"
+
+# A wrong WAIT_MIN stops the script here, before anything is generated.
+source "$(cd "$(dirname "$0")" && pwd)/lib/wait-time.sh"
+longform_wait_min 0 >/dev/null || exit 2
 
 # The API key comes from SMF_API_KEY or from API_KEY_OPERATOR in .env.
 source "$(cd "$(dirname "$0")" && pwd)/lib/api-auth.sh"
@@ -103,13 +110,18 @@ RID=$(curl -s -X POST -H "$T" -H "$H" "$API/render-jobs" \
   -d "{\"scriptId\":\"$SID\",\"deliverables\":[\"short_video\"]}" | jq -r .pipelineRunId)
 echo "    RID=$RID"
 
-# Estimate: N shots × 60-90s SDXL each + voice + composite + subtitle.
-# Default 12 shots × 75s = 15 min image gen alone. Allow 30 min total.
-echo "==> Waiting for stages (max 30 min, polling 15s)…"
-for i in $(seq 1 120); do
+# The wait grows with the number of shots: one image for each, and an image
+# that keeps the face of the persona takes several minutes. WAIT_MIN sets
+# another limit, in minutes.
+SHOTS=$(curl -s -H "$T" "$API/scripts?ideaId=$IID" | jq -r '.items[0].structure.shots | length')
+WAIT=$(longform_wait_min "$SHOTS") || exit 2
+POLLS=$((WAIT * 4))
+FINISHED=""
+echo "==> Waiting for stages (max $WAIT min for $SHOTS shots, polling 15s)…"
+for i in $(seq 1 "$POLLS"); do
   STAGES=$(curl -s -H "$T" "$API/render-jobs/$RID" \
     | jq -c '.stages | map({stage,status})')
-  printf "[%3d/120] %s\n" "$i" "$STAGES"
+  printf "[%3d/%d] %s\n" "$i" "$POLLS" "$STAGES"
 
   SUB_STATUS=$(echo "$STAGES" | jq -r '.[] | select(.stage=="subtitle") | .status' | head -1)
   COMP_STATUS=$(echo "$STAGES" | jq -r '.[] | select(.stage=="composite") | .status' | head -1)
@@ -118,13 +130,20 @@ for i in $(seq 1 120); do
     FINAL_STAGE="composite"; FINAL_STATUS="$COMP_STATUS"
   fi
 
-  [ "$FINAL_STATUS" = "succeeded" ] && { echo "==> $FINAL_STAGE OK"; break; }
+  [ "$FINAL_STATUS" = "succeeded" ] && { echo "==> $FINAL_STAGE OK"; FINISHED=yes; break; }
   if [ "$FINAL_STATUS" = "failed" ] || [ "$FINAL_STATUS" = "dead_letter" ]; then
     echo "==> $FINAL_STAGE $FINAL_STATUS"
+    FINISHED=yes
     break
   fi
   sleep 15
 done
+
+if [ -z "$FINISHED" ]; then
+  echo "==> Not finished after $WAIT min. The app goes on working on it: this script only stopped waiting."
+  echo "    Its state:  curl -s -H \"Authorization: Bearer \$(./scripts/api-key.sh)\" $API/render-jobs/$RID | jq '.stages | map({stage,status})'"
+  echo "    To wait longer next time:  WAIT_MIN=$((WAIT * 2)) $0 ..."
+fi
 
 echo "==> Generated assets:"
 curl -s -H "$T" "$API/assets?pipelineRunId=$RID" \

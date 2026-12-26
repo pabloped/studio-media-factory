@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# Tests for how long scripts/generate-longform.sh waits for a video, and for
+# what it says when the wait ends before the video does.
+#
+# Run with: npm run check:scripts
+#
+# Nothing here talks to the app. `curl` is replaced by a stand-in that answers
+# like an app whose video never finishes, and `sleep` by one that does not wait.
+set -uo pipefail
+
+SCRIPTS="$(cd "$(dirname "$0")/.." && pwd)"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+PASSED=0
+FAILED=0
+
+pass() { PASSED=$((PASSED + 1)); }
+fail() {
+  FAILED=$((FAILED + 1))
+  echo "  FAIL: $1" >&2
+}
+
+# assert_eq NAME EXPECTED ACTUAL
+assert_eq() {
+  if [ "$2" = "$3" ]; then pass; else fail "$1: expected '$2', got '$3'"; fi
+}
+
+# assert_contains NAME TEXT PART
+assert_contains() {
+  case "$2" in
+    *"$3"*) pass ;;
+    *) fail "$1: '$3' not found in: $2" ;;
+  esac
+}
+
+# assert_not_contains NAME TEXT PART
+assert_not_contains() {
+  case "$2" in
+    *"$3"*) fail "$1: '$3' found in: $2" ;;
+    *) pass ;;
+  esac
+}
+
+echo "The wait grows with the number of shots"
+
+# shellcheck source=../lib/wait-time.sh
+source "$SCRIPTS/lib/wait-time.sh"
+unset WAIT_MIN
+
+assert_eq "4 shots" "30" "$(longform_wait_min 4)"
+# 13 shots is what a video of 180 seconds gets. At 3 to 4 minutes an image
+# they take about 45 minutes, which the old limit of 30 did not cover.
+assert_eq "13 shots" "75" "$(longform_wait_min 13)"
+assert_eq "20 shots" "110" "$(longform_wait_min 20)"
+assert_eq "no shots" "30" "$(longform_wait_min 0)"
+assert_eq "a count that is not a number" "30" "$(longform_wait_min null)"
+assert_eq "no count at all" "30" "$(longform_wait_min)"
+
+echo "WAIT_MIN sets another limit"
+
+assert_eq "WAIT_MIN=120" "120" "$(WAIT_MIN=120 longform_wait_min 4)"
+assert_eq "WAIT_MIN shorter than the default" "5" "$(WAIT_MIN=5 longform_wait_min 13)"
+for BAD in abc 0 1.5 -3 "10 min"; do
+  OUT="$(WAIT_MIN="$BAD" longform_wait_min 4 2>&1)"
+  assert_eq "WAIT_MIN='$BAD' is refused" "2" "$?"
+  assert_contains "WAIT_MIN='$BAD' says why" "$OUT" "whole number of minutes"
+done
+
+echo "generate-longform.sh says so when the wait ends before the video"
+
+ENV_FILE="$WORK/env"
+printf '%s\n' "API_KEY_OPERATOR=operator-key-for-the-longform-test-0001" >"$ENV_FILE"
+
+# A stand-in for curl: an app with one persona, where the script is written
+# at once and the video stays in the image stage, or finishes when
+# STUB_DONE=yes. The last argument of every call is the address.
+BIN="$WORK/bin"
+mkdir -p "$BIN"
+cat >"$BIN/curl" <<'STUB'
+#!/usr/bin/env bash
+for last; do :; done
+case "$*" in *"%{http_code}"*) printf '200'; exit 0 ;; esac
+case "$last" in
+  */healthz) ;;
+  */personas) printf '{"items":[{"id":"p_1","handle":"mara"}]}' ;;
+  */content-ideas\?*) printf '{"items":[{"id":"i_1","createdAt":"2026-01-01","title":"t","summary":"s"}]}' ;;
+  */scripts\?*) printf '{"items":[{"id":"s_1","structure":{"hook":"h","beats":["b"],"cta":"c","shots":[{"order":0,"durationSec":5,"imagePrompt":"a"},{"order":1,"durationSec":5,"imagePrompt":"b"}]}}]}' ;;
+  */render-jobs/r_1)
+    if [ "${STUB_DONE:-}" = "yes" ]; then
+      printf '{"stages":[{"stage":"image","status":"succeeded"},{"stage":"subtitle","status":"succeeded"}]}'
+    else
+      printf '{"stages":[{"stage":"image","status":"running"}]}'
+    fi
+    ;;
+  */assets\?*) printf '{"items":[]}' ;;
+  *) printf '{"pipelineRunId":"r_1"}' ;;
+esac
+STUB
+printf '#!/usr/bin/env bash\nexit 0\n' >"$BIN/sleep"
+chmod +x "$BIN/curl" "$BIN/sleep"
+
+# run_longform runs the script with the stand-ins. The output goes to $OUT.
+run_longform() {
+  OUT="$(env -u SMF_API_KEY -u LOCAL_ASSET_STORAGE_PATH PATH="$BIN:$PATH" SMF_ENV_FILE="$ENV_FILE" \
+    WAIT_MIN="${WAIT_MIN:-}" STUB_DONE="${STUB_DONE:-}" \
+    "$SCRIPTS/generate-longform.sh" "a topic" mara 60 2 2>&1)"
+  STATUS=$?
+}
+
+WAIT_MIN=1 run_longform
+assert_contains "says how long it waits, and for how many shots" "$OUT" "max 1 min for 2 shots"
+assert_contains "polls four times a minute" "$OUT" "[  4/4]"
+assert_not_contains "and no more" "$OUT" "/5]"
+assert_contains "says that it stopped waiting" "$OUT" "Not finished after 1 min"
+assert_contains "says that the app goes on" "$OUT" "The app goes on working on it"
+assert_contains "names the job" "$OUT" "render-jobs/r_1"
+assert_contains "says how to wait longer" "$OUT" "WAIT_MIN=2"
+
+run_longform
+assert_contains "without WAIT_MIN: the wait of two shots" "$OUT" "max 30 min for 2 shots"
+assert_contains "without WAIT_MIN: 120 polls" "$OUT" "[120/120]"
+
+WAIT_MIN=1 STUB_DONE=yes run_longform
+assert_contains "a finished video: says so" "$OUT" "subtitle OK"
+assert_not_contains "a finished video: no word about the wait" "$OUT" "Not finished"
+
+WAIT_MIN=soon run_longform
+assert_eq "a wrong WAIT_MIN: exit code" "2" "$STATUS"
+assert_contains "a wrong WAIT_MIN: says why" "$OUT" "whole number of minutes"
+assert_not_contains "a wrong WAIT_MIN: nothing was started" "$OUT" "Persona:"
+
+echo ""
+echo "$PASSED passed, $FAILED failed"
+[ "$FAILED" -eq 0 ]

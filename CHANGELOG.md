@@ -102,6 +102,10 @@ First public version, prepared from a private repository.
 - The prompt of the short script counted 180 words a minute, and the voice
   reads 140: a video asked for at 30 seconds had 41 of narration. It is
   given the same budget of beats and words as the long one.
+- `generate-longform.sh` waited 30 minutes whatever the number of shots,
+  which a video of 180 seconds does not fit in. It waits 10 minutes plus 5
+  for each shot, `WAIT_MIN` sets another limit, and when the wait ends first
+  it says that the app goes on and how to follow the job.
 - Shots with motion had the wrong length: three 1-second shots produced a
   75-second video.
 - The camera motion of a shot was dropped when a script was imported, so a
