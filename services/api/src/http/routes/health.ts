@@ -27,8 +27,18 @@ export async function registerHealthRoutes(
   app.get('/readyz', async (_request, reply) => {
     const checks: Record<string, { healthy: boolean; detail?: string }> = {};
 
-    // Persistence: in-memory by default; ready immediately.
-    checks.persistence = { healthy: true, detail: 'in-memory' };
+    // Where the records are kept. In memory there is nothing to reach. With
+    // Postgres, read one small table to see that it answers.
+    if (deps.config.DATABASE_URL) {
+      try {
+        await deps.persistence.tenants.list();
+        checks.persistence = { healthy: true, detail: 'postgres' };
+      } catch {
+        checks.persistence = { healthy: false, detail: 'postgres: cannot be reached' };
+      }
+    } else {
+      checks.persistence = { healthy: true, detail: 'in-memory' };
+    }
     checks.queue = { healthy: true, detail: `backend=${deps.config.QUEUE_BACKEND}` };
 
     // Storage health via the configured adapter.

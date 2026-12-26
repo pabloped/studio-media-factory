@@ -90,6 +90,8 @@ describe('API routes: what they refuse', () => {
       expect(health.json()).toMatchObject({ status: 'ok', service: 'api' });
       const ready = await built.app.inject({ method: 'GET', url: '/readyz' });
       expect(ready.statusCode).toBe(200);
+      // These tests keep their records in memory, and the route says so.
+      expect(ready.json().checks.persistence).toEqual({ healthy: true, detail: 'in-memory' });
     });
 
     it('gives every answer a correlation id, and keeps the one it was sent', async () => {

@@ -107,6 +107,12 @@ describe.skipIf(!TEST_DATABASE_URL)('the app on Postgres', () => {
     expect(templates.length).toBeGreaterThan(0);
   });
 
+  it('says in its readiness answer that the records are in Postgres', async () => {
+    const ready = await built!.app.inject({ method: 'GET', url: '/readyz' });
+    expect(ready.statusCode).toBe(200);
+    expect(ready.json().checks.persistence).toEqual({ healthy: true, detail: 'postgres' });
+  });
+
   it('produces a video, with everything it records going to the database', async () => {
     const persona = await call<{ id: string }>('POST', '/personas', {
       handle: 'mara',
