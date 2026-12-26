@@ -152,6 +152,7 @@ multi-persona-in-one-video router yet.
 | `scripts/batch-videos.sh <themes.txt> [persona] [gap]` | N videos from a themes file (one per line) |
 | `scripts/run-batch.sh <prompts.txt>` | Image-only batch (legacy; for iterating SDXL prompts) |
 | `scripts/agent.sh "<goal>"` | Gives the agent a goal and prints each step it takes. See [the agent guide](setup/agent.md) |
+| `scripts/check-containers.sh` | Says whether each container sees the folders of the repository. Under WSL a container can start with empty folders after Docker Desktop restarts |
 | `scripts/mcp-server.sh` | Started by an MCP client, or with `--http` by you for a client that connects to an address: gives an AI assistant tools over the API, with the operator key and a level of autonomy. See [the MCP guide](setup/mcp-server.md) |
 
 `generate-video.sh` writes the final mp4 to the configured

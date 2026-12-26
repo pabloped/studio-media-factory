@@ -33,7 +33,7 @@ echo "==> Persona: $HANDLE"
 PID=$(curl -s -H "$T" "$API/personas" \
   | jq -r --arg h "$HANDLE" '.items[] | select(.handle==$h) | .id')
 [ -z "$PID" ] || [ "$PID" = "null" ] \
-  && { echo "Persona '$HANDLE' does not exist"; exit 1; }
+  && { echo "Persona '$HANDLE' does not exist"; missing_persona_hint; exit 1; }
 echo "    PID=$PID"
 
 # A video needs the cloned voice of the persona. Stop here if there is none,

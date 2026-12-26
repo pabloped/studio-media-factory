@@ -663,6 +663,12 @@ What a container does not give you:
 - **The application is not in a container.** The API, the workers, FFmpeg and the scripts run directly on your machine, as your user.
 - **It is not a guarantee.** A container limits what a custom node or a model file can reach. Install them only from sources you trust.
 
+**When your personas or your models seem to be gone.** Under WSL, Docker Desktop can start the containers again before the folders of WSL are available, for example after a restart of Windows. A container then gets an empty folder in place of its own: Postgres creates a new, empty database, so no persona exists, and ComfyUI has no models. Nothing is lost. The folders are intact. This command says which containers see the wrong folder, and how to bring them back:
+
+```bash
+./scripts/check-containers.sh
+```
+
 The application itself runs on your machine with `npm run dev:all`. A container for it is in [infra/app](infra/app/README.md). **It is new and has not been tested yet.**
 
 By default only image generation uses the GPU. The language model and the voice run on the CPU, and ffmpeg uses the NVIDIA video encoder when your build has it.

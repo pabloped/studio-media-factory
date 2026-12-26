@@ -35,6 +35,12 @@ First public version, prepared from a private repository.
   are made so far and for how long the current job has been running.
   `GET /api/v1/render-jobs/:id` returns when each job was queued, taken and
   ended, and the `get_job` and `wait_for_job` tools tell the model.
+- `./scripts/check-containers.sh` says whether each container sees the
+  folders of the repository. Under WSL, a container started before those
+  folders are available gets empty ones: no persona, no models. The scripts
+  point to it when a persona is missing.
+- `GET /readyz` says whether the records are in Postgres or in memory, and
+  whether Postgres answers. It always said in memory.
 - The app writes each step of an agent run on its standard output as it
   happens: the start, each turn of the model, each tool call with its input
   and result, and the end. `FULL=1 ./scripts/agent.sh` prints every step

@@ -1,11 +1,15 @@
 # Postgres persistence (local dev → cloud)
 
-The suite has a hybrid persistence model:
+The suite keeps its records in one of two places:
 
-- **`DATABASE_URL` unset** → 100% in-memory (default; state lost on restart).
-- **`DATABASE_URL` set** → Postgres for the MVP slice (5 tables that need
-  to survive restart); other 18 entity types remain in-memory until
-  ported on demand.
+- **`DATABASE_URL` unset** → in memory. Everything is lost on restart. It is
+  enough to try the suite and for the tests.
+- **`DATABASE_URL` set** → Postgres, for every record: personas, scripts,
+  jobs and assets, and also reviews, schedules, the audit log, the cost
+  records, the model calls, the prompt versions and the agent runs. Only the
+  job queue stays in memory.
+
+`GET /readyz` says which of the two is in use, and whether Postgres answers.
 
 ## Quickstart (local Postgres in Docker)
 
@@ -38,25 +42,24 @@ are new after an update. Nothing has to be run by hand. To apply migrations
 yourself instead, set `DATABASE_AUTO_MIGRATE=false` and run
 `npm run db:migrate -w @aivg/persistence` before you start the suite.
 
-## What's in the MVP slice
+## What is stored
 
-The Postgres-backed entities are the ones that need to survive across
-suite restarts for the user to keep working with a virtual persona:
+Every record. The tables a persona depends on, as an example of what each
+one is for:
 
-| Table | Why it's persistent |
+| Table | What it holds |
 |---|---|
-| `tenants` | The default tenant is auto-seeded; persona handles are scoped to it. |
-| `personas` | Mara, her handle, niche, status. Without this you re-create her on every restart. |
-| `visual_identities` | Her face/body reference image set with role tags. The whole InstantID pipeline reads this. |
-| `voice_profiles` | Her cloned voice (XTTS speaker name + language + tuning). Without this every restart re-uploads the same WAV. |
-| `assets` | Generated images / audio / video (metadata + storage path). Lets the review workflow reach generations from prior sessions. |
+| `tenants` | The default tenant is created when the suite first starts; persona handles belong to it. |
+| `personas` | Each persona: its handle, niche and status. |
+| `visual_identities` | The reference photos of a persona, with the role of each. |
+| `voice_profiles` | The cloned voice of a persona: the speaker name, the language and its settings. |
+| `assets` | The generated images, audio and videos: what each one is and where its file is. The files themselves are in `LOCAL_ASSET_STORAGE_PATH`, not in the database. |
 
-Everything else (render jobs, content ideas, scripts, review tasks,
-publishing, analytics, audit log, etc.) still runs through the in-memory
-implementations. That's intentional: each gets ported when its data
-becomes restart-critical for the user's flow. The pattern is established
-in [`packages/persistence/src/postgres/repos/index.ts`](../../packages/persistence/src/postgres/repos/index.ts) — adding a
-new repo is mostly mechanical.
+The rest are in the same database: render jobs, ideas, scripts, reviews,
+schedules and posts, the audit log, the cost records, the model calls, the
+prompt templates and versions, and the agent runs with their steps. The
+schema is in
+[`packages/persistence/src/postgres/schema/index.ts`](../../packages/persistence/src/postgres/schema/index.ts).
 
 ## Day-to-day operations
 
@@ -161,6 +164,21 @@ rm -rf data/        # wipes everything
 # update POSTGRES_PASSWORD in your .env
 ./scripts/start.sh
 ```
+
+**Every persona is gone, and the database looks new** — under WSL, Docker
+Desktop can start the container again before the folders of WSL are
+available, for example after a restart of Windows. Postgres then gets an
+empty folder in place of `infra/postgres/data`, and creates a new database
+in it. Your data is not lost: it is still in `infra/postgres/data`. Stop the
+suite, then check and restart:
+
+```bash
+./scripts/check-containers.sh        # says which containers see the wrong folder
+docker restart aivg-postgres
+```
+
+Run the check again, then start the suite. The same thing makes ComfyUI
+start with no models.
 
 **`relation "tenants" does not exist`** — the tables were not created.
 This happens only with `DATABASE_AUTO_MIGRATE=false`: run

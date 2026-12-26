@@ -34,16 +34,34 @@ assert_contains() {
   esac
 }
 
+# assert_not_contains NAME TEXT PART
+assert_not_contains() {
+  case "$2" in
+    *"$3"*) fail "$1: '$3' found in: $2" ;;
+    *) pass ;;
+  esac
+}
+
 ENV_FILE="$WORK/env"
 printf '%s\n' "API_KEY_OPERATOR=operator-key-for-the-spec-test-00000001" >"$ENV_FILE"
 
-# A stand-in for curl that only records that it was called.
+# A stand-in for curl that records that it was called. It answers like an
+# app that is not running, unless STUB_CODE and STUB_BODY say what to answer.
 BIN="$WORK/bin"
 CURL_LOG="$WORK/curl.log"
 mkdir -p "$BIN"
 cat >"$BIN/curl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$CURL_LOG"
+if [ -n "${STUB_CODE:-}" ]; then
+  # Write the body to the file named after -o, as curl does.
+  while [ "$#" -gt 0 ]; do
+    if [ "$1" = "-o" ]; then printf '%s' "${STUB_BODY:-}" >"$2"; fi
+    shift
+  done
+  printf '%s' "$STUB_CODE"
+  exit 0
+fi
 printf '%s' "000"
 STUB
 chmod +x "$BIN/curl"
@@ -58,6 +76,7 @@ run_spec() {
   printf '%s\n' "$1" >"$file"
   : >"$CURL_LOG"
   OUT="$(env -u SMF_API_KEY PATH="$BIN:$PATH" SMF_ENV_FILE="$ENV_FILE" \
+    STUB_CODE="${STUB_CODE:-}" STUB_BODY="${STUB_BODY:-}" \
     "$SCRIPTS/run-from-spec.sh" "$file" 2>&1)"
   STATUS=$?
 }
@@ -85,6 +104,14 @@ run_spec "$FULL"
 # The stand-in answers like an app that is not running, which is exit code 4.
 assert_eq "complete spec: passes the check" "4" "$STATUS"
 assert_contains "complete spec: calls the import route" "$(cat "$CURL_LOG")" "/scripts/import"
+
+echo "run-from-spec.sh says what to do when the persona is not there"
+
+STUB_CODE=404 STUB_BODY='{"detail":"Persona not found: mara"}' run_spec "$FULL"
+assert_contains "names the persona" "$OUT" "The persona 'mara' does not exist in the database"
+assert_contains "says how to create it" "$OUT" "create-persona.sh mara"
+assert_contains "points to the check of the containers" "$OUT" "./scripts/check-containers.sh"
+assert_not_contains "every helper it calls exists" "$OUT" "command not found"
 
 echo ""
 echo "$PASSED passed, $FAILED failed"

@@ -40,7 +40,7 @@ echo "==> Persona: $HANDLE | duration: ${DURATION}s | shots: ${SHOT_COUNT:-auto}
 PID=$(curl -s -H "$T" "$API/personas" \
   | jq -r --arg h "$HANDLE" '.items[] | select(.handle==$h) | .id')
 [ -z "$PID" ] || [ "$PID" = "null" ] \
-  && { echo "Persona '$HANDLE' does not exist"; exit 1; }
+  && { echo "Persona '$HANDLE' does not exist"; missing_persona_hint; exit 1; }
 echo "    PID=$PID"
 
 echo "==> Idea about: \"$THEME\""
