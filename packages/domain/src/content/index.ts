@@ -49,6 +49,11 @@ export interface Shot {
    *  Implemented via ffmpeg `zoompan` per-clip before the concat/xfade
    *  chain. Free; no AI cost. */
   motion?: 'static' | 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right';
+  /** The part of the narration the shot starts with: "hook", "beat:2" or
+   *  "cta". When every shot of a script has one, each shot is shown when
+   *  its part begins in the recorded narration, and `durationSec` is only
+   *  an estimate. See shot-anchors.ts. */
+  startsAt?: string;
 }
 
 export interface ScriptStructure {
@@ -132,3 +137,5 @@ export interface Script extends AuditMeta {
   durationTargetSec: number;
   status: ScriptStatus;
 }
+
+export * from './shot-anchors.js';

@@ -92,6 +92,66 @@ export interface FittedScenes {
   change: 'kept' | 'lengthened' | 'shortened';
 }
 
+/** A scene shorter than this is too short to show, with or without a fade. */
+const MIN_SCENE_MS = 700;
+
+/**
+ * Scenes that follow the narration: each one is shown when the part of the
+ * narration it names begins.
+ *
+ * `parts` is the narration as it is read: the hook, each beat, the closing
+ * line. `anchors` gives, for each scene, the position in `parts` of the part
+ * it starts with. When each part begins is told from the text: the voice
+ * reads at a steady pace, so a part begins after the share of the words that
+ * come before it. That is also how the classic captions are timed, so a
+ * scene changes with the caption of its sentence.
+ *
+ * A scene that comes in with a fade starts fading half a fade before its
+ * part, so that the two meet in the middle. The last scene runs to the end
+ * of the narration.
+ *
+ * It gives back the length of each scene, or nothing when the scenes cannot
+ * be placed: no narration, a wrong anchor, or two parts so close that a
+ * scene would only flash. The caller then uses the written durations.
+ */
+export function scenesAtNarration(
+  parts: readonly string[],
+  anchors: readonly number[],
+  fades: readonly boolean[],
+  narrationMs: number | undefined,
+  fadeMs: number,
+): number[] | undefined {
+  if (anchors.length === 0 || anchors.length !== fades.length) return undefined;
+  if (narrationMs === undefined || !Number.isFinite(narrationMs) || narrationMs <= 0)
+    return undefined;
+  const words = parts.map(countWords);
+  const totalWords = words.reduce((a, b) => a + b, 0);
+  if (totalWords === 0) return undefined;
+
+  // When the transition into each scene begins.
+  const begins: number[] = [];
+  for (const [i, anchor] of anchors.entries()) {
+    if (!Number.isInteger(anchor) || anchor < 0 || anchor >= parts.length) return undefined;
+    if (i === 0) {
+      if (anchor !== 0) return undefined;
+      begins.push(0);
+      continue;
+    }
+    const wordsBefore = words.slice(0, anchor).reduce((a, b) => a + b, 0);
+    const partStartMs = (wordsBefore / totalWords) * narrationMs;
+    begins.push(fades[i] ? Math.max(0, partStartMs - fadeMs / 2) : partStartMs);
+  }
+
+  // A fade overlaps the scene before it, which has to last that much longer.
+  const durations = begins.map((begin, i) => {
+    const next = begins[i + 1];
+    if (next === undefined) return Math.round(narrationMs + TAIL_MS - begin);
+    return Math.round(next + (fades[i + 1] ? fadeMs : 0) - begin);
+  });
+  if (durations.some((d) => d < MIN_SCENE_MS)) return undefined;
+  return durations;
+}
+
 /** Images go on for this long after the last word, so the end is not abrupt. */
 const TAIL_MS = 200;
 /** A scene that would be on screen for less than this counts as not shown. */

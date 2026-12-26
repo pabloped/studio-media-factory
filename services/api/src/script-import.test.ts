@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { importScriptRequest } from '@aivg/contracts';
+import { shotAnchorProblem } from '@aivg/domain';
 import { createLogger, loadConfig } from '@aivg/core';
 import type { MockLLMProvider } from '@aivg/providers';
 import { registerAllWorkers } from '@aivg/worker';
@@ -463,6 +464,62 @@ describe('importing a script', () => {
     });
   });
 
+  describe('shots that say where in the narration they start', () => {
+    // 100 words are 40 seconds: the hook ends at 2, the closing line starts at 38.
+    const anchored = (anchors: Array<string | undefined>): Record<string, unknown> => ({
+      structure: {
+        ...narration(100),
+        shots: anchors.map((startsAt, order) => ({
+          order,
+          imagePrompt: `scene ${order}`,
+          // Written for a slower reading: 50 seconds in all.
+          durationSec: order === 2 ? 30 : 10,
+          ...(startsAt !== undefined && { startsAt }),
+        })),
+      },
+    });
+
+    it('are placed by the narration, not by the seconds written on them', async () => {
+      // Without "startsAt" the narration ends during the last shot, so the
+      // written durations are kept and the video is cut at their end.
+      expect(await editedVideoMs(anchored([undefined, undefined, undefined]))).toBe(50_000);
+      // With it, the scenes run to the end of the narration and a moment more.
+      expect(await editedVideoMs(anchored(['hook', 'beat:1', 'cta']))).toBe(40_200);
+    });
+
+    it('keep the field when the script is stored', async () => {
+      const imported = await post('/scripts/import', spec(anchored(['hook', 'beat:1', 'cta'])));
+      expect(imported.status).toBe(201);
+      const { scriptId } = imported.body as { scriptId: string };
+      const stored = (await get(`/scripts/${scriptId}`)) as {
+        structure: { shots: Array<{ startsAt?: string }> };
+      };
+      expect(stored.structure.shots.map((shot) => shot.startsAt)).toEqual([
+        'hook',
+        'beat:1',
+        'cta',
+      ]);
+    });
+
+    it.each([
+      [['hook', undefined, 'cta'], '2 of 3 shots have it'],
+      [['beat:1', 'cta', undefined], '2 of 3 shots have it'],
+      [['beat:1', 'cta'], 'The first shot must start at "hook"'],
+      [['hook', 'beat:5', 'cta'], 'the script has 1 beats'],
+      [['hook', 'cta', 'beat:1'], 'which is not after "cta"'],
+    ])('are refused when they do not follow the narration: %j', async (anchors, message) => {
+      const refused = await post('/scripts/import', spec(anchored(anchors)));
+      expect(refused.status).toBe(400);
+      expect((refused.body as { detail: string }).detail).toContain(message);
+    });
+
+    it('are refused when the text is not the name of a part', async () => {
+      const refused = await post('/scripts/import', spec(anchored(['hook', 'the middle', 'cta'])));
+      expect(refused.status).toBe(400);
+      expect(JSON.stringify(refused.body)).toContain('startsAt');
+    });
+  });
+
   it('refuses a motion it does not know', async () => {
     const structure = spec()['structure'] as Record<string, unknown>;
     const res = await post(
@@ -547,5 +604,7 @@ describe('the example specs in scripts/specs', () => {
   it.each(files)('%s is a script the API accepts', (file) => {
     const parsed = importScriptRequest.safeParse(JSON.parse(readFileSync(`${dir}${file}`, 'utf8')));
     expect(parsed.success ? [] : parsed.error.issues).toEqual([]);
+    // Shots that say where in the narration they start do so in order.
+    if (parsed.success) expect(shotAnchorProblem(parsed.data.structure)).toBeUndefined();
   });
 });

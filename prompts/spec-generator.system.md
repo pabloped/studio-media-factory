@@ -167,6 +167,10 @@ This is the canonical schema. Every field listed under "REQUIRED" must be presen
                                      // long enough for the eye to read the scene, short
                                      // enough not to bore.
 
+        "startsAt": "<string>",      // REQUIRED in every shot. The part of the narration the shot starts
+                                     // with: "hook" for the first shot, then "beat:1", "beat:2"… or "cta",
+                                     // in order. The shot is shown when that part is spoken.
+
         "motion": "<enum>",          // OPTIONAL. Subtle Ken Burns motion on the still.
                                      // One of: "static" | "zoom-in" | "zoom-out" |
                                      // "pan-left" | "pan-right".

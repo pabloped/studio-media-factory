@@ -81,6 +81,9 @@ Output ONLY a JSON object. No markdown fences. No commentary. No preamble. No tr
                                      //   Subject + environment + emotional beat + lighting/camera.
                                      //   See IMAGE PROMPT RULES below.
         "durationSec": <number>,     // REQUIRED. 0.5-60. Sum ≈ durationTargetSec. Sweet spot 12-20s/shot.
+        "startsAt": "<string>",      // REQUIRED in every shot. The part of the narration the shot starts
+                                     //   with: "hook" for the first shot, then "beat:1", "beat:2"… or "cta",
+                                     //   in order. The shot is shown when that part is spoken.
         "motion": "<enum>",          // OPTIONAL (default "static"). Subtle Ken Burns. One of:
                                      //   "static" | "zoom-in" | "zoom-out" | "pan-left" | "pan-right".
                                      //   Vary across shots — never use the same motion 3 times in a row.

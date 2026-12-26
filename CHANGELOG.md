@@ -14,6 +14,10 @@ First public version, prepared from a private repository.
 
 ### Added
 
+- A shot can say where in the narration it starts, with `startsAt`: `hook`,
+  `beat:2`, `cta`. Each scene is then shown when its sentence is spoken. The
+  cloned voice reads up to a fifth faster or slower from one run to the next,
+  and with fixed durations the scenes fell a sentence behind.
 - `FACE=off` in front of `generate-video.sh`, `generate-longform.sh` or
   `batch-videos.sh` makes a video where the persona only narrates: the images
   are scenes with no person in them. It is `useIdentity: false` in the request

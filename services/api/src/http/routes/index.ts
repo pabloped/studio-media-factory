@@ -30,6 +30,7 @@ import type {
   Shot,
   VoiceProfile,
 } from '@aivg/domain';
+import { shotAnchorProblem } from '@aivg/domain';
 import type { StorageProvider, VoiceProvider } from '@aivg/providers';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -567,6 +568,10 @@ export async function registerAllRoutes(
       });
     }
     assertCaptionStyleAvailable(parsed.data.structure.captionStyle);
+    // Shots that say where in the narration they start have to do so in
+    // order, from the hook on.
+    const anchorProblem = shotAnchorProblem(parsed.data.structure);
+    if (anchorProblem !== undefined) throw new ValidationError(anchorProblem);
     const persona = await rt.persistence.personas.findByHandle(
       ctx.tenantId,
       parsed.data.personaHandle,
@@ -601,6 +606,7 @@ export async function registerAllRoutes(
       if (sh.transitionIn !== undefined) out.transitionIn = sh.transitionIn;
       if (sh.dialogText !== undefined) out.dialogText = sh.dialogText;
       if (sh.motion !== undefined) out.motion = sh.motion;
+      if (sh.startsAt !== undefined) out.startsAt = sh.startsAt;
       return out;
     });
     const structure: Script['structure'] = {

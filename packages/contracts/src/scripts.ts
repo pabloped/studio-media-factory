@@ -49,6 +49,14 @@ export const shotSchema = z
     motion: z
       .enum(['static', 'zoom-in', 'zoom-out', 'pan-left', 'pan-right'])
       .optional(),
+    /** The part of the narration the shot starts with: "hook", "beat:2"
+     *  (the second beat) or "cta". Give it to every shot or to none. With
+     *  it, a shot is shown when its part begins in the recorded narration,
+     *  whatever pace the voice read at. */
+    startsAt: z
+      .string()
+      .regex(/^(hook|cta|beat:[1-9][0-9]*)$/, 'Use "hook", "beat:1", "beat:2"… or "cta"')
+      .optional(),
   })
   .strict();
 export type Shot = z.infer<typeof shotSchema>;

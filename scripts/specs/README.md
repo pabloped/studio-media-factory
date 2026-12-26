@@ -54,6 +54,8 @@ Run any of them with:
         "order": 0,             // starts at 0, no gaps
         "imagePrompt": "Full SDXL prompt — scene, lighting, framing, style.",
         "durationSec": 8,       // 0.5 to 60
+        "startsAt": "hook",     // optional: the part of the narration the shot starts with.
+                                // "hook" | "beat:1", "beat:2"… | "cta". Give it to every shot or to none
         "motion": "zoom-in",    // "static" (default) | "zoom-in" | "zoom-out" | "pan-left" | "pan-right"
         "transitionIn": "cut"   // "cut" (default) | "fade" (needs ffmpeg 4.3 or later)
       },
@@ -89,9 +91,18 @@ The persona named in `personaHandle` must exist and have a voice. The examples u
    cut: the video lasts as long as the voice, so more words give a longer
    video. For 180 s write about 390 words across hook+beats+cta.
 
-2. **Then shots**. One shot = one image. Give each shot the seconds its
-   part of the narration takes, and leave the last one a few seconds long.
-   The video lasts as long as the narration, and the shots are fitted to it:
+2. **Then shots**. One shot = one image. The best way to time them is to
+   say where in the narration each one starts, with `"startsAt"`: `"hook"`
+   for the first shot, then `"beat:2"`, `"beat:4"`, `"cta"` and so on, in
+   order. Each shot is then shown when its sentence begins in the recorded
+   narration. The cloned voice reads up to a fifth faster or slower from
+   one run to the next, and the shots follow it. `durationSec` is still
+   required and is then only an estimate. Give `startsAt` to every shot or
+   to none; `example-project-intro-en.json` uses it.
+
+   Without `startsAt`, give each shot the seconds its part of the narration
+   takes, and leave the last one a few seconds long. The video lasts as
+   long as the narration, and the shots are fitted to it:
    - Narration that ends while the last shot is on screen: your durations
      are used as they are, and the last shot is cut short where the voice
      ends. This is the case to aim for: each shot stays with its sentence.

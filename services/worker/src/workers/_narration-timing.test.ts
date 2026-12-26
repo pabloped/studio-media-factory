@@ -4,6 +4,7 @@ import {
   MAX_BEATS_LONG,
   MAX_BEATS_SHORT,
   narrationBudget,
+  scenesAtNarration,
   trimToBudget,
 } from './_narration-timing.js';
 
@@ -196,5 +197,61 @@ describe('trimToBudget', () => {
     const beats = [words(40), words(40), words(40)];
     trimToBudget({ hook: 'a', beats, cta: 'b' }, 40);
     expect(beats).toHaveLength(3);
+  });
+});
+
+describe('scenesAtNarration', () => {
+  const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
+  // A narration of 100 words: a hook of 10, three beats of 20, 30 and 20, an
+  // ending of 20. At 100 seconds, a word is a second.
+  const parts = [words(10), words(20), words(30), words(20), words(20)];
+  const cuts = (n: number) => Array.from({ length: n }, () => false);
+
+  it('shows each scene when its part of the narration begins', () => {
+    // Scenes at the hook, the second beat and the ending: 0, 30 and 80 seconds.
+    const scenes = scenesAtNarration(parts, [0, 2, 4], cuts(3), 100_000, FADE);
+    expect(scenes).toEqual([30_000, 50_000, 20_200]);
+  });
+
+  it('follows the voice: the same script read faster gives shorter scenes', () => {
+    // The case that was found: scenes timed for 48 seconds, read in 39.
+    const slow = scenesAtNarration(parts, [0, 1, 3], cuts(3), 48_000, FADE)!;
+    const fast = scenesAtNarration(parts, [0, 1, 3], cuts(3), 39_200, FADE)!;
+    expect(slow.slice(0, 2)).toEqual([4_800, 24_000]);
+    expect(fast.slice(0, 2)).toEqual([3_920, 19_600]);
+    // Both run to the end of their narration, and a moment more.
+    expect(sum(slow)).toBe(48_200);
+    expect(sum(fast)).toBe(39_200 + 200);
+  });
+
+  it('starts a fade half a fade before the part, and counts its overlap', () => {
+    const scenes = scenesAtNarration(parts, [0, 2, 4], [false, true, true], 100_000, FADE)!;
+    // The fade into the second scene runs from 29.75 to 30.25 seconds, so the
+    // first scene lasts until 30.25. The second starts at 29.75 and lasts
+    // until the next fade ends, at 80.25.
+    expect(scenes).toEqual([30_250, 50_500, 20_450]);
+    // What is seen: the scenes less the two overlaps, to the end of the narration.
+    expect(sum(scenes) - 2 * FADE).toBe(100_200);
+  });
+
+  it('gives nothing when the scenes cannot be placed, so the written durations are used', () => {
+    // No narration, or its length is not known.
+    for (const narration of [undefined, 0, Number.NaN]) {
+      expect(scenesAtNarration(parts, [0, 2], cuts(2), narration, FADE)).toBeUndefined();
+    }
+    // The first scene does not start at the hook.
+    expect(scenesAtNarration(parts, [1, 2], cuts(2), 100_000, FADE)).toBeUndefined();
+    // A part the narration does not have.
+    expect(scenesAtNarration(parts, [0, 9], cuts(2), 100_000, FADE)).toBeUndefined();
+    // No scenes, or a narration with no words.
+    expect(scenesAtNarration(parts, [], [], 100_000, FADE)).toBeUndefined();
+    expect(scenesAtNarration(['', ''], [0, 1], cuts(2), 100_000, FADE)).toBeUndefined();
+  });
+
+  it('gives nothing when a scene would only flash by', () => {
+    // The hook is one word of a hundred: the second scene would come after
+    // a tenth of a second.
+    const short = [words(1), words(99)];
+    expect(scenesAtNarration(short, [0, 1], cuts(2), 10_000, FADE)).toBeUndefined();
   });
 });
