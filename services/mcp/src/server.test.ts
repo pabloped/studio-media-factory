@@ -322,6 +322,10 @@ describe('MCP server against the app', () => {
       // The same run, seen without waiting.
       const now = await call('get_job', { pipelineRunId });
       expect(now.data).toMatchObject({ pipelineRunId, state: 'succeeded' });
+      // A run that has ended says how long it took, and has no progress.
+      expect(typeof now.data['elapsedSec']).toBe('number');
+      expect(now.data['elapsedSec']).toBeGreaterThanOrEqual(0);
+      expect(now.data['progress']).toBeUndefined();
     });
 
     it('applies the defaults of the API when only a prompt is given', async () => {

@@ -239,14 +239,17 @@ Response: `{ "pipelineRunId": "r_..." }`
 
 #### `GET /render-jobs/{pipelineRunId}`
 
-Returns DAG status:
+Returns one entry for each job of the run, in the order they were queued.
+There is no status of the run as a whole: the client tells it from the
+stages. `startedAt` is there once a worker has taken the job, and
+`finishedAt` once it has ended.
 ```json
 {
-  "status": "running",
+  "pipelineRunId": "r_...",
   "stages": [
-    { "stage": "image", "status": "succeeded" },
-    { "stage": "voice", "status": "running" },
-    { "stage": "video", "status": "queued" }
+    { "stage": "voice", "status": "succeeded", "attempts": 1, "outputAssetId": "a_...", "createdAt": "2026-01-01T10:00:00.000Z", "startedAt": "2026-01-01T10:00:01.000Z", "finishedAt": "2026-01-01T10:00:40.000Z" },
+    { "stage": "image", "status": "running", "attempts": 1, "createdAt": "2026-01-01T10:00:00.000Z", "startedAt": "2026-01-01T10:00:41.000Z" },
+    { "stage": "image", "status": "queued", "attempts": 0, "createdAt": "2026-01-01T10:00:00.000Z" }
   ]
 }
 ```

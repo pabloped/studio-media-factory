@@ -279,6 +279,16 @@ describe('API routes: what they refuse', () => {
       expect(job.body['stages']).toEqual(
         expect.arrayContaining([expect.objectContaining({ stage: 'image', status: 'succeeded' })]),
       );
+      // Each job says when it was queued, taken and ended.
+      const image = (job.body['stages'] as Array<Record<string, string>>).find(
+        (stage) => stage['stage'] === 'image',
+      );
+      for (const field of ['createdAt', 'startedAt', 'finishedAt']) {
+        expect(Number.isNaN(Date.parse(image?.[field] ?? '')), field).toBe(false);
+      }
+      expect(Date.parse(image!['finishedAt']!)).toBeGreaterThanOrEqual(
+        Date.parse(image!['createdAt']!),
+      );
     });
 
     it('needs a persona to list ideas or scripts', async () => {

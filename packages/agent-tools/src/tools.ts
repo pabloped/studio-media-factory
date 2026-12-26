@@ -146,7 +146,7 @@ export function createTools(api: ApiClient, options: ToolOptions = {}): AgentToo
       name: 'generate_image',
       title: 'Generate images',
       description:
-        'Start generating one or more images from a text prompt. Returns at once with a pipelineRunId: call wait_for_job with it, then list_assets to get the files. One image takes from one to several minutes on a home computer.',
+        'Start generating one or more images from a text prompt. Returns at once with a pipelineRunId: call wait_for_job with it, then list_assets to get the files. One image takes from one to several minutes on a home computer. An image with several faces can take much longer: when the app refines faces, each face adds about as much time as the image itself.',
       level: 'create',
       readOnly: false,
       input: {
@@ -253,7 +253,7 @@ export function createTools(api: ApiClient, options: ToolOptions = {}): AgentToo
       name: 'get_job',
       title: 'Check a job',
       description:
-        'Show at once how far a run is: "running", "succeeded" or "failed", and the status of each stage. Use wait_for_job instead when you only want to know when it ends.',
+        'Show at once how far a run is: "running", "succeeded" or "failed", the status of each stage, how long it has taken, and for a run that has not ended, how many jobs of the current stage are done and for how long the current one has been running. It cannot see inside one job: there is no percentage of one image. Use wait_for_job instead when you only want to know when it ends.',
       level: 'create',
       readOnly: true,
       input: { pipelineRunId },
@@ -263,7 +263,7 @@ export function createTools(api: ApiClient, options: ToolOptions = {}): AgentToo
     defineTool({
       name: 'wait_for_job',
       title: 'Wait for a job',
-      description: `Wait until a run ends, for at most ${maxWaitSec} seconds, and report its state. A long run is still "running" when the wait ends: call this again with the same pipelineRunId. That is normal for a video.`,
+      description: `Wait until a run ends, for at most ${maxWaitSec} seconds, and report its state. A long run is still "running" when the wait ends: the answer says which stage it is in, how many of that stage are done and for how long the current one has been running. Call this again with the same pipelineRunId. That is normal for a video, and for an image with several faces.`,
       level: 'create',
       readOnly: true,
       input: {

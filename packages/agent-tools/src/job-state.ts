@@ -4,6 +4,23 @@ export interface JobStage {
   status: string;
   attempts?: number;
   outputAssetId?: string;
+  /** When the job was queued, taken by a worker and ended. ISO dates. */
+  createdAt?: string;
+  startedAt?: string;
+  finishedAt?: string;
+}
+
+/** Where a run that has not ended is. */
+export interface JobProgress {
+  /** The stage the run is in. */
+  stage: string;
+  /** How many jobs of that stage have ended well, and how many there are so far. */
+  done: number;
+  total: number;
+  /** Whether the job it is on has been taken by a worker or waits for its turn. */
+  current: 'running' | 'waiting';
+  /** For how long, in seconds. Missing when the app did not say when. */
+  currentForSec?: number;
 }
 
 export type JobState = 'unknown' | 'running' | 'succeeded' | 'failed';
@@ -17,6 +34,13 @@ export interface JobSummary {
   message: string;
   /** How many jobs of each stage are in each status, in the order they started. */
   stages: Array<{ stage: string; status: string; count: number }>;
+  /**
+   * Seconds since the run was started, or how long it took once it has ended.
+   * Missing when the app did not say when its jobs were queued.
+   */
+  elapsedSec?: number;
+  /** Only while the run is running. */
+  progress?: JobProgress;
 }
 
 /** A job in one of these will not run again. */
@@ -41,8 +65,27 @@ const VIDEO_STAGES = new Set(['voice', 'lipsync', 'composite', 'subtitle']);
  * - Video: `image` and `voice`, then `identity`, then `composite`, then
  *   `subtitle` unless the script turned captions off. `lipsync` is optional
  *   and its failure does not stop the video.
+ *
+ * A run that has not ended also says how far it is: the stage it is in, how
+ * many jobs of that stage are done, and for how long the current one has been
+ * running. That is all the app knows. It cannot see inside a job, so there is
+ * no percentage of one image.
  */
-export function summarizeJob(pipelineRunId: string, stages: readonly JobStage[]): JobSummary {
+export function summarizeJob(
+  pipelineRunId: string,
+  stages: readonly JobStage[],
+  now: number = Date.now(),
+): JobSummary {
+  const summary = decide(pipelineRunId, stages);
+  const elapsedSec = elapsedOf(stages, summary.state === 'running', now);
+  const timed = { ...summary, ...(elapsedSec !== undefined && { elapsedSec }) };
+  if (summary.state !== 'running') return timed;
+  const progress = progressOf(stages, now);
+  if (!progress) return timed;
+  return { ...timed, progress, message: `${describeProgress(progress)} ${NOT_FINISHED}` };
+}
+
+function decide(pipelineRunId: string, stages: readonly JobStage[]): JobSummary {
   const counts = countStages(stages);
   const base = { pipelineRunId, stages: counts };
 
@@ -143,9 +186,65 @@ export function summarizeJob(pipelineRunId: string, stages: readonly JobStage[])
 const VIDEO_READY =
   'The video is ready. Call list_assets with this pipelineRunId and type "video" to get it.';
 
+const NOT_FINISHED = 'Not finished yet: call wait_for_job again.';
+
 function stillRunning(stage: string | undefined): string {
   const where = stage ? `Working on the ${stage} stage. ` : '';
-  return `${where}Not finished yet: call wait_for_job again.`;
+  return `${where}${NOT_FINISHED}`;
+}
+
+const ENDED = (status: string): boolean => status === 'succeeded' || STOPPED.has(status);
+
+function secondsBetween(from: string | undefined, to: number): number | undefined {
+  if (from === undefined) return undefined;
+  const start = Date.parse(from);
+  if (Number.isNaN(start)) return undefined;
+  return Math.max(0, Math.round((to - start) / 1000));
+}
+
+/** From the first job queued until now, or until the last one ended. */
+function elapsedOf(stages: readonly JobStage[], running: boolean, now: number): number | undefined {
+  const starts = stages.map((s) => Date.parse(s.createdAt ?? '')).filter((t) => !Number.isNaN(t));
+  if (starts.length === 0) return undefined;
+  const ends = stages.map((s) => Date.parse(s.finishedAt ?? '')).filter((t) => !Number.isNaN(t));
+  const end = running || ends.length === 0 ? now : Math.max(...ends);
+  return Math.max(0, Math.round((end - Math.min(...starts)) / 1000));
+}
+
+function progressOf(stages: readonly JobStage[], now: number): JobProgress | undefined {
+  const current = stages.find((s) => !ENDED(s.status));
+  if (!current) return undefined;
+  const sameStage = stages.filter((s) => s.stage === current.stage);
+  // A job a worker has taken, before one that waits for its turn.
+  const taken = sameStage.find((s) => s.status === 'running') ?? current;
+  const isRunning = taken.status === 'running';
+  const currentForSec = secondsBetween(isRunning ? taken.startedAt : taken.createdAt, now);
+  return {
+    stage: current.stage,
+    done: sameStage.filter((s) => s.status === 'succeeded').length,
+    total: sameStage.length,
+    current: isRunning ? 'running' : 'waiting',
+    ...(currentForSec !== undefined && { currentForSec }),
+  };
+}
+
+function describeProgress(progress: JobProgress): string {
+  const many = progress.total > 1;
+  const counted = many ? `: ${progress.done} of ${progress.total} done` : '';
+  const time = progress.currentForSec !== undefined ? formatDuration(progress.currentForSec) : '';
+  const subject = many ? 'The current one' : 'It';
+  const doing =
+    progress.current === 'running'
+      ? `${subject} has been running${time ? ` for ${time}` : ''}.`
+      : `${subject} is waiting for its turn${time ? `, for ${time} now` : ''}.`;
+  return `Working on the ${progress.stage} stage${counted}. ${doing}`;
+}
+
+/** 45 → "45 s", 130 → "2 min 10 s". */
+export function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds} s`;
+  const rest = seconds % 60;
+  return `${Math.floor(seconds / 60)} min${rest > 0 ? ` ${rest} s` : ''}`;
 }
 
 function describeStopped(status: string): string {

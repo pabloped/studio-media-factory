@@ -843,7 +843,16 @@ export async function registerAllRoutes(
     const jobs = await rt.persistence.renderJobs.listByPipelineRun(pipelineRunId);
     return {
       pipelineRunId,
-      stages: jobs.map((j) => ({ stage: j.stage, status: j.status, attempts: j.attempts, ...(j.outputAssetId !== undefined && { outputAssetId: j.outputAssetId }) })),
+      stages: jobs.map((j) => ({
+        stage: j.stage,
+        status: j.status,
+        attempts: j.attempts,
+        ...(j.outputAssetId !== undefined && { outputAssetId: j.outputAssetId }),
+        // When each job was queued, taken and ended, to tell how far a run is.
+        createdAt: j.createdAt,
+        ...(j.startedAt !== undefined && { startedAt: j.startedAt }),
+        ...(j.finishedAt !== undefined && { finishedAt: j.finishedAt }),
+      })),
     };
   });
 
