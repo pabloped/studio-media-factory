@@ -1,6 +1,7 @@
 {
   "name": "@aivg/agent-tools",
   "version": "0.1.0",
+  "description": "The tools a language model can call, each one a request to the API. The MCP server and the agent of the app share them.",
   "private": true,
   "type": "module",
   "main": "dist/index.js",

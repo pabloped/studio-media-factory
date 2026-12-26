@@ -1,6 +1,7 @@
 {
   "name": "@aivg/queue",
   "version": "0.1.0",
+  "description": "The job queue: the interface, the in-memory implementation, the queues and their retry rules.",
   "private": true,
   "type": "module",
   "main": "dist/index.js",

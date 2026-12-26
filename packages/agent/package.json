@@ -1,6 +1,7 @@
 {
   "name": "@aivg/agent",
   "version": "0.1.0",
+  "description": "The agent loop: a model works on a goal by calling tools, with limits of steps, cost and time.",
   "private": true,
   "type": "module",
   "main": "dist/index.js",

@@ -1,6 +1,7 @@
 {
   "name": "@aivg/routing",
   "version": "0.1.0",
+  "description": "The router that picks a provider for a call, retries it, stops calling one that fails, enforces the spending caps and records the call and its cost.",
   "private": true,
   "type": "module",
   "main": "dist/index.js",

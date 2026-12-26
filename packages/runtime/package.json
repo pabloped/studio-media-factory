@@ -1,6 +1,7 @@
 {
   "name": "@aivg/runtime",
   "version": "0.1.0",
+  "description": "Builds everything the app needs when it starts: persistence, providers, router, queue, pipeline and prompts.",
   "private": true,
   "type": "module",
   "main": "dist/index.js",

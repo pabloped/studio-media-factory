@@ -1,6 +1,7 @@
 {
   "name": "@aivg/core",
   "version": "0.1.0",
+  "description": "Configuration, logger, error classes and ids shared by every package.",
   "private": true,
   "type": "module",
   "main": "dist/index.js",

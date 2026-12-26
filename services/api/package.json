@@ -1,6 +1,7 @@
 {
   "name": "@aivg/api",
   "version": "0.1.0",
+  "description": "The HTTP API of the app, and the agent that runs inside it.",
   "private": true,
   "type": "module",
   "main": "dist/main.js",

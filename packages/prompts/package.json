@@ -1,6 +1,7 @@
 {
   "name": "@aivg/prompts",
   "version": "0.1.0",
+  "description": "The prompt templates, with versions, and the rendering of a prompt from its variables.",
   "private": true,
   "type": "module",
   "main": "dist/index.js",

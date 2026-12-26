@@ -1,6 +1,7 @@
 {
   "name": "@aivg/persistence",
   "version": "0.1.0",
+  "description": "The repositories, in memory and in Postgres with Drizzle, and the migrations.",
   "private": true,
   "type": "module",
   "main": "dist/index.js",
