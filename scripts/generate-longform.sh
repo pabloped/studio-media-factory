@@ -59,18 +59,35 @@ PID=$(curl -s -H "$T" "$API/personas" \
   && { echo "Persona '$HANDLE' does not exist"; missing_persona_hint; exit 1; }
 echo "    PID=$PID"
 
+# The newest idea of the persona before this run, to tell the idea this run
+# asks for from an older one.
+last_idea_id() {
+  curl -s -H "$T" "$API/content-ideas?personaId=$PID" \
+    | jq -r '[.items[]] | sort_by(.createdAt) | last | .id // empty'
+}
+PREV_IID=$(last_idea_id)
+
 echo "==> Idea about: \"$THEME\""
 curl -s -X POST -H "$T" -H "$H" "$API/content-ideas" \
   -d "$(jq -n --arg pid "$PID" --arg t "$THEME" \
     '{personaId:$pid,count:1,themes:[$t]}')" >/dev/null
 
-# Idea polling.
+# Wait until the new idea is stored: poll every 3 s, 90 s at most. An idea
+# that was already there is not the one of this run.
+IID=""
 for i in $(seq 1 30); do
-  IID=$(curl -s -H "$T" "$API/content-ideas?personaId=$PID" \
-    | jq -r '[.items[]] | sort_by(.createdAt) | last | .id')
-  [ -n "$IID" ] && [ "$IID" != "null" ] && break
+  IID=$(last_idea_id)
+  [ -n "$IID" ] && [ "$IID" != "$PREV_IID" ] && break
+  IID=""
   sleep 3
 done
+if [ -z "$IID" ]; then
+  echo "    no idea was created in 90 s. Last error of the idea stage:"
+  docker exec aivg-postgres psql -U aivg -d aivg -t -c \
+    "SELECT stage, status, attempts, substring(coalesce(last_error::text,'-'),1,300) FROM render_jobs WHERE stage='idea' ORDER BY created_at DESC LIMIT 1;" \
+    2>/dev/null || echo "    (could not query the database; check the app log)"
+  exit 2
+fi
 echo "    IID=$IID"
 curl -s -H "$T" "$API/content-ideas?personaId=$PID" \
   | jq --arg id "$IID" '.items[] | select(.id==$id) | {title, summary}'
@@ -86,13 +103,19 @@ SCRIPT_PAYLOAD=$(jq -n \
   '{ideaId:$iid, durationTargetSec:$dur, variants:1, format:"long_form"}
    + (if $sc == "" then {} else {shotCount:($sc|tonumber)} end) + $face')
 
+# The scripts the idea already has, to tell the one this run asks for from
+# an older one.
+PREV_SIDS=$(curl -s -H "$T" "$API/scripts?ideaId=$IID" | jq -c '[(.items // [])[].id]')
+
 echo "==> Script LONG-FORM (Ollama JSON-mode, ~30-90s; long-form output takes longer)"
 curl -s -X POST -H "$T" -H "$H" "$API/scripts" -d "$SCRIPT_PAYLOAD" >/dev/null
 
 # Long-form takes longer to generate (more output tokens). Allow up to 4 min.
 echo "    waiting for the script (up to 4 min)…"
+SID=""
 for i in $(seq 1 80); do
-  SID=$(curl -s -H "$T" "$API/scripts?ideaId=$IID" | jq -r '.items[0].id // empty')
+  SID=$(curl -s -H "$T" "$API/scripts?ideaId=$IID" \
+    | jq -r --argjson prev "$PREV_SIDS" '[(.items // [])[].id | select(. as $id | $prev | index($id) | not)] | last // empty')
   [ -n "$SID" ] && break
   if [ $((i % 10)) -eq 0 ]; then
     printf '      [%ds] still waiting…\n' "$((i * 3))"
@@ -111,7 +134,7 @@ echo "    SID=$SID"
 # Show shots so the operator can validate before spending GPU on N renders.
 echo "==> Planned shots:"
 curl -s -H "$T" "$API/scripts?ideaId=$IID" \
-  | jq '.items[0].structure | {hook, beats, cta, musicMood, shotCount: (.shots | length), shots: (.shots // [] | map({order, durationSec, imagePrompt: (.imagePrompt[0:80])}))}'
+  | jq --arg sid "$SID" '.items[] | select(.id==$sid) | .structure | {hook, beats, cta, musicMood, shotCount: (.shots // [] | length), shots: (.shots // [] | map({order, durationSec, imagePrompt: (.imagePrompt[0:80])}))}'
 
 curl -s -X POST -H "$T" "$API/scripts/$SID/approve" >/dev/null
 
@@ -123,7 +146,8 @@ echo "    RID=$RID"
 # The wait grows with the number of shots: one image for each, and an image
 # that keeps the face of the persona takes several minutes. WAIT_MIN sets
 # another limit, in minutes.
-SHOTS=$(curl -s -H "$T" "$API/scripts?ideaId=$IID" | jq -r '.items[0].structure.shots | length')
+SHOTS=$(curl -s -H "$T" "$API/scripts?ideaId=$IID" \
+  | jq -r --arg sid "$SID" '[.items[] | select(.id==$sid) | .structure.shots // [] | length][0] // 0')
 WAIT=$(longform_wait_min "$SHOTS") || exit 2
 POLLS=$((WAIT * 4))
 FINISHED=""

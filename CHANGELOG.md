@@ -117,6 +117,11 @@ First public version, prepared from a private repository.
   which a video of 180 seconds does not fit in. It waits 10 minutes plus 5
   for each shot, `WAIT_MIN` sets another limit, and when the wait ends first
   it says that the app goes on and how to follow the job.
+- `generate-longform.sh` took the newest idea of the persona without
+  waiting for its own, and the first script of that idea. For a persona that
+  already had ideas it made the video of an older script, and the script it
+  had asked for was written after the video was done. It waits for the new
+  idea and for the new script.
 - `create-persona.sh` said "Done" when both of its steps had failed. It sent
   the paths as they were typed, and the app looks for a relative path in its
   own folder. The persona was left without a face and a voice, and the script

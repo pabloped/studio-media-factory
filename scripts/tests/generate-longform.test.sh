@@ -74,7 +74,7 @@ printf '%s\n' "API_KEY_OPERATOR=operator-key-for-the-longform-test-0001" >"$ENV_
 
 # A stand-in for curl: an app with one persona, where the script is written
 # at once and the video stays in the image stage, or finishes when
-# STUB_DONE=yes. The last argument of every call is the address.
+# STUB_DONE=yes.
 BIN="$WORK/bin"
 mkdir -p "$BIN"
 CURL_LOG="$WORK/curl.log"
@@ -82,13 +82,39 @@ export CURL_LOG
 cat >"$BIN/curl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$CURL_LOG"
-for last; do :; done
+# The address is the argument that starts with http, wherever it is: a
+# request with a body has the body after it.
+url=""
+for arg; do case "$arg" in http*) url="$arg" ;; esac; done
 case "$*" in *"%{http_code}"*) printf '200'; exit 0 ;; esac
-case "$last" in
+case "$url" in
   */healthz) ;;
   */personas) printf '{"items":[{"id":"p_1","handle":"mara"}]}' ;;
-  */content-ideas\?*) printf '{"items":[{"id":"i_1","createdAt":"2026-01-01","title":"t","summary":"s"}]}' ;;
-  */scripts\?*) printf '{"items":[{"id":"s_1","structure":{"hook":"h","beats":["b"],"cta":"c","shots":[{"order":0,"durationSec":5,"imagePrompt":"a"},{"order":1,"durationSec":5,"imagePrompt":"b"}]}}]}' ;;
+  # The persona has an older idea, which has an older script with no shots.
+  # The idea of this run appears once it was asked for, and its script too.
+  */content-ideas)
+    : >"$CURL_LOG.idea"
+    printf '{"pipelineRunId":"r_idea"}'
+    ;;
+  */content-ideas\?*)
+    if [ -f "$CURL_LOG.idea" ]; then
+      printf '{"items":[{"id":"i_old","createdAt":"2026-01-01","title":"old","summary":"s"},{"id":"i_1","createdAt":"2026-01-02","title":"t","summary":"s"}]}'
+    else
+      printf '{"items":[{"id":"i_old","createdAt":"2026-01-01","title":"old","summary":"s"}]}'
+    fi
+    ;;
+  */scripts)
+    : >"$CURL_LOG.script"
+    printf '{"jobId":"j_1"}'
+    ;;
+  */scripts\?ideaId=i_old) printf '{"items":[{"id":"s_old","structure":{"hook":"h","beats":["b"],"cta":"c"}}]}' ;;
+  */scripts\?*)
+    if [ -f "$CURL_LOG.script" ]; then
+      printf '{"items":[{"id":"s_1","structure":{"hook":"h","beats":["b"],"cta":"c","shots":[{"order":0,"durationSec":5,"imagePrompt":"a"},{"order":1,"durationSec":5,"imagePrompt":"b"}]}}]}'
+    else
+      printf '{"items":[]}'
+    fi
+    ;;
   */render-jobs/r_1)
     if [ "${STUB_DONE:-}" = "yes" ]; then
       printf '{"stages":[{"stage":"image","status":"succeeded"},{"stage":"subtitle","status":"succeeded"}]}'
@@ -106,6 +132,7 @@ chmod +x "$BIN/curl" "$BIN/sleep"
 # run_longform runs the script with the stand-ins. The output goes to $OUT.
 run_longform() {
   : >"$CURL_LOG"
+  rm -f "$CURL_LOG.idea" "$CURL_LOG.script"
   OUT="$(env -u SMF_API_KEY -u LOCAL_ASSET_STORAGE_PATH PATH="$BIN:$PATH" SMF_ENV_FILE="$ENV_FILE" \
     WAIT_MIN="${WAIT_MIN:-}" STUB_DONE="${STUB_DONE:-}" FACE="${FACE:-}" \
     "$SCRIPTS/generate-longform.sh" "a topic" mara 60 2 2>&1)"
@@ -133,6 +160,18 @@ WAIT_MIN=soon run_longform
 assert_eq "a wrong WAIT_MIN: exit code" "2" "$STATUS"
 assert_contains "a wrong WAIT_MIN: says why" "$OUT" "whole number of minutes"
 assert_not_contains "a wrong WAIT_MIN: nothing was started" "$OUT" "Persona:"
+
+echo "generate-longform.sh uses the idea and the script of this run"
+
+# The persona already had an idea with a short script. Taking the newest idea
+# at once, and the first script of an idea, made the video of that old script.
+WAIT_MIN=1 STUB_DONE=yes run_longform
+assert_contains "waits for the new idea" "$OUT" "IID=i_1"
+assert_not_contains "does not take the older idea" "$OUT" "IID=i_old"
+assert_contains "waits for the new script" "$OUT" "SID=s_1"
+assert_contains "asks for the script of the new idea" "$(cat "$CURL_LOG")" '"ideaId": "i_1"'
+assert_contains "makes the video of the new script" "$(cat "$CURL_LOG")" '"scriptId":"s_1"'
+assert_contains "counts the shots of the new script" "$OUT" "for 2 shots"
 
 echo "generate-longform.sh leaves the face of the persona out with FACE=off"
 
