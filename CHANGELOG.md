@@ -31,8 +31,8 @@ First public version, prepared from a private repository.
   a key of the MCP server only, which `./scripts/setup-api-keys.sh` creates.
   The server listens on this computer only, checks the `Host` header and keeps
   nothing between requests.
-- A job that has not ended says how far it is: the stage, how many jobs of
-  that stage are done and for how long the current one has been running.
+- A job that has not ended says how far it is: the stage, how many images
+  are made so far and for how long the current job has been running.
   `GET /api/v1/render-jobs/:id` returns when each job was queued, taken and
   ended, and the `get_job` and `wait_for_job` tools tell the model.
 - The MCP server writes a line for each tool call, with its input, its result

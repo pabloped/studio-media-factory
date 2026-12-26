@@ -198,10 +198,50 @@ describe('summarizeJob: how far a run is', () => {
       total: 1,
       current: 'running',
       currentForSec: 595,
+      imagesDone: 0,
     });
     expect(job.message).toBe(
-      'Working on the image stage. It has been running for 9 min 55 s. Not finished yet: call wait_for_job again.',
+      'Working on the image stage: no image done yet. It has been running for 9 min 55 s. Not finished yet: call wait_for_job again.',
     );
+  });
+
+  it('counts the images of a video that are made, from their checks', () => {
+    // A video of four scenes: one image job makes the four images, and
+    // queues one identity check as each image is finished.
+    const video = (checks: number): JobStage[] => [
+      { stage: 'image', status: 'running', createdAt: at(0), startedAt: at(0) },
+      { stage: 'voice', status: 'succeeded', createdAt: at(0), finishedAt: at(2) },
+      ...Array.from({ length: checks }, () => ({
+        stage: 'identity',
+        status: 'succeeded',
+        createdAt: at(4),
+        finishedAt: at(4),
+      })),
+    ];
+    const two = summarizeJob(ID, video(2), NOW);
+    expect(two.kind).toBe('video');
+    expect(two.progress).toMatchObject({ stage: 'image', done: 0, total: 1, imagesDone: 2 });
+    expect(two.message).toBe(
+      'Working on the image stage: 2 images done so far. It has been running for 10 min. Not finished yet: call wait_for_job again.',
+    );
+    expect(summarizeJob(ID, video(1), NOW).message).toContain('1 image done so far');
+    expect(summarizeJob(ID, video(0), NOW).message).toContain('no image done yet');
+  });
+
+  it('does not count images in another stage', () => {
+    const job = summarizeJob(
+      ID,
+      [
+        { stage: 'image', status: 'succeeded', createdAt: at(0), finishedAt: at(8) },
+        { stage: 'voice', status: 'succeeded', createdAt: at(0), finishedAt: at(2) },
+        { stage: 'identity', status: 'succeeded', createdAt: at(8), finishedAt: at(8) },
+        { stage: 'composite', status: 'running', createdAt: at(8), startedAt: at(8) },
+      ],
+      NOW,
+    );
+    expect(job.progress?.stage).toBe('composite');
+    expect(job.progress?.imagesDone).toBeUndefined();
+    expect(job.message).toContain('Working on the composite stage. It has been running for 2 min.');
   });
 
   it('counts the jobs of the current stage that are done', () => {

@@ -21,6 +21,12 @@ export interface JobProgress {
   current: 'running' | 'waiting';
   /** For how long, in seconds. Missing when the app did not say when. */
   currentForSec?: number;
+  /**
+   * How many images are made so far. Only in the image stage, when one job
+   * makes every image of the run: `done` and `total` then count that one job
+   * and say nothing about the images.
+   */
+  imagesDone?: number;
 }
 
 export type JobState = 'unknown' | 'running' | 'succeeded' | 'failed';
@@ -67,9 +73,9 @@ const VIDEO_STAGES = new Set(['voice', 'lipsync', 'composite', 'subtitle']);
  *   and its failure does not stop the video.
  *
  * A run that has not ended also says how far it is: the stage it is in, how
- * many jobs of that stage are done, and for how long the current one has been
- * running. That is all the app knows. It cannot see inside a job, so there is
- * no percentage of one image.
+ * many jobs of that stage are done, how many images are made so far, and for
+ * how long the current job has been running. That is all the app knows. It
+ * cannot see inside one image, so there is no percentage of it.
  */
 export function summarizeJob(
   pipelineRunId: string,
@@ -219,18 +225,26 @@ function progressOf(stages: readonly JobStage[], now: number): JobProgress | und
   const taken = sameStage.find((s) => s.status === 'running') ?? current;
   const isRunning = taken.status === 'running';
   const currentForSec = secondsBetween(isRunning ? taken.startedAt : taken.createdAt, now);
+  // One image job makes all the images of a run, and queues one identity
+  // check as each image is finished. So the checks count the images.
+  const oneImageJob = current.stage === 'image' && sameStage.length === 1;
   return {
     stage: current.stage,
     done: sameStage.filter((s) => s.status === 'succeeded').length,
     total: sameStage.length,
     current: isRunning ? 'running' : 'waiting',
     ...(currentForSec !== undefined && { currentForSec }),
+    ...(oneImageJob && { imagesDone: stages.filter((s) => s.stage === 'identity').length }),
   };
 }
 
 function describeProgress(progress: JobProgress): string {
   const many = progress.total > 1;
-  const counted = many ? `: ${progress.done} of ${progress.total} done` : '';
+  const counted = many
+    ? `: ${progress.done} of ${progress.total} done`
+    : progress.imagesDone !== undefined
+      ? `: ${describeImages(progress.imagesDone)}`
+      : '';
   const time = progress.currentForSec !== undefined ? formatDuration(progress.currentForSec) : '';
   const subject = many ? 'The current one' : 'It';
   const doing =
@@ -238,6 +252,11 @@ function describeProgress(progress: JobProgress): string {
       ? `${subject} has been running${time ? ` for ${time}` : ''}.`
       : `${subject} is waiting for its turn${time ? `, for ${time} now` : ''}.`;
   return `Working on the ${progress.stage} stage${counted}. ${doing}`;
+}
+
+function describeImages(count: number): string {
+  if (count === 0) return 'no image done yet';
+  return `${count} ${count === 1 ? 'image' : 'images'} done so far`;
 }
 
 /** 45 → "45 s", 130 → "2 min 10 s". */

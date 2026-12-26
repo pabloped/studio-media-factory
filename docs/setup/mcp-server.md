@@ -227,7 +227,7 @@ These are offered by default.
 | `generate_image` | Starts one or more images from a prompt | `POST /assets/image` |
 | `import_script` | Saves the script of a video: narration and scenes | `POST /scripts/import` |
 | `start_video` | Approves a saved script and starts producing its video | `POST /scripts/:id/approve`, `POST /render-jobs` |
-| `get_job` | Says whether a job is running, succeeded or failed, how long it has taken and how far it is | `GET /render-jobs/:id` |
+| `get_job` | Says whether a job is running, succeeded or failed, how long it has taken and how far it is: the stage and the images made so far | `GET /render-jobs/:id` |
 | `wait_for_job` | Waits up to 50 seconds for a job to end, then says the same | `GET /render-jobs/:id` |
 | `list_assets` | Lists the files a job produced | `GET /assets` |
 | `get_asset` | Shows one file and its path on this computer | `GET /assets/:id` |
@@ -346,16 +346,16 @@ it starts. Restart the app after you change `.env`, then restart the client
 so that it starts the server again with the current key.
 
 **`wait_for_job` keeps answering "running".** The answer says where the run
-is: the stage, how many jobs of that stage are done, and for how long the
-current one has been running.
+is: the stage, how many images are made so far, and for how long the current
+job has been running.
 
 ```
-Working on the image stage: 2 of 4 done. The current one has been running for 1 min 30 s. Not finished yet: call wait_for_job again.
+Working on the image stage: 2 images done so far. It has been running for 9 min 5 s. Not finished yet: call wait_for_job again.
 ```
 
-That is all the app knows. It cannot see inside one job, so there is no
-percentage of one image; the queue of ComfyUI on `http://localhost:8188`
-shows that. A video with six scenes takes 7 to 10 minutes on a laptop with
+That is all the app knows. It cannot see inside one image, so there is no
+percentage of it; the queue of ComfyUI on `http://localhost:8188` shows
+that. A video with six scenes takes 7 to 10 minutes on a laptop with
 8 GB of VRAM. An image of several people takes much longer when the face
 detail pass is on: each face is refined on its own, and adds about as much
 time as the image itself.
