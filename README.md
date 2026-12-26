@@ -821,6 +821,8 @@ This is a personal project, shared as is. Bug reports and ideas are welcome as i
 
 This is the public version of a project I developed in a private repository. It starts with a clean history: personal notes and third-party material that can't be redistributed were left out. Updates are published here from time to time.
 
+Before publishing it I set the project up from zero by following this README, step by step. [docs/findings.md](docs/findings.md) lists everything that was wrong, missing or unclear, and what was done about each one.
+
 ### License and credits
 
 [Apache-2.0](LICENSE). If you use or build on it, keep the [NOTICE](NOTICE) file and link to this repository.
