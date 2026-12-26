@@ -28,7 +28,7 @@
     "@aivg/routing": "0.1.0",
     "@aivg/runtime": "0.1.0",
     "@aivg/worker": "0.1.0",
-    "fastify": "^4.26.0",
+    "fastify": "^5.12.10",
     "zod": "^3.22.4"
   }
 }

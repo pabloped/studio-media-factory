@@ -57,7 +57,9 @@ export async function buildApp(
   agent: AgentService;
 }> {
   const runtime = await composeDependencies(options.config, options.logger);
-  const app = Fastify({ logger: false, disableRequestLogging: true });
+  // No logger of Fastify: the app writes one line for each request itself,
+  // in the onResponse hook below.
+  const app = Fastify({ logger: false });
 
   // The agent works through the routes of this app, with a key of its own
   // that is made here and never leaves the process.
@@ -120,7 +122,9 @@ export async function buildApp(
     );
   });
 
-  app.setErrorHandler((error, request, reply) => {
+  app.setErrorHandler((thrown, request, reply) => {
+    // Anything can be thrown, so Fastify gives the handler an unknown value.
+    const error = thrown instanceof Error ? thrown : new Error(String(thrown));
     const status = (error as { statusCode?: number }).statusCode;
     if (status === 401) {
       return reply
