@@ -40,7 +40,8 @@ Run any of them with:
     "refineImages": true,           // a second pass cleans each image; slower. Default false
 
     // Captions. "classic" (default) | "tiktok-yellow" | "tiktok-cyan" | "tiktok-green" | "none"
-    // The three tiktok styles are word by word and need the whisper service
+    // The three tiktok styles are word by word and need the whisper service.
+    // Without it the app refuses the spec, before anything is generated.
     "captionStyle": "classic",
 
     // Music. Optional. Picks a track from your music library, if one is set up

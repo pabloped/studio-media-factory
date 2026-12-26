@@ -135,8 +135,9 @@ function decide(pipelineRunId: string, stages: readonly JobStage[]): JobSummary 
           ...base,
           kind,
           state: 'failed',
-          message:
-            'The captions stage failed. The video without captions was made: list_assets shows it.',
+          message: `The captions stage failed. The video without captions was made: list_assets shows it. ${reasonOf(
+            stages.find((s) => s.stage === 'subtitle' && STOPPED.has(s.status)) as JobStage,
+          )}`,
         };
       }
       return { ...base, kind, state: 'running', message: stillRunning('subtitle') };

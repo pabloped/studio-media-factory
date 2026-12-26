@@ -96,6 +96,12 @@ First public version, prepared from a private repository.
 ### Fixed
 
 - Diagrams in the documentation that failed to render.
+- A script with a word-by-word caption style was accepted when the Whisper
+  service was off, and its video lost the captions at the last stage, after
+  the images and the voice were made. The app now refuses it when the script
+  is saved and when the video is started, and says that `classic` works. The
+  tool an agent saves a script with says which styles need Whisper, and a
+  run whose captions failed gives the error.
 - A video whose scenes mixed cuts and fades was never finished: FFmpeg
   refused a fade that came after a cut, and a fade between a still image and
   one with motion, and the editing stage retried without end. Every scene now

@@ -539,6 +539,25 @@ export async function registerAllRoutes(
   // Creates: a synthetic ContentIdea (so the FK is satisfied + the
   // operator can browse it later) and a Script with status='draft'.
   // Caller still needs to /scripts/:id/approve and POST /render-jobs.
+  /**
+   * Refuse a caption style the app cannot make. The styles that show the
+   * words one by one take their timing from the Whisper service. Without it
+   * the captions stage fails, and that is the last stage: the images and the
+   * voice would be generated first, for minutes, before anyone was told.
+   */
+  function assertCaptionStyleAvailable(style: string | undefined): void {
+    if (style === undefined || !style.startsWith('tiktok-')) return;
+    const hasWhisper = rt.registry
+      .list('subtitle')
+      .some((adapter) => adapter.vendor === 'local-whisper-subtitle');
+    if (hasWhisper) return;
+    throw new ValidationError(
+      `The caption style "${style}" shows the words one by one and needs the Whisper service, which is not enabled in this app. ` +
+        'Use "classic", which works without it, or leave captionStyle out. ' +
+        'To enable Whisper, run infra/whisper/scripts/start.sh and set LOCAL_WHISPER_PROVIDER_ENABLED=true and WHISPER_BASE_URL in .env.',
+    );
+  }
+
   app.post('/scripts/import', async (request, reply) => {
     const ctx = requireRole(request, 'admin', 'operator');
     const parsed = importScriptRequest.safeParse(request.body);
@@ -547,6 +566,7 @@ export async function registerAllRoutes(
         details: { issues: parsed.error.issues },
       });
     }
+    assertCaptionStyleAvailable(parsed.data.structure.captionStyle);
     const persona = await rt.persistence.personas.findByHandle(
       ctx.tenantId,
       parsed.data.personaHandle,
@@ -759,6 +779,8 @@ export async function registerAllRoutes(
     if (!script) throw new NotFoundError('Script not found');
     const persona = await rt.persistence.personas.findById(ctx.tenantId, script.personaId);
     if (!persona) throw new NotFoundError('Persona not in tenant');
+    // A script stored before Whisper was turned off, or by another route.
+    assertCaptionStyleAvailable(script.structure.captionStyle);
     const pipelineRunId = newPrefixedId('r');
     // Kick off image + voice in parallel; composite worker will pick up both later.
     //

@@ -415,6 +415,54 @@ describe('importing a script', () => {
     expect(refused.status).toBe(400);
   });
 
+  describe('a caption style that needs the Whisper service', () => {
+    // The styles that show the words one by one take their timing from
+    // Whisper. This app runs without it, like one set up from the README
+    // before the optional features.
+    const captions = (captionStyle: string): Record<string, unknown> => {
+      const base = spec() as { structure: Record<string, unknown> };
+      return { ...base, structure: { ...base.structure, captionStyle } };
+    };
+
+    it.each(['tiktok-yellow', 'tiktok-cyan', 'tiktok-green'])(
+      'refuses %s when a script is saved, and says what works',
+      async (style) => {
+        const refused = await post('/scripts/import', captions(style));
+        expect(refused.status).toBe(400);
+        const detail = (refused.body as { detail: string }).detail;
+        expect(detail).toContain(`"${style}"`);
+        expect(detail).toContain('Whisper');
+        expect(detail).toContain('Use "classic"');
+        expect(detail).toContain('LOCAL_WHISPER_PROVIDER_ENABLED');
+      },
+    );
+
+    it.each(['classic', 'none'])('accepts %s, which needs no service', async (style) => {
+      expect((await post('/scripts/import', captions(style))).status).toBe(201);
+    });
+
+    it('refuses to start the video of a stored script with such a style', async () => {
+      // A script stored while Whisper was on, and made after it was turned off.
+      const imported = await post('/scripts/import', captions('classic'));
+      const { scriptId } = imported.body as { scriptId: string };
+      const stored = (await runtime.persistence.scripts.findById(scriptId))!;
+      await runtime.persistence.scripts.update({
+        ...stored,
+        structure: { ...stored.structure, captionStyle: 'tiktok-yellow' },
+      });
+      await post(`/scripts/${scriptId}/approve`);
+
+      const refused = await post('/render-jobs', { scriptId, deliverables: ['short_video'] });
+      expect(refused.status).toBe(400);
+      expect((refused.body as { detail: string }).detail).toContain('Use "classic"');
+      // Nothing was started: no image and no voice were generated for it.
+      const jobs = await runtime.persistence.renderJobs.listByPipelineRun(
+        (refused.body as { pipelineRunId?: string }).pipelineRunId ?? 'none',
+      );
+      expect(jobs).toEqual([]);
+    });
+  });
+
   it('refuses a motion it does not know', async () => {
     const structure = spec()['structure'] as Record<string, unknown>;
     const res = await post(
@@ -448,6 +496,43 @@ describe('importing a script', () => {
       expect(parsed.success).toBe(false);
       expect(parsed.error?.issues.map((i) => i.path.join('.'))).toEqual(['ideaSummary']);
     });
+  });
+});
+
+describe('importing a script, with the Whisper service enabled', () => {
+  let app: Awaited<ReturnType<typeof buildApp>>['app'];
+
+  beforeAll(async () => {
+    const built = await buildApp({
+      config: loadConfig({
+        ...env,
+        LOCAL_WHISPER_PROVIDER_ENABLED: 'true',
+        WHISPER_BASE_URL: 'http://localhost:8022',
+      }),
+      logger: createLogger({ service: 'api', level: 'fatal' }),
+    });
+    app = built.app;
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/personas',
+      headers: { authorization: AUTH },
+      payload: { handle: 'narrator', displayName: 'Narrator' },
+    });
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('accepts a caption style that shows the words one by one', async () => {
+    const base = spec() as { structure: Record<string, unknown> };
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/scripts/import',
+      headers: { authorization: AUTH },
+      payload: { ...base, structure: { ...base.structure, captionStyle: 'tiktok-yellow' } },
+    });
+    expect(res.statusCode, res.body).toBe(201);
   });
 });
 

@@ -449,6 +449,26 @@ describe('summarizeJob: a job that failed and is tried again', () => {
     expect(job.message).not.toContain('log of the app');
   });
 
+  it('gives the error of the captions stage, and still says the video exists', () => {
+    // What the agent met: a caption style that needs a service that is off.
+    const job = summarizeJob(ID, [
+      done('image'),
+      done('voice'),
+      done('composite'),
+      {
+        stage: 'subtitle',
+        status: 'failed',
+        attempts: 1,
+        lastError: { message: 'No adapter registered for subtitle:local-whisper-subtitle' },
+      },
+    ]);
+    expect(job.state).toBe('failed');
+    expect(job.message).toContain('The video without captions was made');
+    expect(job.message).toContain(
+      'Its error: No adapter registered for subtitle:local-whisper-subtitle',
+    );
+  });
+
   it('points to the log when a stage failed and the app gave no error', () => {
     const job = summarizeJob(ID, [
       done('image'),

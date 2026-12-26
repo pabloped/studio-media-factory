@@ -295,7 +295,7 @@ Each one is off until you set it up.
 | --- | --- |
 | Same face in every image | Set the InstantID values in `.env`. Without them, the reference photos are ignored. The first image made with InstantID downloads one more face model (about 280 MB) and fails until you move its files up one folder: see step 2 of [InstantID in the image guide](docs/setup/improving-image-generation-quality.md#12--instantid--implemented). IP-Adapter is the alternative, but it only uses photos saved with role `body` or `any`, and `create-persona.sh` saves them with role `face`. See the [image guide](docs/setup/improving-image-generation-quality.md). |
 | Sharper images | Set `COMFYUI_PROFILE=premium`, `COMFYUI_REFINER_MODEL`, `COMFYUI_HIRESFIX_ENABLED` or `COMFYUI_FACEDETAILER_ENABLED` in `.env`. Each one makes an image slower. With several at once, an image can take longer than the 5 minutes the app waits for ComfyUI, and then it is not saved: see "When an image takes too long" under Image options. See [Image options](#image-options) and the [image guide](docs/setup/improving-image-generation-quality.md). |
-| Word-by-word captions | Run `infra/whisper/scripts/start.sh`, then set `LOCAL_WHISPER_PROVIDER_ENABLED=true` and `WHISPER_BASE_URL=http://localhost:8022`. The default model is English only. See [infra/whisper](infra/whisper/README.md). |
+| Word-by-word captions | Run `infra/whisper/scripts/start.sh`, then set `LOCAL_WHISPER_PROVIDER_ENABLED=true` and `WHISPER_BASE_URL=http://localhost:8022`. Until then a script with a `tiktok-` caption style is refused. The default model is English only. See [infra/whisper](infra/whisper/README.md). |
 | Background music | Create `infra/music/library`, add tracks and their tags as described in [infra/music](infra/music/README.md), then set `MUSIC_LIBRARY_DIR` and `MUSIC_DEFAULT_VENDOR=local-music-library`. |
 | Even voice loudness | Set `VOICE_POSTPROCESS_ENABLED=true`. |
 | Lip-sync (beta) | See [infra/lipsync](infra/lipsync/README.md). |
@@ -560,7 +560,7 @@ curl -s -X POST -H "Authorization: Bearer $(./scripts/api-key.sh)" -H 'content-t
 
 Videos made from a topic show the persona on screen unless you put `FACE=off` in front of the command, as shown below. In a spec file the same choice is `"useIdentity": false`: the persona then only gives the voice, and each image follows its own description. A video always needs a persona with a voice.
 
-Motion, fades, caption style, music and visual style are set in the spec file. [scripts/specs](scripts/specs/README.md) documents every field, and `example-full-quality-en.json` uses all of them.
+Motion, fades, caption style, music and visual style are set in the spec file. [scripts/specs](scripts/specs/README.md) documents every field, and `example-full-quality-en.json` uses all of them. That example and `example-generated-en.json` use word-by-word captions, which need Whisper: see [Optional features](#optional-features). Without it the app refuses the spec at once and says so, and the caption style `classic` works.
 
 For a batch, put one topic per line in `data/themes.txt` and run `./scripts/batch-videos.sh data/themes.txt mara`.
 
