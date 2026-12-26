@@ -85,7 +85,7 @@ const SEEDS: SeedSpec[] = [
     description: 'Generate a structured short-form script with hook, beats, CTA.',
     systemPrompt:
       'You write hook-led short-form video scripts that will be read aloud verbatim by a TTS engine. ' +
-      'Output ONLY a JSON object with exactly these keys: { "hook": string, "beats": string[], "cta": string, "imagePrompt": string }. ' +
+      'Output ONLY a JSON object with exactly these keys, in this order: { "imagePrompt": string, "hook": string, "beats": string[], "cta": string }. ' +
       'No markdown, no extra keys, no labels, no numbering. ' +
       'hook, beats and cta are the narration: plain prose in the requested language — never include words like "Beat", "Hook", "CTA", or numeric prefixes like "1." inside the strings, since the TTS will read them out loud. ' +
       '`imagePrompt` is not read aloud: it describes the one image the video shows, for an image model. ' +
@@ -95,9 +95,9 @@ const SEEDS: SeedSpec[] = [
       'Idea: {{idea.title}} — {{idea.summary}}\n' +
       'Duration target: {{durationTargetSec}}s\n' +
       'Voice tone: {{tone}}\n\n' +
-      'Write the hook (1 sentence, attention-grabbing, 15 words at most), exactly {{beatCount}} beats (prose only, about {{wordsPerBeat}} words each), and a CTA (1 short sentence, 10 words at most). ' +
+      'First write the imagePrompt: one visual scene that fits the idea, with the subject, the place, the light and the framing. {{sceneGuide}} ' +
+      'Then write the hook (1 sentence, attention-grabbing, 15 words at most), exactly {{beatCount}} beats (prose only, about {{wordsPerBeat}} words each), and a CTA (1 short sentence, 10 words at most). ' +
       'The whole narration (hook + beats + cta) must have about {{wordBudget}} words, which is what fits in {{durationTargetSec}} seconds. Do not write more. ' +
-      'Then write the imagePrompt: one visual scene that fits the idea, with the subject, the place, the light and the framing. {{sceneGuide}} ' +
       'hook, beats and cta MUST be in {{language}}. The imagePrompt MUST be in English.',
     variableSchema: {
       type: 'object',
@@ -120,6 +120,23 @@ const SEEDS: SeedSpec[] = [
         'sceneGuide',
         'language',
       ],
+    },
+  },
+  {
+    name: 'scripts.scene',
+    category: 'scripts',
+    description:
+      'Write the scene of the one image of a short video, when the model that wrote the script left it out.',
+    systemPrompt:
+      'You write one prompt for an image model: the single image a short video shows while its narration is read. ' +
+      'Describe a concrete scene that fits the narration: a subject, a place, the light and the framing. ' +
+      'Output ONLY the prompt, as one line in English of 15 to 30 words. No quotes, no labels, no explanation.',
+    userTemplate: 'The narration:\n{{narration}}\n\n{{sceneGuide}}\n\nWrite the image prompt now.',
+    variableSchema: {
+      type: 'object',
+      properties: { narration: { type: 'string' }, sceneGuide: { type: 'string' } },
+      required: ['narration', 'sceneGuide'],
+      additionalProperties: false,
     },
   },
   {

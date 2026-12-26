@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseShortForm, shotsOfShortScript } from './script.js';
+import { cleanScene, parseShortForm, shotsOfShortScript } from './script.js';
 
 const idea = { title: 'Why small models matter', summary: 'What they do well.' };
 
@@ -70,8 +70,15 @@ describe('shotsOfShortScript', () => {
     // A portrait with no reference photos would show a stranger.
     const shots = shotsOfShortScript({}, { idea, durationTargetSec: 30, useIdentity: false });
     expect(shots).toEqual([
-      { order: 0, imagePrompt: 'Why small models matter, What they do well.', durationSec: 30 },
+      {
+        order: 0,
+        imagePrompt:
+          'Why small models matter, objects and a place that stand for it, nobody in the frame',
+        durationSec: 30,
+      },
     ]);
+    // The summary is in the first person, which an image model draws as a person.
+    expect(shots?.[0]?.imagePrompt).not.toContain('What they do well');
   });
 
   it('prefers the scene of the model to the idea', () => {
@@ -85,5 +92,33 @@ describe('shotsOfShortScript', () => {
   it('keeps the shot within the 60 seconds a shot may last', () => {
     const long = shotsOfShortScript({ imagePrompt: 's' }, { idea, durationTargetSec: 300 });
     expect(long?.[0]?.durationSec).toBe(60);
+  });
+});
+
+describe('cleanScene', () => {
+  it('keeps a scene as one line', () => {
+    expect(cleanScene('  a server rack in a dark room,\n  lit in blue from the side  ')).toBe(
+      'a server rack in a dark room, lit in blue from the side',
+    );
+  });
+
+  it('takes away the quotes and the label a model puts around it', () => {
+    expect(cleanScene('"a small chip on a wooden desk"')).toBe('a small chip on a wooden desk');
+    expect(cleanScene('Image prompt: a small chip on a wooden desk')).toBe(
+      'a small chip on a wooden desk',
+    );
+    expect(cleanScene('Scene - a small chip on a wooden desk')).toBe(
+      'a small chip on a wooden desk',
+    );
+  });
+
+  it('does not take a few words, or nothing, for a scene', () => {
+    for (const raw of ['', '   ', 'OK', 'a desk', '""']) {
+      expect(cleanScene(raw), JSON.stringify(raw)).toBeUndefined();
+    }
+  });
+
+  it('cuts a text that is too long to be a prompt', () => {
+    expect(cleanScene('word '.repeat(300))?.length).toBe(400);
   });
 });

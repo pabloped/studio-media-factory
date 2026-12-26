@@ -237,6 +237,35 @@ describe('seedDefaultPrompts', () => {
     expect(() => renderPrompt(active, variables)).toThrow(ValidationError);
   });
 
+  it('asks for the scene of a short video before its narration', async () => {
+    const { templates, versions } = stores();
+    await seedDefaultPrompts(templates, versions);
+    const short = (await templates.findByName(null, 'scripts.generate'))!;
+    const active = (await versions.findActive(short.id))!;
+    // A small model stops after the fields it knows, so the new one goes first.
+    const system = active.systemPrompt ?? '';
+    expect(system.indexOf('"imagePrompt"')).toBeGreaterThan(-1);
+    expect(system.indexOf('"imagePrompt"')).toBeLessThan(system.indexOf('"hook"'));
+    expect(active.userTemplate.indexOf('First write the imagePrompt')).toBeLessThan(
+      active.userTemplate.indexOf('Then write the hook'),
+    );
+  });
+
+  it('has a prompt that asks for the scene alone', async () => {
+    const { templates, versions } = stores();
+    await seedDefaultPrompts(templates, versions);
+    const scene = (await templates.findByName(null, 'scripts.scene'))!;
+    const active = (await versions.findActive(scene.id))!;
+    const result = renderPrompt(active, {
+      narration: 'Small models run on a laptop.',
+      sceneGuide: 'No person appears in the images.',
+    });
+    expect(result.rendered).toContain('Small models run on a laptop.');
+    expect(result.rendered).toContain('No person appears in the images.');
+    expect(result.rendered).not.toContain('{{');
+    expect(() => renderPrompt(active, { narration: 'x' })).toThrow(ValidationError);
+  });
+
   it('tells the long-form script how much text fits in the video', async () => {
     const { templates, versions } = stores();
     await seedDefaultPrompts(templates, versions);

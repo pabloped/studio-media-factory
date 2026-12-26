@@ -98,3 +98,29 @@ describe('MockLLMProvider.chat', () => {
     expect((await llm.chat(input('d'))).data.message.content).toBe('[mock-llm] d');
   });
 });
+
+describe('MockLLMProvider.generateStructured', () => {
+  const ask = (llm: MockLLMProvider) =>
+    llm.generateStructured<Record<string, unknown>>({
+      schemaName: 'ScriptStructure',
+      schema: {},
+      prompt: 'write a script',
+      parse: (raw) => JSON.parse(raw) as Record<string, unknown>,
+      context,
+    });
+
+  it('answers a short script with a scene for its image', async () => {
+    const { data } = await ask(new MockLLMProvider());
+    expect(data.data).toHaveProperty('hook');
+    expect(data.data).toHaveProperty('imagePrompt');
+  });
+
+  it('answers what a test sets, and the built-in answer again when it is removed', async () => {
+    const llm = new MockLLMProvider();
+    llm.setStructuredAnswer('ScriptStructure', JSON.stringify({ hook: 'only a hook' }));
+    expect((await ask(llm)).data.data).toEqual({ hook: 'only a hook' });
+
+    llm.setStructuredAnswer('ScriptStructure', undefined);
+    expect((await ask(llm)).data.data).toHaveProperty('imagePrompt');
+  });
+});

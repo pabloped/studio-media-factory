@@ -37,6 +37,17 @@ export class MockLLMProvider implements LLMProvider {
   readonly vendor = MOCK_VENDOR;
   private chatScript: MockChatScript | undefined;
   private chatTurn = 0;
+  private structuredAnswers = new Map<string, string>();
+
+  /**
+   * Make `generateStructured` answer `json` for one schema, so that a test can
+   * play a model that leaves a field out or writes too much. Passing
+   * `undefined` brings the built-in answer back.
+   */
+  setStructuredAnswer(schemaName: string, json: string | undefined): void {
+    if (json === undefined) this.structuredAnswers.delete(schemaName);
+    else this.structuredAnswers.set(schemaName, json);
+  }
 
   /**
    * Make `chat` follow a script, so that a test can play a model that calls
@@ -146,7 +157,7 @@ export class MockLLMProvider implements LLMProvider {
         items: [{ title: '[mock] Idea title', summary: '[mock] Idea summary', themes: ['mock'] }],
       }),
     };
-    const raw = stubs[input.schemaName] ?? '{}';
+    const raw = this.structuredAnswers.get(input.schemaName) ?? stubs[input.schemaName] ?? '{}';
     return {
       data: {
         data: input.parse(raw),

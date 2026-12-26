@@ -564,7 +564,7 @@ Motion, fades, caption style, music and visual style are set in the spec file. [
 
 For a batch, put one topic per line in `data/themes.txt` and run `./scripts/batch-videos.sh data/themes.txt mara`.
 
-In the commands that start from a topic, the local model also writes what each image shows, and the persona appears in it. When the persona should only narrate, put `FACE=off` in front: the images are then scenes with no person in them, and each one takes a minute or two instead of three or four.
+In the commands that start from a topic, the local model also writes what each image shows, and the persona appears in it. When the persona should only narrate, put `FACE=off` in front: its face is not used, the model is asked for scenes with no person in them, and each image takes a minute or two instead of three or four. A small model does not always keep people out of a scene.
 
 ```bash
 FACE=off ./scripts/generate-video.sh "why small AI models matter" mara
@@ -575,7 +575,7 @@ A video takes several minutes. The voice is the slowest step, because XTTS runs 
 
 A video with several shots needs one image for each. An image that keeps the face of the persona takes 3 to 4 minutes on a laptop GPU of 8 GB, so the 13 shots of a video of 180 seconds take about 45 minutes. `generate-longform.sh` waits 10 minutes plus 5 for each shot; `WAIT_MIN=120 ./scripts/generate-longform.sh ...` sets another limit. When the wait ends first, the app goes on working and the script says how to follow the job.
 
-The narration decides how long a video is. The script asks the local model for the amount of text that fits in the seconds you gave, and a small model keeps to it only roughly: a video can come out a quarter shorter or longer than what you asked for.
+The narration decides how long a video is. The script asks the local model for the amount of text that fits in the seconds you gave, and a small model keeps to it only roughly. When it writes too much, the sentences that do not fit are dropped from the end, so a video is at most a few seconds longer than what you asked for. It can still come out a quarter shorter.
 
 **3. Find the result.** Each script prints the path of the MP4. It looks in the folder you set as `LOCAL_ASSET_STORAGE_PATH` in `.env`; you do not need to export the variable in the terminal. Check the narration, the face and the caption timing yourself.
 

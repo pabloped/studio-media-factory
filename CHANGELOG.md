@@ -100,7 +100,12 @@ First public version, prepared from a private repository.
   was a fixed portrait framing plus the first sentence of the narration,
   which describes nothing to draw. The local model now writes a scene for
   it, as it does for each shot of a long video, and both prompts say whether
-  the persona is in the scene.
+  the persona is in the scene. A small model often leaves the scene out of
+  the script: it is then asked for the scene alone, in a second request.
+- A script could come out a third longer than the length asked for, because
+  a small model keeps to the number of sentences and not to their length. A
+  narration more than 15 % over its budget of words now loses sentences from
+  the end.
 - A video with several shots cut the narration where the shots ended: a
   long script written by the local model for 60 seconds had 129 seconds of
   narration, and the video stopped at 60, in the middle of a sentence. The

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { importScriptRequest } from '@aivg/contracts';
 import { createLogger, loadConfig } from '@aivg/core';
+import type { MockLLMProvider } from '@aivg/providers';
 import { registerAllWorkers } from '@aivg/worker';
 import { buildApp } from './app.js';
 
@@ -271,7 +272,7 @@ describe('importing a script', () => {
   /** Ask for a script on a topic and give it back when it is written. */
   async function generatedScript(request: Record<string, unknown>): Promise<{
     id: string;
-    structure: { shots?: Array<{ imagePrompt: string }>; useIdentity?: boolean };
+    structure: { shots?: Array<{ imagePrompt: string }>; useIdentity?: boolean; beats: string[] };
   }> {
     const personas = (await get('/personas')) as { items: Array<{ id: string; handle: string }> };
     const personaId = personas.items.find((p) => p.handle === 'narrator')!.id;
@@ -352,6 +353,57 @@ describe('importing a script', () => {
     const script = await generatedScript({ format: 'long_form', shotCount: 4, useIdentity: false });
     expect(script.structure.useIdentity).toBe(false);
     expect(script.structure.shots).toHaveLength(4);
+  });
+
+  describe('with a model that leaves the scene out and writes too much', () => {
+    // What the local model of 3B parameters did: no scene for the image, and
+    // four beats of 16 words where four of 11 were asked for.
+    const long = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
+    const llm = () => runtime.registry.get<MockLLMProvider>('llm', 'mock');
+
+    beforeAll(() => {
+      llm().setStructuredAnswer(
+        'ScriptStructure',
+        JSON.stringify({
+          hook: long(12),
+          beats: [long(15), long(15), long(19), long(17)],
+          cta: long(14),
+        }),
+      );
+    });
+    afterAll(() => llm().setStructuredAnswer('ScriptStructure', undefined));
+
+    it('asks the model for the scene alone, and the image is that scene', async () => {
+      const script = await generatedScript({ useIdentity: false });
+      const scene = script.structure.shots?.[0]?.imagePrompt ?? '';
+      // The placeholder model answers a text request with the start of the
+      // prompt it was given, which is the prompt for the scene.
+      expect(scene).toContain('[mock-llm] The narration:');
+      // The idea is the last resort, for when the second request fails too.
+      expect(scene).not.toContain('nobody in the frame');
+
+      const prompt = await imagePromptOf(script.id);
+      expect(prompt).toContain('[mock-llm] The narration:');
+      expect(prompt).not.toContain('portrait');
+    });
+
+    it('asks for the scene as well when the persona is in the image', async () => {
+      const script = await generatedScript({});
+      expect(script.structure.shots?.[0]?.imagePrompt).toContain('[mock-llm] The narration:');
+      expect(await imagePromptOf(script.id)).toContain('portrait');
+    });
+
+    it('drops the beats that do not fit in the length asked for', async () => {
+      const script = await generatedScript({});
+      // 92 words for a budget of 70: the last beat goes, and 75 words stay.
+      expect(script.structure.beats).toHaveLength(3);
+      expect(script.structure.beats.at(-1)).toBe(long(19));
+    });
+
+    it('keeps every beat when the video is long enough for them', async () => {
+      const script = await generatedScript({ durationTargetSec: 45 });
+      expect(script.structure.beats).toHaveLength(4);
+    });
   });
 
   it('refuses a value of useIdentity that is not true or false', async () => {

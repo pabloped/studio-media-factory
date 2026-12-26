@@ -52,6 +52,34 @@ export function narrationBudget(durationSec: number, maxBeats: number): Narratio
   return { wordBudget, beatCount, wordsPerBeat };
 }
 
+/** A narration may be this much longer than its budget before it is cut. */
+const OVER_BUDGET = 1.15;
+
+const countWords = (text: string): number => text.split(/\s+/).filter((w) => w.length > 0).length;
+
+/**
+ * Keep a narration near its budget of words.
+ *
+ * A small model keeps to the number of beats it is asked for and not to
+ * their length, so a script can come out a third longer than what fits.
+ * When the narration is over the budget by more than 15 %, beats are taken
+ * from the end until it fits. The hook and the closing sentence stay, and so
+ * does one beat at least. A narration that is too short is left as it is.
+ */
+export function trimToBudget(
+  narration: { hook: string; beats: string[]; cta: string },
+  wordBudget: number,
+): { beats: string[]; dropped: number } {
+  const limit = wordBudget * OVER_BUDGET;
+  const fixed = countWords(narration.hook) + countWords(narration.cta);
+  const beats = [...narration.beats];
+  let words = fixed + beats.reduce((sum, beat) => sum + countWords(beat), 0);
+  while (words > limit && beats.length > 1) {
+    words -= countWords(beats.pop() as string);
+  }
+  return { beats, dropped: narration.beats.length - beats.length };
+}
+
 export interface SceneTiming {
   durationMs: number;
   /** The scene comes in with a fade, which overlaps the scene before it. */

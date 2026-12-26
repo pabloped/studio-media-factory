@@ -164,12 +164,15 @@ Optional fields:
 
 - `format`: `short_form` (the default: one image) or `long_form` (several shots).
 - `shotCount`: for `long_form`, how many shots to write, 3 to 30.
-- `useIdentity`: `false` when the persona only narrates. The model then writes
-  scenes with no person in them and the face of the persona is not used.
+- `useIdentity`: `false` when the persona only narrates. The model is then
+  asked for scenes with no person in them and the face of the persona is not
+  used.
   Left out, the persona appears in the images.
 
 The model writes the narration and, for each image, the scene it shows. A
-short script gets one scene, stored as a single shot.
+short script gets one scene, stored as a single shot; when the model leaves
+it out, it is asked for the scene alone. A narration more than 15 % over the
+words that fit in `durationTargetSec` loses sentences from the end.
 
 Response:
 ```json

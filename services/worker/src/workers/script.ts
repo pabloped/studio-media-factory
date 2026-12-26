@@ -11,7 +11,12 @@ import type { LLMProvider } from '@aivg/providers';
 import type { Runtime } from '@aivg/runtime';
 import { z } from 'zod';
 import { registerStageWorker, type BaseJobPayload } from './_helpers.js';
-import { MAX_BEATS_LONG, MAX_BEATS_SHORT, narrationBudget } from './_narration-timing.js';
+import {
+  MAX_BEATS_LONG,
+  MAX_BEATS_SHORT,
+  narrationBudget,
+  trimToBudget,
+} from './_narration-timing.js';
 
 interface ScriptJob extends BaseJobPayload {
   tenantId: TenantId;
@@ -103,6 +108,14 @@ export function registerScriptWorker(runtime: Runtime): void {
     const format = payload.format ?? 'short_form';
     const shotCount = payload.shotCount ?? defaultShotCount(payload.durationTargetSec);
 
+    const sceneGuide = payload.useIdentity === false ? SCENE_WITHOUT_PEOPLE : SCENE_WITH_PRESENTER;
+    // How much text fits in the length that was asked for, as a number of
+    // beats and of words. The prompt is told, and the answer is held to it.
+    const budget = narrationBudget(
+      payload.durationTargetSec,
+      format === 'long_form' ? MAX_BEATS_LONG : MAX_BEATS_SHORT,
+    );
+
     const rendered = await rt.prompts.render(
       format === 'long_form' ? 'scripts.generate-long-form' : 'scripts.generate',
       {
@@ -110,13 +123,8 @@ export function registerScriptWorker(runtime: Runtime): void {
         durationTargetSec: payload.durationTargetSec,
         tone: 'casual',
         language,
-        sceneGuide: payload.useIdentity === false ? SCENE_WITHOUT_PEOPLE : SCENE_WITH_PRESENTER,
-        // The prompt is told how much text fits in the length that was asked
-        // for, as a number of beats and of words.
-        ...narrationBudget(
-          payload.durationTargetSec,
-          format === 'long_form' ? MAX_BEATS_LONG : MAX_BEATS_SHORT,
-        ),
+        sceneGuide,
+        ...budget,
         ...(format === 'long_form' && { shotCount }),
       },
       { tenantId: persona.tenantId },
@@ -169,9 +177,39 @@ export function registerScriptWorker(runtime: Runtime): void {
 
       const isLong = format === 'long_form';
       const longResult = isLong ? (result.data as LongFormResult) : null;
-      const shortShots = isLong
+
+      // A model keeps to the number of beats and not to their length. A
+      // narration well over the budget loses beats from the end.
+      const trimmed = trimToBudget(result.data, budget.wordBudget);
+      if (trimmed.dropped > 0) {
+        rt.logger.info(
+          {
+            pipelineRunId: payload.pipelineRunId,
+            wordBudget: budget.wordBudget,
+            beatsWritten: result.data.beats.length,
+            beatsDropped: trimmed.dropped,
+          },
+          'script: narration over the budget, beats dropped from the end',
+        );
+      }
+      const beats = trimmed.beats;
+
+      // The scene of the one image of a short video. A small model often
+      // leaves it out of the script, and is then asked for it alone.
+      let shortResult = isLong ? null : (result.data as ShortFormResult);
+      if (shortResult && shortResult.imagePrompt === undefined) {
+        const scene = await writeScene(rt, {
+          narration: [shortResult.hook, ...beats, shortResult.cta].join(' '),
+          sceneGuide,
+          tenantId: persona.tenantId,
+          personaId: persona.id,
+          pipelineRunId: payload.pipelineRunId,
+        });
+        if (scene !== undefined) shortResult = { ...shortResult, imagePrompt: scene };
+      }
+      const shortShots = !shortResult
         ? undefined
-        : shotsOfShortScript(result.data as ShortFormResult, {
+        : shotsOfShortScript(shortResult, {
             idea,
             durationTargetSec: payload.durationTargetSec,
             ...(payload.useIdentity !== undefined && { useIdentity: payload.useIdentity }),
@@ -183,7 +221,7 @@ export function registerScriptWorker(runtime: Runtime): void {
         version: i + 1,
         structure: {
           hook: result.data.hook,
-          beats: result.data.beats,
+          beats,
           cta: result.data.cta,
           ...(longResult && { shots: longResult.shots }),
           ...(shortShots && { shots: shortShots }),
@@ -216,12 +254,89 @@ function defaultShotCount(durationSec: number): number {
   return Math.max(3, Math.min(20, Math.round(durationSec / 14)));
 }
 
+/** Turn what a model answered into one line that can be an image prompt. */
+export function cleanScene(raw: string): string | undefined {
+  const line = raw
+    .trim()
+    .replace(/\s*\n+\s*/g, ' ')
+    // A label in front, as in "Image prompt: a desk".
+    .replace(/^(image\s*prompt|prompt|scene)\s*[:-]\s*/i, '')
+    .replace(/^["'`]+|["'`]+$/g, '')
+    .trim();
+  // A few words are not a scene, and a long text is not a prompt.
+  if (line.split(/\s+/).length < 4) return undefined;
+  return line.slice(0, 400);
+}
+
+/**
+ * Ask the model for the scene of a short video, alone. It gives back
+ * nothing when the model cannot be reached or answers with no scene: the
+ * script is then stored without one, and is not lost.
+ */
+async function writeScene(
+  rt: Runtime,
+  input: {
+    narration: string;
+    sceneGuide: string;
+    tenantId: TenantId;
+    personaId: PersonaId;
+    pipelineRunId: PipelineRunId;
+  },
+): Promise<string | undefined> {
+  try {
+    const rendered = await rt.prompts.render(
+      'scripts.scene',
+      { narration: input.narration, sceneGuide: input.sceneGuide },
+      { tenantId: input.tenantId },
+    );
+    const context = {
+      tenantId: input.tenantId,
+      personaId: input.personaId,
+      pipelineRunId: input.pipelineRunId,
+    };
+    const result = await rt.router.call<LLMProvider, { content: string }>(
+      {
+        capability: 'llm',
+        context: {
+          ...context,
+          prompt: {
+            templateId: rendered.templateId,
+            version: rendered.templateVersion,
+            hash: rendered.hash,
+          },
+        },
+      },
+      async (adapter) => {
+        const out = await adapter.generateText({
+          prompt: rendered.rendered,
+          ...(rendered.systemPrompt !== undefined && { systemPrompt: rendered.systemPrompt }),
+          temperature: 0.7,
+          maxTokens: 120,
+          context,
+        });
+        return { data: { content: out.data.content }, telemetry: out.telemetry };
+      },
+    );
+    return cleanScene(result.data.content);
+  } catch (error: unknown) {
+    rt.logger.warn(
+      {
+        pipelineRunId: input.pipelineRunId,
+        err: error instanceof Error ? error.message : 'unknown',
+      },
+      'script: the scene of the image could not be written',
+    );
+    return undefined;
+  }
+}
+
 /**
  * The one scene of a short video, as the list of shots the image worker
  * reads. The scene comes from the model. When the model wrote none, the
  * script has no shots and the image is the portrait of the persona, as
  * before; unless the persona does not appear, where a portrait would show
- * a stranger, so the idea stands in for the scene.
+ * a stranger, so the title of the idea stands in for the scene. That is the
+ * last resort: the worker asks the model for the scene alone before it.
  */
 export function shotsOfShortScript(
   result: { imagePrompt?: string },
@@ -231,10 +346,12 @@ export function shotsOfShortScript(
     useIdentity?: boolean;
   },
 ): Shot[] | undefined {
+  // The summary of an idea is written in the first person ("I explore…"),
+  // which an image model draws as a person: only the title is used.
   const scene =
     result.imagePrompt ??
     (options.useIdentity === false
-      ? `${options.idea.title}, ${options.idea.summary}`
+      ? `${options.idea.title}, objects and a place that stand for it, nobody in the frame`
       : undefined);
   if (scene === undefined) return undefined;
   return [

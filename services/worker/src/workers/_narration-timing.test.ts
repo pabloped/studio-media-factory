@@ -4,6 +4,7 @@ import {
   MAX_BEATS_LONG,
   MAX_BEATS_SHORT,
   narrationBudget,
+  trimToBudget,
 } from './_narration-timing.js';
 
 const FADE = 500;
@@ -142,5 +143,58 @@ describe('fitScenesToNarration', () => {
     const scenes = [cut(1_000), cut(1_000)];
     fitScenesToNarration(scenes, 10_000, FADE);
     expect(scenes).toEqual([cut(1_000), cut(1_000)]);
+  });
+});
+
+describe('trimToBudget', () => {
+  const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
+
+  it('drops beats from the end when the narration is well over the budget', () => {
+    // The case that was found: 4 beats of 16 words for a budget of 70 words.
+    const narration = {
+      hook: words(12),
+      beats: [words(15), words(15), words(19), words(17)],
+      cta: words(14),
+    };
+    const trimmed = trimToBudget(narration, 70);
+    // 92 words are over 80, the budget and 15 % more. Without the last beat: 75.
+    expect(trimmed.dropped).toBe(1);
+    expect(trimmed.beats).toEqual(narration.beats.slice(0, 3));
+  });
+
+  it('leaves a narration that is within 15 % of the budget', () => {
+    const narration = { hook: words(10), beats: [words(30), words(30)], cta: words(10) };
+    // 80 words for a budget of 70: over it, and within the margin.
+    expect(trimToBudget(narration, 70)).toEqual({ beats: narration.beats, dropped: 0 });
+  });
+
+  it('leaves a narration that is too short: nothing can be added', () => {
+    const narration = { hook: words(5), beats: [words(5)], cta: words(5) };
+    expect(trimToBudget(narration, 140).dropped).toBe(0);
+  });
+
+  it('keeps one beat at least, however long the text is', () => {
+    const narration = { hook: words(50), beats: [words(50), words(50), words(50)], cta: words(50) };
+    const trimmed = trimToBudget(narration, 40);
+    expect(trimmed.beats).toEqual([narration.beats[0]]);
+    expect(trimmed.dropped).toBe(2);
+  });
+
+  it('drops as many beats as it takes', () => {
+    const narration = {
+      hook: words(10),
+      beats: Array.from({ length: 12 }, () => words(22)),
+      cta: words(10),
+    };
+    // The first long video: 12 beats of 22 words for a budget of 140.
+    const trimmed = trimToBudget(narration, 140);
+    expect(trimmed.beats).toHaveLength(6);
+    expect(trimmed.dropped).toBe(6);
+  });
+
+  it('does not change the list it was given', () => {
+    const beats = [words(40), words(40), words(40)];
+    trimToBudget({ hook: 'a', beats, cta: 'b' }, 40);
+    expect(beats).toHaveLength(3);
   });
 });
