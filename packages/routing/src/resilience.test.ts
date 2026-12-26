@@ -10,7 +10,7 @@ const FAST = { maxAttempts: 3, baseDelayMs: 1, maxDelayMs: 2, jitterPct: 0 };
 describe('withRetry', () => {
   it('returns the result of the first attempt that works', async () => {
     const fn = vi
-      .fn<[], Promise<string>>()
+      .fn<() => Promise<string>>()
       .mockRejectedValueOnce(new TransientError('busy'))
       .mockRejectedValueOnce(new RateLimitedError('slow down'))
       .mockResolvedValue('done');
@@ -39,7 +39,7 @@ describe('withRetry', () => {
 
   it('retries an error it knows nothing about', async () => {
     const fn = vi
-      .fn<[], Promise<number>>()
+      .fn<() => Promise<number>>()
       .mockRejectedValueOnce(new Error('socket hang up'))
       .mockResolvedValue(7);
     expect(await withRetry(fn, FAST)).toBe(7);

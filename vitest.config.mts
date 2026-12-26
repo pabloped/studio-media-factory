@@ -30,7 +30,11 @@ export default defineConfig({
       // Postgres (TEST_DATABASE_URL). CI always has it. Without it the
       // Postgres tests are skipped and the figures are lower.
       ...(process.env.TEST_DATABASE_URL && {
-        thresholds: { lines: 80, statements: 80, functions: 85, branches: 80 },
+        // Measured with the coverage of Vitest 5, which counts only the lines
+        // that can run: comments, blank lines and types no longer count as
+        // covered. The same tests on the same code gave 82 % of lines before
+        // and 78 % now. These are the figures of that day, as a floor.
+        thresholds: { lines: 78, statements: 77, functions: 82, branches: 71 },
       }),
     },
   },
