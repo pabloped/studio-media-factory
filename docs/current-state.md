@@ -87,7 +87,9 @@ default folder: without that setting no real files are saved.
 With `DATABASE_URL` set, every record is in Postgres: 25 tables, from
 `tenants` and `personas` to `audit_log`, `cost_records`, `model_calls`,
 `prompt_versions` and `review_tasks`. Only the job queue is in memory, so
-jobs that are waiting are lost on restart.
+jobs that are waiting are lost on restart, and the API and the workers run in
+one process (`npm run dev:all`). The app refuses `QUEUE_BACKEND=redis`, which
+is not built, and warns when it is started without its workers.
 
 Without `DATABASE_URL` everything is in memory, which is what the tests and a
 first look at the API use. The same contract tests run against both.

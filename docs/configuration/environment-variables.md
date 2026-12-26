@@ -43,7 +43,7 @@ flowchart TB
 | Var | Required | Description |
 |---|---|---|
 | `NODE_ENV` | no | `development`, `staging`, `production`, `test`. Default `development`. |
-| `SERVICE_NAME` | yes | `api`, `worker`, or `all` (API and workers in one process, the local setup). `npm run dev:all` also starts the workers with any of these values. |
+| `SERVICE_NAME` | yes | `api`, `worker`, or `all` (API and workers in one process). `npm run dev:all` also starts the workers with any of these values. Running the API and the workers apart does not work yet: with `api` alone, jobs wait and are never made, and the app warns about it when it starts. |
 | `LOG_LEVEL` | no | `debug`, `info`, `warn`, `error`. Default `info`. |
 | `PORT` | conditional | API only. |
 | `HOST` | no | Address the API listens on. Default `127.0.0.1`, which accepts connections from this machine only. The app container sets `0.0.0.0` inside the container and publishes the port on `127.0.0.1`. |
@@ -94,8 +94,8 @@ or `SECRETS_BACKEND`. The variables marked "yes" must still have a value, and
 
 | Var | Required | Description |
 |---|---|---|
-| `REDIS_URL` | yes | Redis connection string. Not used while `QUEUE_BACKEND=in-memory`. |
-| `QUEUE_BACKEND` | no | `in-memory` (default) or `redis`. |
+| `REDIS_URL` | yes | Redis connection string. Not used: the queue is in memory. |
+| `QUEUE_BACKEND` | no | `in-memory`, the default and the only queue there is today. The queue lives in the process of the app, so the API and the workers run together. The app does not start with `redis`. |
 | `QUEUE_PREFIX` | no | Prefix for queue keys (per env). |
 | `QUEUE_DEFAULT_ATTEMPTS` | no | Default max retry attempts. |
 

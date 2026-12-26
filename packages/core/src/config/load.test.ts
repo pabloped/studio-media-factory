@@ -36,6 +36,15 @@ describe('loadConfig', () => {
     expect(config.COST_PER_ASSET_USD_DEFAULT).toBe(0.5);
   });
 
+  it('refuses a queue it does not have, and says how to run the app', () => {
+    const env = { ...baseEnv, QUEUE_BACKEND: 'redis' };
+    expect(() => loadConfig(env)).toThrow(ConfigError);
+    expect(() => loadConfig(env)).toThrow(/QUEUE_BACKEND/);
+    expect(() => loadConfig(env)).toThrow(/not available yet/);
+    expect(() => loadConfig(env)).toThrow(/npm run dev:all/);
+    expect(loadConfig({ ...baseEnv, QUEUE_BACKEND: 'in-memory' }).QUEUE_BACKEND).toBe('in-memory');
+  });
+
   it('fails fast when required vars are missing', () => {
     // DATABASE_URL is now optional (in-memory fallback). Pick a still-required
     // var as the canary.

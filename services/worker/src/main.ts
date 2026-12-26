@@ -30,6 +30,11 @@ async function bootstrap(): Promise<void> {
   registerAllWorkers(runtime);
   await runtime.jobBus.start();
   logger.info({ backend: config.QUEUE_BACKEND }, 'worker ready');
+  // The queue lives in the memory of one process, so this one has a queue of
+  // its own, and the API cannot leave a job in it.
+  logger.warn(
+    'This worker runs apart from the API, and the job queue is in memory: no job of the API reaches it. Run both in one process with "npm run dev:all".',
+  );
 
   const shutdown = async (signal: string): Promise<void> => {
     logger.info({ signal }, 'shutting down worker');

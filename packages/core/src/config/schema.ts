@@ -55,6 +55,9 @@ const envObject = z.object({
   REDIS_URL: z.string().min(1),
   QUEUE_PREFIX: z.string().default('aivg'),
   QUEUE_DEFAULT_ATTEMPTS: numberFromString.default(5),
+  // The only queue there is today lives in the memory of one process, so the
+  // API and the workers run together. `redis` is the name kept for a shared
+  // queue; choosing it is refused below until one exists.
   QUEUE_BACKEND: z.enum(['in-memory', 'redis']).default('in-memory'),
 
   STORAGE_ENDPOINT: z.string().url(),
@@ -239,6 +242,14 @@ export const envSchema = envObject.superRefine((env, ctx) => {
       code: z.ZodIssueCode.custom,
       path: ['API_KEY_ADMIN'],
       message: 'must be different from API_KEY_OPERATOR',
+    });
+  }
+  if (env.QUEUE_BACKEND === 'redis') {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['QUEUE_BACKEND'],
+      message:
+        'redis is not available yet: the job queue runs in memory. Set QUEUE_BACKEND=in-memory, and run the API and the workers in one process with "npm run dev:all"',
     });
   }
 });
