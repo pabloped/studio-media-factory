@@ -518,7 +518,9 @@ Run these commands in a second terminal, from the repository folder. Replace the
 LANG_CODE=en ./scripts/create-persona.sh mara "Mara" /path/to/face.jpg /path/to/voice.wav "travel"
 ```
 
-The arguments are the handle, the display name, the face photo, the voice recording, and the persona's niche. The paths can be relative to the folder you are in. When a step fails, the script says why and stops; fix the cause and run the same command again, and it adds what the persona lacks. The niche is a topic tag and is optional. Set `LANG_CODE` to the recording language, such as `es` for Spanish.
+The arguments are the handle, the display name, the face photo, the voice recording, and the persona's niche. The paths can be relative to the folder you are in. When a step fails, the script says why and stops; fix the cause and run the same command again, and it adds what the persona lacks.
+
+The niche is optional, and it steers what the persona talks about: the local model writes each idea for the persona, so a topic far from the niche is pulled toward it. Asked for "why small AI models matter", a persona with the niche `travel` produced a video about AI travel guides. Give a persona the niche of the topics you will ask it for. Set `LANG_CODE` to the recording language, such as `es` for Spanish.
 
 - **Face:** a photo, or an image you made with the app. For several photos of the same face, separate the paths with commas.
 - **Voice:** 10–30 seconds of clean speech from one speaker, with no music or background noise, as a mono WAV file at 22050 Hz. Convert any recording with ffmpeg:
