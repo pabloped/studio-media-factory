@@ -256,8 +256,14 @@ export class FfmpegEditingProvider implements EditingProvider {
       );
       // The cover-scale + crop + motion all in one chain. setsar=1 so
       // concat/xfade don't choke on aspect mismatches.
+      //
+      // Every clip ends with the same frame rate and the same timebase.
+      // xfade refuses two inputs that differ in either one: a still image
+      // comes in at 25 frames a second and a clip with motion at `fps`, and
+      // the output of concat has another timebase than a clip, so a fade
+      // after a cut failed with "timebase do not match".
       perClipParts.push(
-        `[${i}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1${motionFilter}[v${i}]`,
+        `[${i}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1${motionFilter},fps=${fps},settb=AVTB[v${i}]`,
       );
     }
 

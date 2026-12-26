@@ -96,6 +96,11 @@ First public version, prepared from a private repository.
 ### Fixed
 
 - Diagrams in the documentation that failed to render.
+- A video whose scenes mixed cuts and fades was never finished: FFmpeg
+  refused a fade that came after a cut, and a fade between a still image and
+  one with motion, and the editing stage retried without end. Every scene now
+  reaches the join with the same frame rate and timebase. Tests run the real
+  FFmpeg over every combination.
 - The one image of a short video was always a close portrait: its prompt
   was a fixed portrait framing plus the first sentence of the narration,
   which describes nothing to draw. The local model now writes a scene for
