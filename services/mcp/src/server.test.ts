@@ -205,6 +205,14 @@ describe('MCP server against the app', () => {
       expect(client.getInstructions()).toMatch(/several people.*negativePrompt of your own/);
     });
 
+    it('tells the model that a job cannot be cancelled, and to start one at a time', async () => {
+      const { tools } = await client.listTools();
+      const startVideo = tools.find((t) => t.name === 'start_video')?.description ?? '';
+      expect(startVideo).toContain('cannot be cancelled');
+      expect(startVideo).toMatch(/do not start another video/);
+      expect(client.getInstructions()).toMatch(/cannot be cancelled.*one at a time/);
+    });
+
     it('lists exactly the default tools, each with a description and an input schema', async () => {
       const { tools } = await client.listTools();
       expect(tools.map((t) => t.name)).toEqual(DEFAULT_TOOLS);

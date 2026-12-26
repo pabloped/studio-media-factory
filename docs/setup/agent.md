@@ -162,6 +162,8 @@ A run ends in one of these states: `succeeded`, `failed`, `refused`,
 - **More than an operator.** Its requests carry a key with the role of an
   operator. It cannot read the audit log, list providers or change prompts.
 - **Approve or publish**, unless you raise the level.
+- **Cancel a job it started.** Cancelling a run stops the agent, not the
+  image or the video it had already started.
 - **Use a file of your disk as a face or a voice.** A face comes only from
   images the studio generated, and a voice only from the samples folder.
 - **Ask you something.** A run does not pause for questions. When something

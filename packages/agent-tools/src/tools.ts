@@ -218,7 +218,7 @@ export function createTools(api: ApiClient, options: ToolOptions = {}): AgentToo
       name: 'start_video',
       title: 'Produce the video of a script',
       description:
-        'Approve a saved script and start producing its video: the images, the narration, the editing and the captions. Returns at once with a pipelineRunId: call wait_for_job with it until the video is ready. A video takes several minutes, about two for each shot on a home computer. The finished video still waits for a person to review it before it can be published.',
+        'Approve a saved script and start producing its video: the images, the narration, the editing and the captions. Returns at once with a pipelineRunId: call wait_for_job with it until the video is ready. A video takes several minutes, about two for each shot on a home computer. A video cannot be cancelled once it has started, and every job shares one GPU: a second video started while the first is running makes both take about twice as long. So do not start another video to correct the one that is running. Wait for it, and say what you would change. The finished video still waits for a person to review it before it can be published.',
       level: 'create',
       readOnly: false,
       input: {

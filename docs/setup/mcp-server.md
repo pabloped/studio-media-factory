@@ -280,6 +280,9 @@ Only put there recordings of voices you have the right to clone. See
 - **Use a file of your disk as a face or a voice.** A face comes only from
   images the studio generated, and a voice only from the samples folder.
 - **Delete.** No tool removes or overwrites a file.
+- **Cancel a job.** A video or an image that was started runs to its end.
+  The tools tell the assistant so, and to start one job at a time: every job
+  shares one GPU, and two videos at once take about twice as long.
 
 A request to generate is not free of cost: it uses your GPU for minutes. The
 assistant decides how many images and videos to start, so read what it plans

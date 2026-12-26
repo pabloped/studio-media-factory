@@ -26,6 +26,7 @@ export function describeTools(tools: readonly AgentTool[]): string {
       'A finished video waits for a review. Approve or reject one with decide_review only when you were asked to judge it.',
     has('publish_video') && 'Publish a video with publish_video after its review was approved.',
     'Generation is slow, minutes and not seconds, so a job that is still "running" is normal.',
+    'A job cannot be cancelled, and all the jobs share one GPU: start one at a time, and do not start a job again to change it while it is running.',
     `These tools cannot ${joinWithOr(cannot)}. A person does that.`,
   ]
     .filter((line): line is string => typeof line === 'string')

@@ -18,6 +18,7 @@ measurable and safer to leave running.
 | **Evaluations of the agent in CI** | A set of goals with the result each one should reach, run on every change: did the agent pick the right tools, did it finish, how many steps and how much did it cost. Today the tests check the loop; nothing measures how well a model uses it. | M |
 | **Spending caps that act** | The cost of every call is recorded, and the check against a cap per asset, per persona and per month exists, but no call asks for it yet. Each paid call should be checked before it is made. | S |
 | **The audit log on every route that changes something** | About half of those routes write to the audit log. Each one should, with the route and the actor. | S |
+| **Cancel a job** | A video or an image that was started runs to its end, also when the assistant or the agent no longer wants it. A route and a tool to cancel a run, and its work on the GPU with it. | M |
 | **A cap on what an MCP client can start** | The agent has limits of steps, cost and time. A client of the MCP server has none on this side: it decides how many images and videos to start. | S |
 | **Progress inside a job** | A waiting job says its stage and for how long it has been running. It cannot say "step 18 of 30" or "face 4 of 7", which ComfyUI knows. | M |
 | **Agent runs that survive a restart** | A run that is working when the app stops is closed as interrupted. Its trace is stored, so it could resume from its last step. | M |
