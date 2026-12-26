@@ -86,6 +86,13 @@ First public version, prepared from a private repository.
 
 ### Changed
 
+- The dependencies that `npm audit` reported are upgraded, and it now finds
+  no vulnerabilities: Fastify 4 to 5, Zod 3 to 4, Drizzle 0.36 to 0.45,
+  Vitest 1 to 5 and typescript-eslint 7 to 8. ESLint goes from 8, which is no
+  longer supported, to 10. A refused request words its reasons as Zod 4 does.
+- The coverage that CI enforces is measured by Vitest 5, which counts only
+  the lines that can run. The minimum is set to what the same tests give
+  under it: 78 % of lines, where the older count gave 82 %.
 - SDXL base is the default image model instead of SDXL Turbo, because of its
   license. The `turbo` profile is still available for compatible models.
 - Node.js 22 or later is required. CI and the Docker images use Node.js 24.

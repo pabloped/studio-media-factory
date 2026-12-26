@@ -29,9 +29,9 @@ got, in the order they were found. The last column says what was done.
 | Voice and video | 25 | 0 |
 | Scripts | 11 | 0 |
 | What the docs claim | 13 | 0 |
-| API and security | 9 | 0 |
+| API and security | 10 | 0 |
 | Agent and MCP server | 10 | 0 |
-| **Total** | **129** | **0** |
+| **Total** | **130** | **0** |
 
 Three of them were the kind that stop a new user at once: the build step was
 missing from the README (1), the ComfyUI image did not start because its
@@ -197,6 +197,7 @@ Places where a doc said more than the code does.
 | 90 | The guides of the MCP server and of the agent explained how to use them and not which standards they follow or what protects them. | Two sections in each: Standards and Security. | Fixed |
 | 91 | No package said what it is for. | A description in each of the 15, and a README for the agent, the tools and the MCP server. | Fixed |
 | 118 | The new tests of the editing stage are skipped where FFmpeg is not installed, and the CI did not install it. | The workflow installs it. | Fixed |
+| 122 | Installing the project from a clean copy reported 19 vulnerabilities in its dependencies: four critical ones in the test tools, and four high ones in what the app runs, among them a way around authentication in the web framework and an SQL injection in the database layer. | Every one is upgraded across its major version: Fastify 5, Zod 4, Drizzle 0.45, Vitest 5, typescript-eslint 8 and ESLint 10. The audit finds nothing, checked again from a clean copy. | Fixed |
 | 101 | The readiness route said the records are kept in memory also when they are in Postgres. | It says which of the two is in use, and whether Postgres answers. | Fixed |
 | 109 | Two scripts printed the API key inside a command to copy, so it ended up in a pasted log. | The messages name the script that prints the key instead, and a check fails when a script prints one. | Fixed |
 | — | The trace of an agent run was stored whole, and the log of the app showed nothing of it. | The app writes each step of a run as it happens. | Fixed |
