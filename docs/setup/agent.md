@@ -169,6 +169,61 @@ A run ends in one of these states: `succeeded`, `failed`, `refused`,
 - **Survive a restart.** A run that is working when the app stops is closed
   as `interrupted`. Start it again.
 
+## Standards
+
+What the agent follows, and where each choice is in the code.
+
+| What | Standard | Where |
+|---|---|---|
+| How a model asks for a tool | Tool calling, as the API of each provider defines it: the Messages API of Claude through its official SDK, and `/api/chat` of Ollama. Both sit behind one `chat` call | `packages/providers/src/capabilities/llm.ts` and the adapters |
+| The loop | The plain agent loop the providers document: ask the model, run the tools it asked for, give the results back, repeat until it answers. No framework | `packages/agent/src/loop.ts` |
+| The input of a tool | JSON Schema, generated from the [zod](https://zod.dev) schemas that check the requests of the API | `packages/agent-tools/src/tool.ts` |
+| The conversation | It only grows. A turn of the model goes back exactly as it came, the results of all its tools go back in one message, and every tool call gets a result | `packages/agent/src/loop.ts` |
+| Stopping a run | `AbortSignal`, the cancellation of the platform | `services/api/src/agent/service.ts` |
+| The instructions | A prompt template with versions, `agent.run`. Each model call is stored with the version and the hash of the prompt that produced it | `packages/prompts/src/seed.ts` |
+| The record of a run | Tables in Postgres: the run, each step of its trace, each model call and its cost | `packages/persistence/src/postgres` |
+
+The tools are the ones the [MCP server](mcp-server.md#standards) offers, so
+the two share what is said there about them.
+
+## Security
+
+**The model never sees a key.** When the app starts it makes a random key
+for the agent, 32 bytes, kept in memory only. It is not in `.env` and it
+never leaves the process. The tools add it to the requests they send to the
+routes of the app itself. The model sees the tools and their results, never
+the key.
+
+What limits the agent:
+
+- **The role of an operator.** That key cannot read the audit log, list
+  providers or change prompts.
+- **The API is the only door.** A tool is a request to the API, sent without
+  the network but through every check: the key, the role, the validation of
+  the input and the audit log, where the actor is `agent`.
+- **Limits of steps, cost and time**, checked before each turn of the model.
+  A request can lower them and never raise them.
+- **A level**, `create` by default: the agent cannot approve or publish.
+- **No tool deletes or overwrites.**
+- **A trace.** Every turn of the model and every tool call is stored as it
+  happens, with its input and its result, so a run can be read afterwards.
+- **Who can start one.** A run is started with the operator or the admin
+  key, like any other work.
+
+What this does not cover:
+
+- **Approval of each step.** A run does not pause for a person. It works
+  until it finishes or a limit stops it; `Ctrl+C` or the cancel route stops
+  it before its next step.
+- **The GPU time of what it started.** The limits bound what the model
+  spends. A video the agent started keeps rendering after the run stops.
+- **One call over the cost limit.** The cost of a call is known when it
+  returns.
+- **What a hosted model receives.** With `AGENT_LLM_VENDOR=anthropic` the
+  goal and the results of the tools, with the names of your personas and the
+  paths of your files, are sent to that API. With a local model nothing
+  leaves your computer.
+
 ## How it is built
 
 | What | Where |

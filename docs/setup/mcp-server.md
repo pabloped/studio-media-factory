@@ -357,6 +357,57 @@ shows that. A video with six scenes takes 7 to 10 minutes on a laptop with
 detail pass is on: each face is refined on its own, and adds about as much
 time as the image itself.
 
+## Standards
+
+What the server follows, and where each choice is in the code.
+
+| What | Standard | Where |
+|---|---|---|
+| The protocol | [MCP](https://modelcontextprotocol.io/specification), whose messages are JSON-RPC 2.0, through the official SDK for TypeScript, `@modelcontextprotocol/sdk` | `services/mcp/src/server.ts` |
+| The transports | The two the protocol defines: stdio and Streamable HTTP | `services/mcp/src/main.ts`, `http.ts` |
+| The input of a tool | JSON Schema, the form the protocol asks for. It is generated from the same [zod](https://zod.dev) schemas that check the requests of the API, so a tool and its route cannot disagree | `packages/agent-tools/src/tool.ts` |
+| What a tool says about itself | The tool annotations of the protocol: whether it only reads, and that none deletes | `services/mcp/src/tools.ts` |
+| A tool that fails | A result marked `isError`, with a message the model can act on. The protocol keeps its own errors for the protocol | `services/mcp/src/tools.ts` |
+| Guidance for the model | The `instructions` field of the server, sent when a client connects | `packages/agent-tools/src/guide.ts` |
+| Credentials over stdio | Taken from the environment of the process, as the [authorization part](https://modelcontextprotocol.io/specification/draft/basic/authorization) of the specification says for this transport | `scripts/mcp-server.sh` |
+| Credentials over HTTP | A Bearer key in the `Authorization` header. The specification asks for OAuth 2.1 here, which this server does not have: see [What protects it](#what-protects-it) | `services/mcp/src/http.ts` |
+
+## Security
+
+**The model never sees a key.** A model sees the names of the tools, their
+descriptions, what it sends to them and what they answer. The key of the app
+lives in the process of the server: the launcher reads it from `.env`, and
+the server adds it to each request it sends to the app. It is not part of
+any tool input, result or error message, and the tests check that.
+
+What limits the assistant:
+
+- **The operator key only.** The launcher removes the admin key before it
+  starts the server, so the tools cannot reach the routes of an administrator.
+- **A level.** `create` by default: the assistant cannot approve a review or
+  publish. See [Levels](#levels-how-much-the-assistant-may-do).
+- **The API is the only door.** A tool is a request to the API. The input is
+  validated again there, the role is checked, and the action is recorded.
+  The requests are recorded as the operator, like those of the scripts.
+- **No tool deletes or overwrites.** A face comes only from an image the
+  studio generated, and a voice only from one folder you name.
+- **A finished video waits for a person**, as with the scripts.
+
+What this does not cover:
+
+- **The other tools of your client.** These limits apply to what the
+  assistant does through this server. An assistant that can also run
+  commands or read files on your computer can read `.env` and its keys. That
+  is a permission of the client, not of this server.
+- **A model misled by a text it reads.** It cannot get a key that way, but
+  it can call the tools it has. The level bounds what that can do.
+- **How much it generates.** Nothing here caps how many images or videos the
+  assistant starts, and each one uses your GPU for minutes. The
+  [agent](agent.md) of the app has limits of steps, cost and time; a client
+  of this server has the ones the client gives it.
+- **A network.** Over HTTP the server speaks plain HTTP and has no OAuth. It
+  is for a client on your own computer.
+
 ## How it is built
 
 The tools are in [packages/agent-tools](../../packages/agent-tools). They do
