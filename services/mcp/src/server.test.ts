@@ -304,6 +304,9 @@ describe('MCP server against the app', () => {
       const reply = await call('get_persona', { handle: 'nobody' });
       expect(reply.isError).toBe(true);
       expect(reply.text).toContain('"nobody"');
+      // It says what the model can do next, with a tool it has.
+      expect(reply.text).toContain('make a new one with create_persona');
+      expect(reply.text).not.toContain('create-persona.sh');
       expect(reply.text).toContain('mara');
       expect(reply.text).toContain('sketch');
     });

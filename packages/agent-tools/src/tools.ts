@@ -530,8 +530,10 @@ async function findPersona(api: ApiClient, handle: string): Promise<Persona> {
   throw new ApiError(
     'not_found',
     `There is no persona with the handle "${handle}". ${
-      known ? `The handles are: ${known}.` : 'There are no personas yet.'
-    } A person creates one with ./scripts/create-persona.sh.`,
+      known
+        ? `The handles are: ${known}. Use one of them, or make a new one with create_persona.`
+        : 'There are no personas yet. Make one with create_persona.'
+    }`,
   );
 }
 
