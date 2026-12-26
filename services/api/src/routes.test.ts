@@ -262,6 +262,27 @@ describe('API routes: what they refuse', () => {
       expect((await api('GET', '/assets/a_missing')).status).toBe(404);
     });
 
+    it('says why the last attempt of a job failed, cut to a readable length', async () => {
+      const started = await api('POST', '/assets/image', { personaId, prompt: 'a door', count: 1 });
+      const run = started.body['pipelineRunId'] as string;
+      await settle();
+      const [job] = await built.runtime.persistence.renderJobs.listByPipelineRun(run);
+      await built.runtime.pipeline.markRetrying(job!.id, {
+        message: `ffmpeg failed: ${'x'.repeat(900)}`,
+        class: 'Transient',
+      });
+
+      const answer = await api('GET', `/render-jobs/${run}`);
+      const stage = (answer.body['stages'] as Array<Record<string, unknown>>).find(
+        (s) => s['stage'] === job!.stage,
+      );
+      expect(stage?.['status']).toBe('retrying');
+      const error = stage?.['lastError'] as { message: string; attemptedAt: string };
+      expect(error.message.startsWith('ffmpeg failed: xxx')).toBe(true);
+      expect(error.message).toHaveLength(500);
+      expect(Number.isNaN(Date.parse(error.attemptedAt))).toBe(false);
+    });
+
     it('generates the images it is asked for and filters them by type', async () => {
       const started = await api('POST', '/assets/image', {
         personaId,

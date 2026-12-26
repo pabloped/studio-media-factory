@@ -257,6 +257,12 @@ Returns one entry for each job of the run, in the order they were queued.
 There is no status of the run as a whole: the client tells it from the
 stages. `startedAt` is there once a worker has taken the job, and
 `finishedAt` once it has ended.
+
+A job whose attempt failed is tried again by the app, a few times, with a
+longer wait each time. While it waits for the next attempt its status is
+`retrying`, and `lastError` says why the last one failed: its message, cut to
+500 characters, and when. `attempts` counts the attempts that were started.
+When the attempts run out the status is `failed`.
 ```json
 {
   "pipelineRunId": "r_...",

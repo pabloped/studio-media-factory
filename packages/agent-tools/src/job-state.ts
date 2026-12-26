@@ -8,6 +8,8 @@ export interface JobStage {
   createdAt?: string;
   startedAt?: string;
   finishedAt?: string;
+  /** Why its last attempt that failed did. */
+  lastError?: { message: string; attemptedAt?: string };
 }
 
 /** Where a run that has not ended is. */
@@ -27,6 +29,13 @@ export interface JobProgress {
    * and say nothing about the images.
    */
   imagesDone?: number;
+  /**
+   * How many attempts of the current job have failed, when any has. The app
+   * tries a job again by itself, a few times, with a longer wait each time.
+   */
+  failedAttempts?: number;
+  /** Why the last of them failed. */
+  lastError?: string;
 }
 
 export type JobState = 'unknown' | 'running' | 'succeeded' | 'failed';
@@ -139,7 +148,7 @@ function decide(pipelineRunId: string, stages: readonly JobStage[]): JobSummary 
         ...base,
         kind,
         state: 'failed',
-        message: `The ${stopped.stage} stage ${describeStopped(stopped.status)}, so no video was made. The log of the app has the reason.`,
+        message: `The ${stopped.stage} stage ${describeStopped(stopped.status)}, so no video was made. ${reasonOf(stopped)}`,
       };
     }
     // The composite stage queues the captions stage before it ends. If it
@@ -158,7 +167,7 @@ function decide(pipelineRunId: string, stages: readonly JobStage[]): JobSummary 
         ...base,
         kind,
         state: 'failed',
-        message: `The ${stopped.stage} stage ${describeStopped(stopped.status)}. The log of the app has the reason.`,
+        message: `The ${stopped.stage} stage ${describeStopped(stopped.status)}. ${reasonOf(stopped)}`,
       };
     }
     // The image stage queues one identity check per image before it ends.
@@ -193,6 +202,19 @@ const VIDEO_READY =
   'The video is ready. Call list_assets with this pipelineRunId and type "video" to get it.';
 
 const NOT_FINISHED = 'Not finished yet: call wait_for_job again.';
+
+/** An error of the app, cut to what a model needs to tell what went wrong. */
+function shortError(message: string): string {
+  const line = message.replace(/\s+/g, ' ').trim();
+  return line.length > 300 ? `${line.slice(0, 300)}…` : line;
+}
+
+/** Why a stage that will not run again stopped. */
+function reasonOf(stage: JobStage): string {
+  return stage.lastError
+    ? `Its error: ${shortError(stage.lastError.message)}`
+    : 'The log of the app has the reason.';
+}
 
 function stillRunning(stage: string | undefined): string {
   const where = stage ? `Working on the ${stage} stage. ` : '';
@@ -235,6 +257,22 @@ function progressOf(stages: readonly JobStage[], now: number): JobProgress | und
     current: isRunning ? 'running' : 'waiting',
     ...(currentForSec !== undefined && { currentForSec }),
     ...(oneImageJob && { imagesDone: stages.filter((s) => s.stage === 'identity').length }),
+    ...failuresOf(taken),
+  };
+}
+
+/**
+ * The attempts of a job that failed so far. `attempts` counts the attempts
+ * that were started: a job that waits to be tried again has failed all of
+ * them, and one that is running has failed all but the one it is on.
+ */
+function failuresOf(job: JobStage): Pick<JobProgress, 'failedAttempts' | 'lastError'> {
+  const started = job.attempts ?? 0;
+  const failed = job.status === 'retrying' ? started : started - 1;
+  if (failed < 1) return {};
+  return {
+    failedAttempts: failed,
+    ...(job.lastError && { lastError: shortError(job.lastError.message) }),
   };
 }
 
@@ -251,7 +289,19 @@ function describeProgress(progress: JobProgress): string {
     progress.current === 'running'
       ? `${subject} has been running${time ? ` for ${time}` : ''}.`
       : `${subject} is waiting for its turn${time ? `, for ${time} now` : ''}.`;
-  return `Working on the ${progress.stage} stage${counted}. ${doing}`;
+  return `Working on the ${progress.stage} stage${counted}. ${doing}${describeFailures(progress)}`;
+}
+
+/**
+ * What to say when the current job has failed before. The app retries it a
+ * few times; whether to keep waiting is for the reader to decide, from the
+ * error: one about the content of the script comes back at every attempt.
+ */
+function describeFailures(progress: JobProgress): string {
+  if (progress.failedAttempts === undefined) return '';
+  const times = progress.failedAttempts === 1 ? 'once' : `${progress.failedAttempts} times`;
+  const why = progress.lastError ? ` Its last error: ${progress.lastError}` : '';
+  return ` This job has failed ${times} and the app is trying it again.${why} If the same error comes back it will not go away by itself: stop waiting and report it.`;
 }
 
 function describeImages(count: number): string {

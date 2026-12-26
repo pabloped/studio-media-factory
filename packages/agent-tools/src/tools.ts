@@ -263,7 +263,7 @@ export function createTools(api: ApiClient, options: ToolOptions = {}): AgentToo
     defineTool({
       name: 'wait_for_job',
       title: 'Wait for a job',
-      description: `Wait until a run ends, for at most ${maxWaitSec} seconds, and report its state. A long run is still "running" when the wait ends: the answer says which stage it is in, how many images are made so far and for how long the current job has been running. Call this again with the same pipelineRunId. That is normal for a video, and for an image with several faces.`,
+      description: `Wait until a run ends, for at most ${maxWaitSec} seconds, and report its state. A long run is still "running" when the wait ends: the answer says which stage it is in, how many images are made so far and for how long the current job has been running. Call this again with the same pipelineRunId. That is normal for a video, and for an image with several faces. When a job has failed and the app is trying it again, the answer says so and gives the error: if the same error comes back, stop waiting and report it. A run that failed gives the error too.`,
       level: 'create',
       readOnly: true,
       input: {

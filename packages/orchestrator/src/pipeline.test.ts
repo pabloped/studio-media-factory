@@ -132,8 +132,35 @@ describe('Pipeline', () => {
     });
   });
 
+  it('keeps the error of an attempt that failed, while the job is tried again', async () => {
+    const job = await pipeline.enqueueStage({
+      stage: 'composite',
+      pipelineRunId: 'r_1',
+      tenantId: 't_1',
+      payload: {},
+    });
+    await pipeline.markRunning(job.id);
+    await pipeline.markRetrying(job.id, { message: 'ffmpeg failed', class: 'Transient' });
+    expect(jobs[0]).toMatchObject({
+      status: 'retrying',
+      attempts: 1,
+      lastError: { message: 'ffmpeg failed', class: 'Transient' },
+    });
+    // Not ended: the queue has the job, and will run it again.
+    expect(jobs[0]!.finishedAt).toBeUndefined();
+
+    // The next attempt counts, and the error of the one before stays.
+    await pipeline.markRunning(job.id);
+    expect(jobs[0]).toMatchObject({
+      status: 'running',
+      attempts: 2,
+      lastError: { message: 'ffmpeg failed' },
+    });
+  });
+
   it('does nothing for a job it does not know', async () => {
     await pipeline.markRunning('rj_missing');
+    await pipeline.markRetrying('rj_missing', { message: 'x', class: 'Transient' });
     await pipeline.markSucceeded('rj_missing');
     await pipeline.markFailed('rj_missing', { message: 'x', class: 'Fatal' });
     expect(jobs).toEqual([]);

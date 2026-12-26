@@ -105,6 +105,27 @@ export class Pipeline {
     });
   }
 
+  /**
+   * An attempt failed and the queue will make another. The job keeps the
+   * error, so that whoever follows the run sees why it takes long.
+   */
+  async markRetrying(
+    renderJobId: string,
+    error: { message: string; class: ErrorClass },
+  ): Promise<void> {
+    const job = await this.deps.renderJobs.findById(renderJobId);
+    if (!job) return;
+    await this.deps.renderJobs.update({
+      ...job,
+      status: 'retrying',
+      lastError: {
+        message: error.message,
+        class: error.class,
+        attemptedAt: new Date().toISOString(),
+      },
+    });
+  }
+
   async markFailed(renderJobId: string, error: { message: string; class: ErrorClass }): Promise<void> {
     const job = await this.deps.renderJobs.findById(renderJobId);
     if (!job) return;

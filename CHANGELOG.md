@@ -100,7 +100,12 @@ First public version, prepared from a private repository.
   refused a fade that came after a cut, and a fade between a still image and
   one with motion, and the editing stage retried without end. Every scene now
   reaches the join with the same frame rate and timebase. Tests run the real
-  FFmpeg over every combination.
+  FFmpeg over every combination, in CI too.
+- A job whose attempts ran out stayed `running` for ever, so a run that
+  could not be finished never ended and whoever followed it kept waiting. It
+  is now `failed`. While the app tries a job again it is `retrying` and
+  keeps the error, the API returns it as `lastError`, and `wait_for_job`
+  tells the model how many times the job failed and why.
 - The one image of a short video was always a close portrait: its prompt
   was a fixed portrait framing plus the first sentence of the narration,
   which describes nothing to draw. The local model now writes a scene for

@@ -352,3 +352,108 @@ describe('formatDuration', () => {
     expect(formatDuration(seconds)).toBe(text);
   });
 });
+
+describe('summarizeJob: a job that failed and is tried again', () => {
+  const NOW = Date.parse('2026-01-01T10:10:00.000Z');
+  const done = (stage: string): JobStage => ({ stage, status: 'succeeded', attempts: 1 });
+  const FFMPEG = 'ffmpeg failed: First input link main timebase do not match';
+
+  it('says how many times it failed and why, while it runs again', () => {
+    // What the agent met: the editing stage on its fourth attempt.
+    const job = summarizeJob(
+      ID,
+      [
+        done('image'),
+        done('voice'),
+        done('identity'),
+        {
+          stage: 'composite',
+          status: 'running',
+          attempts: 4,
+          startedAt: '2026-01-01T10:09:30.000Z',
+          lastError: { message: FFMPEG },
+        },
+      ],
+      NOW,
+    );
+    expect(job.state).toBe('running');
+    expect(job.progress).toMatchObject({
+      stage: 'composite',
+      failedAttempts: 3,
+      lastError: FFMPEG,
+    });
+    expect(job.message).toContain('has failed 3 times and the app is trying it again');
+    expect(job.message).toContain(`Its last error: ${FFMPEG}`);
+    expect(job.message).toContain('stop waiting and report it');
+  });
+
+  it('counts every attempt as failed while the job waits to be tried again', () => {
+    const job = summarizeJob(
+      ID,
+      [
+        done('image'),
+        done('voice'),
+        { stage: 'composite', status: 'retrying', attempts: 2, lastError: { message: FFMPEG } },
+      ],
+      NOW,
+    );
+    expect(job.state).toBe('running');
+    expect(job.progress?.failedAttempts).toBe(2);
+    expect(job.message).toContain('has failed 2 times');
+  });
+
+  it('says "once" for one failure, also when the app gave no error', () => {
+    const job = summarizeJob(
+      ID,
+      [done('image'), { stage: 'voice', status: 'retrying', attempts: 1 }],
+      NOW,
+    );
+    expect(job.message).toContain('has failed once and the app is trying it again.');
+    expect(job.message).not.toContain('Its last error');
+    expect(job.progress).not.toHaveProperty('lastError');
+  });
+
+  it('says nothing about failures for a job on its first attempt', () => {
+    const job = summarizeJob(ID, [{ stage: 'image', status: 'running', attempts: 1 }], NOW);
+    expect(job.message).not.toContain('failed');
+    expect(job.progress).not.toHaveProperty('failedAttempts');
+    // Nor for one that has not been taken yet.
+    const queued = summarizeJob(ID, [{ stage: 'image', status: 'queued', attempts: 0 }], NOW);
+    expect(queued.progress).not.toHaveProperty('failedAttempts');
+  });
+
+  it('cuts a long error and puts it on one line', () => {
+    const long = `ffmpeg failed:\n${'x'.repeat(900)}`;
+    const job = summarizeJob(
+      ID,
+      [
+        { stage: 'composite', status: 'running', attempts: 2, lastError: { message: long } },
+        done('voice'),
+      ],
+      NOW,
+    );
+    expect(job.progress?.lastError?.length).toBe(301);
+    expect(job.progress?.lastError).not.toContain('\n');
+    expect(job.progress?.lastError?.endsWith('…')).toBe(true);
+  });
+
+  it('gives the error of a stage that failed for good', () => {
+    const job = summarizeJob(ID, [
+      done('image'),
+      done('voice'),
+      { stage: 'composite', status: 'failed', attempts: 6, lastError: { message: FFMPEG } },
+    ]);
+    expect(job.state).toBe('failed');
+    expect(job.message).toContain('The composite stage failed, so no video was made.');
+    expect(job.message).toContain(`Its error: ${FFMPEG}`);
+    expect(job.message).not.toContain('log of the app');
+  });
+
+  it('points to the log when a stage failed and the app gave no error', () => {
+    const job = summarizeJob(ID, [
+      done('image'),
+      { stage: 'identity', status: 'failed', attempts: 1 },
+    ]);
+    expect(job.message).toContain('The log of the app has the reason.');
+  });
+});

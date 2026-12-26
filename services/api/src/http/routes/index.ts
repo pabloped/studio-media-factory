@@ -853,6 +853,14 @@ export async function registerAllRoutes(
         createdAt: j.createdAt,
         ...(j.startedAt !== undefined && { startedAt: j.startedAt }),
         ...(j.finishedAt !== undefined && { finishedAt: j.finishedAt }),
+        // Why the last attempt that failed did. A long message is cut:
+        // ffmpeg and the model servers answer with pages of text.
+        ...(j.lastError !== undefined && {
+          lastError: {
+            message: j.lastError.message.slice(0, 500),
+            attemptedAt: j.lastError.attemptedAt,
+          },
+        }),
       })),
     };
   });

@@ -31,21 +31,33 @@ export function registerStageWorker<P extends BaseJobPayload>(
             } catch (error: unknown) {
               const cls: ErrorClass = isAppError(error) ? error.errorClass : 'Fatal';
               const message = error instanceof Error ? error.message : String(error);
-              const isRetryable = cls === 'Transient' || cls === 'RateLimited';
+              // The queue retries an error that says it can be retried, and
+              // one it does not know, while the job has attempts left.
+              const retryable = isAppError(error) ? error.retryable : true;
+              const attemptsLeft = ctx.job.maxAttempts - ctx.job.attempt;
+              const willRetry = retryable && attemptsLeft > 0;
               runtime.logger.error(
-                { queue, message, errorClass: cls, willRetry: isRetryable },
+                {
+                  queue,
+                  message,
+                  errorClass: cls,
+                  willRetry,
+                  attempt: ctx.job.attempt,
+                  maxAttempts: ctx.job.maxAttempts,
+                },
                 'stage worker failed',
               );
-              // Only mark the RenderJob as `failed` for non-retryable errors.
-              // Transient/RateLimited errors are expected to be retried by the
-              // job bus; marking failed here would lock the RenderJob into a
-              // misleading state while the bus is still re-running attempts.
-              // If a subsequent retry succeeds, markSucceeded will overwrite.
-              // If all retries exhaust → bus dead-letters; a DLQ listener
-              // (not yet implemented) is the right place to mark failed
-              // for that terminal case.
-              if (renderJobId && !isRetryable) {
-                await runtime.pipeline.markFailed(renderJobId, { message, class: cls });
+              // The job says what happened to this attempt. While the queue
+              // will try again it is `retrying`, with the error, so that
+              // whoever follows the run sees why it takes long. On the last
+              // attempt it is `failed`: before, a job whose retries ran out
+              // stayed `running` for ever, and the run never ended.
+              if (renderJobId) {
+                if (willRetry) {
+                  await runtime.pipeline.markRetrying(renderJobId, { message, class: cls });
+                } else {
+                  await runtime.pipeline.markFailed(renderJobId, { message, class: cls });
+                }
               }
               reject(error);
             }
