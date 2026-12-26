@@ -366,9 +366,11 @@ See [`infra/music/README.md`](../../infra/music/README.md).
 
 | Var | Required | Description |
 |---|---|---|
-| `COST_PER_ASSET_USD_DEFAULT` | yes | Default per-asset budget. |
-| `COST_PER_PERSONA_DAILY_USD_DEFAULT` | yes | |
-| `COST_TENANT_MONTHLY_USD_DEFAULT` | yes | |
+| `COST_PER_ASSET_USD_DEFAULT` | yes | Spending cap for one asset, in USD. |
+| `COST_PER_PERSONA_DAILY_USD_DEFAULT` | yes | Spending cap for one persona in a day. |
+| `COST_TENANT_MONTHLY_USD_DEFAULT` | yes | Spending cap for a month. |
+
+The three caps are read, and the check against them exists, but no call asks for it yet: today they do not stop anything. The cost of every call is recorded. The [agent](../setup/agent.md#limits) has a spending limit of its own for each run, `AGENT_MAX_COST_USD`, which does act.
 | `RATE_LIMIT_DEFAULT_RPS` | no | |
 | `VENDOR_DEFAULT_CONCURRENCY` | no | |
 | `CIRCUIT_BREAKER_ERROR_RATE_PCT` | no | Default 25. |

@@ -35,7 +35,7 @@ Every model runs on your own computer: SDXL for images, XTTS-v2 for the voice, a
 
 It is built for modest hardware. The whole workflow was developed on a laptop with **8 GB of VRAM**, and by default only image generation uses the GPU.
 
-**Local is the starting point, not the limit.** Each capability, such as images, voice or script, sits behind its own interface, with routing, fallbacks and spending caps already in place. A stage can move to a bigger GPU, a rented one or a hosted API by adding an adapter for it, and the rest of the workflow stays the same. One such adapter ships as an example: an optional [hosted language model](docs/setup/hosted-llm-claude.md), off by default. See [Provider routing](#provider-routing).
+**Local is the starting point, not the limit.** Each capability, such as images, voice or script, sits behind its own interface, with routing, fallbacks and the cost of every call recorded. A stage can move to a bigger GPU, a rented one or a hosted API by adding an adapter for it, and the rest of the workflow stays the same. One such adapter ships as an example: an optional [hosted language model](docs/setup/hosted-llm-claude.md), off by default. See [Provider routing](#provider-routing).
 
 ## Ask your AI assistant for a video
 
@@ -669,18 +669,18 @@ With `DATABASE_URL` set, every record is stored in Postgres: personas, scripts, 
 
 #### Provider routing
 
-Each ability, such as images or voice, sits behind an interface. A router decides which provider answers each request, retries when one fails, moves to a fallback, and stops when a spending cap is reached. A circuit breaker skips a provider that keeps failing.
+Each ability, such as images or voice, sits behind an interface. A router decides which provider answers each request, retries when one fails, moves to a fallback, and records what each call cost. A circuit breaker skips a provider that keeps failing.
 
 ```mermaid
 flowchart LR
-    W["A step needs an image"] --> B{"Under the spending cap?"}
-    B -- no --> X["Stop and report"]
-    B -- yes --> P1["First provider"]
+    W["A step needs an image"] --> P1["First provider"]
     P1 -- fails --> RT["Retry"]
     RT -- still failing --> P2["Fallback provider"]
     P1 -- ok --> D["Result, with its cost recorded"]
     P2 -- ok --> D
 ```
+
+The router can also check a call against a spending cap per asset, per persona and per month before it is made. No call asks for that check yet, so the caps do not act; it is the next step in the [roadmap](ROADMAP.md). The [agent](docs/setup/agent.md) has a spending limit of its own for each run, which does act.
 
 Every provider that is on by default is local and records a cost of zero. One paid provider ships with the project, off by default: a [hosted language model](docs/setup/hosted-llm-claude.md), which records what each call cost. It is used only where you name it and is never a fallback for a local model. The shell scripts call the HTTP API.
 
@@ -720,7 +720,7 @@ The limits today:
 | The prompts the application runs for ideas, scripts and image descriptions | [packages/prompts/src/seed.ts](packages/prompts/src/seed.ts) |
 | Recovering usable output when a small model returns malformed JSON | [services/worker/src/workers/script.ts](services/worker/src/workers/script.ts) |
 | Keeping the same face across images, built as a ComfyUI workflow in code | [packages/providers/src/local/comfyui-image.ts](packages/providers/src/local/comfyui-image.ts) |
-| Routing between providers with retries, fallbacks, circuit breaker and spending caps | [packages/routing/src](packages/routing/src) |
+| Routing between providers with retries, fallbacks, a circuit breaker and the cost of each call recorded | [packages/routing/src](packages/routing/src) |
 | An agent loop: a model works on a goal by calling tools, with limits of steps, cost and time, cancellation, and a stored trace of every step | [packages/agent/src/loop.ts](packages/agent/src/loop.ts) |
 | Tool calling behind one interface for a local model (Ollama) and a hosted one (Claude API), with the cost of each call recorded | [packages/providers/src](packages/providers/src) |
 | Tools a model can call, with inputs taken from the API schemas and three levels of autonomy: create, review, publish | [packages/agent-tools/src](packages/agent-tools/src) |
