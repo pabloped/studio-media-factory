@@ -80,7 +80,11 @@ done
 
 echo ""
 echo "==> $STATUS: $(jq -r '.stopDetail // ""' "$TMP")"
-jq -r '"    model calls=\(.stepsUsed)  tokens in=\(.inputTokens) out=\(.outputTokens)  cost=$\(.costUSD)  model=\(.vendor // "-")/\(.model // "-")"' "$TMP"
+# The app adds the cost of each call as a fraction, and the sum can come with
+# a long tail of digits (0.0009060499999999999). Six decimals are a ten
+# thousandth of a cent; the zeros at the end are dropped, so nothing is "0".
+COST="$(LC_ALL=C printf '%.6f' "$(jq -r '.costUSD // 0' "$TMP")" | sed -E 's/0+$//; s/\.$//')"
+jq -r --arg cost "$COST" '"    model calls=\(.stepsUsed)  tokens in=\(.inputTokens) out=\(.outputTokens)  cost=$\($cost)  model=\(.vendor // "-")/\(.model // "-")"' "$TMP"
 RESULT=$(jq -r '.result // ""' "$TMP")
 if [ -n "$RESULT" ]; then
   echo ""

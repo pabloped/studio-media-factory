@@ -190,6 +190,26 @@ assert_eq "no key: exit code" "1" "$STATUS"
 assert_contains "no key: says how to create it" "$OUT" "setup-api-keys.sh"
 assert_eq "no key: sends nothing" "0" "$(wc -l <"$CURL_LOG" | tr -d ' ')"
 
+echo "agent.sh prints the cost with six decimals at most"
+
+cost_run() {
+  stub_run succeeded "The model finished."
+  echo "{\"id\":\"ar_1\",\"status\":\"succeeded\",\"stopDetail\":\"The model finished.\",\"result\":\"Done.\",\"stepsUsed\":2,\"inputTokens\":11071,\"outputTokens\":274,\"costUSD\":$1,\"vendor\":\"anthropic\",\"model\":\"claude-haiku-5-5\",\"steps\":[$MODEL_0]}" >"$STUB_DIR/poll-last.json"
+}
+
+cost_run 0.0009060499999999999
+agent -- "A question."
+assert_contains "rounds a sum with a long tail" "$OUT" 'cost=$0.000906  model='
+cost_run 0
+agent -- "A question."
+assert_contains "a run that cost nothing says 0" "$OUT" 'cost=$0  model='
+cost_run null
+agent -- "A question."
+assert_contains "a run with no cost says 0" "$OUT" 'cost=$0  model='
+cost_run 1.5
+agent -- "A question."
+assert_contains "keeps the decimals that matter" "$OUT" 'cost=$1.5  model='
+
 echo "agent.sh cuts a long step, and FULL=1 prints it whole"
 
 LONG="$(printf 'word %.0s' $(seq 1 60))" # 300 characters

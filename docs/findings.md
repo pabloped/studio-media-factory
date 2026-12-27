@@ -30,8 +30,8 @@ got, in the order they were found. The last column says what was done.
 | Scripts | 11 | 0 |
 | What the docs claim | 13 | 0 |
 | API and security | 10 | 0 |
-| Agent and MCP server | 10 | 0 |
-| **Total** | **130** | **0** |
+| Agent and MCP server | 11 | 0 |
+| **Total** | **131** | **0** |
 
 Three of them were the kind that stop a new user at once: the build step was
 missing from the README (1), the ComfyUI image did not start because its
@@ -218,6 +218,7 @@ Found while using the two with a real client.
 | — | The example of the progress message in the guide showed a count that a video never gives. | Corrected with the real message. | Fixed |
 | 117 | While the editing stage failed and was tried again, the tool that waits for a job told the agent only that the run was running. And a job whose attempts ran out stayed "running" for ever, so the run never ended. | A job is "retrying", with its error, while the app tries it again, and "failed" when the attempts run out. The API returns the error, and the tool tells the model how many times the job failed, why, and to stop waiting if the same error comes back. | Fixed |
 | 119 | The agent chose a caption style that shows the words one by one. It needs the Whisper service, which was off, so the video lost its captions at the last stage. Nothing told the model, or a person with a script file, which styles need it. | The app refuses such a style when the script is saved and when the video is started, and says that "classic" works. The tool says which styles need Whisper, and a run whose captions failed gives the error. | Fixed |
+| 124 | The agent script printed the cost of a run as the app adds it up, with a tail of digits: `cost=$0.0009060499999999999`. | It prints six decimals at most and drops the zeros at the end: `cost=$0.000906`. | Fixed |
 
 ## What this showed
 

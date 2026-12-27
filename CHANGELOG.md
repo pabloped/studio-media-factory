@@ -111,6 +111,8 @@ First public version, prepared from a private repository.
 ### Fixed
 
 - Diagrams in the documentation that failed to render.
+- `./scripts/agent.sh` printed the cost of a run with a long tail of digits,
+  `cost=$0.0009060499999999999`. It prints six decimals at most.
 - The length stored for a video was the sum of its scenes, and 8 seconds
   for a video of one image, whatever the file was. A video ends with its
   narration, so the API and the tools reported 31 seconds for a file of 26.
