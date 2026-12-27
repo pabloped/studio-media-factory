@@ -27,6 +27,8 @@ import type { Runtime } from '@aivg/runtime';
  *
  * Triggers:
  *   - identity worker  → after marking image validated → maybeComposite()
+ *   - image worker     → after its last image, only for a script made
+ *                        without the face (no identity check) → maybeComposite()
  *   - voice worker     → after creating audio asset    → maybeComposite()
  *   - composite worker → after creating composite mp4  → enqueue subtitle
  */

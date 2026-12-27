@@ -228,6 +228,31 @@ describe('summarizeJob: how far a run is', () => {
     expect(summarizeJob(ID, video(0), NOW).message).toContain('no image done yet');
   });
 
+  it('counts the images the app says are stored, in a video made without the face', () => {
+    // Without the face there are no identity checks to count.
+    const video: JobStage[] = [
+      { stage: 'image', status: 'running', createdAt: at(0), startedAt: at(0) },
+      { stage: 'voice', status: 'succeeded', createdAt: at(0), finishedAt: at(2) },
+    ];
+    const three = summarizeJob(ID, video, NOW, 3);
+    expect(three.progress).toMatchObject({ stage: 'image', imagesDone: 3 });
+    expect(three.message).toContain('3 images done so far');
+    expect(summarizeJob(ID, video, NOW, 0).message).toContain('no image done yet');
+  });
+
+  it('believes the app over the checks when both are there', () => {
+    const job = summarizeJob(
+      ID,
+      [
+        { stage: 'image', status: 'running', createdAt: at(0), startedAt: at(0) },
+        { stage: 'identity', status: 'succeeded', createdAt: at(4), finishedAt: at(4) },
+      ],
+      NOW,
+      2,
+    );
+    expect(job.progress?.imagesDone).toBe(2);
+  });
+
   it('does not count images in another stage', () => {
     const job = summarizeJob(
       ID,

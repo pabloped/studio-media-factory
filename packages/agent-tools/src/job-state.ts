@@ -90,12 +90,14 @@ export function summarizeJob(
   pipelineRunId: string,
   stages: readonly JobStage[],
   now: number = Date.now(),
+  /** How many images of the run are stored, when the app says it. */
+  imagesStored?: number,
 ): JobSummary {
   const summary = decide(pipelineRunId, stages);
   const elapsedSec = elapsedOf(stages, summary.state === 'running', now);
   const timed = { ...summary, ...(elapsedSec !== undefined && { elapsedSec }) };
   if (summary.state !== 'running') return timed;
-  const progress = progressOf(stages, now);
+  const progress = progressOf(stages, now, imagesStored);
   if (!progress) return timed;
   return { ...timed, progress, message: `${describeProgress(progress)} ${NOT_FINISHED}` };
 }
@@ -172,6 +174,8 @@ function decide(pipelineRunId: string, stages: readonly JobStage[]): JobSummary 
       };
     }
     // The image stage queues one identity check per image before it ends.
+    // Only a script can ask for images without the face, and a script is
+    // always a video, so a run of images alone always has its checks.
     if (allSucceeded(statusesOf('image')) && allSucceeded(statusesOf('identity'))) {
       return {
         ...base,
@@ -240,7 +244,11 @@ function elapsedOf(stages: readonly JobStage[], running: boolean, now: number): 
   return Math.max(0, Math.round((end - Math.min(...starts)) / 1000));
 }
 
-function progressOf(stages: readonly JobStage[], now: number): JobProgress | undefined {
+function progressOf(
+  stages: readonly JobStage[],
+  now: number,
+  imagesStored: number | undefined,
+): JobProgress | undefined {
   const current = stages.find((s) => !ENDED(s.status));
   if (!current) return undefined;
   const sameStage = stages.filter((s) => s.stage === current.stage);
@@ -248,16 +256,19 @@ function progressOf(stages: readonly JobStage[], now: number): JobProgress | und
   const taken = sameStage.find((s) => s.status === 'running') ?? current;
   const isRunning = taken.status === 'running';
   const currentForSec = secondsBetween(isRunning ? taken.startedAt : taken.createdAt, now);
-  // One image job makes all the images of a run, and queues one identity
-  // check as each image is finished. So the checks count the images.
+  // One image job makes all the images of a run. The app says how many are
+  // stored. An app that does not say it queues one identity check as each
+  // image is finished, so the checks count the images, but only in a run
+  // that uses the persona's face: without the face there are no checks.
   const oneImageJob = current.stage === 'image' && sameStage.length === 1;
+  const imagesDone = imagesStored ?? stages.filter((s) => s.stage === 'identity').length;
   return {
     stage: current.stage,
     done: sameStage.filter((s) => s.status === 'succeeded').length,
     total: sameStage.length,
     current: isRunning ? 'running' : 'waiting',
     ...(currentForSec !== undefined && { currentForSec }),
-    ...(oneImageJob && { imagesDone: stages.filter((s) => s.stage === 'identity').length }),
+    ...(oneImageJob && { imagesDone }),
     ...failuresOf(taken),
   };
 }

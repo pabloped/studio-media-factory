@@ -160,6 +160,56 @@ describe('importing a script', () => {
     }
   });
 
+  /** Start a script and wait for its edited video. Gives back the job of the run. */
+  async function runToEdited(
+    overrides: Record<string, unknown>,
+  ): Promise<{ imagesDone: number; stages: Array<{ stage: string; status: string }> }> {
+    const imported = await post('/scripts/import', spec(overrides));
+    expect(imported.status).toBe(201);
+    const { scriptId } = imported.body as { scriptId: string };
+    await post(`/scripts/${scriptId}/approve`);
+    const started = await post('/render-jobs', { scriptId, deliverables: ['short_video'] });
+    const { pipelineRunId } = started.body as { pipelineRunId: string };
+    for (let i = 0; i < 200; i += 1) {
+      await new Promise((r) => setTimeout(r, 50));
+      const job = (await get(`/render-jobs/${pipelineRunId}`)) as {
+        imagesDone: number;
+        stages: Array<{ stage: string; status: string }>;
+      };
+      if (job.stages.some((s) => s.stage === 'composite' && s.status === 'succeeded')) return job;
+    }
+    throw new Error('the edited video never appeared');
+  }
+
+  const twoScenes = (useIdentity: boolean) => ({
+    structure: {
+      hook: 'Two scenes.',
+      beats: ['The first.', 'The second.'],
+      cta: 'The end.',
+      aspect: '16:9',
+      useIdentity,
+      captionStyle: 'none',
+      shots: [
+        { order: 0, imagePrompt: 'first', durationSec: 2 },
+        { order: 1, imagePrompt: 'second', durationSec: 2 },
+      ],
+    },
+  });
+
+  it('skips the face check in a video made without the face, and still edits it', async () => {
+    const job = await runToEdited(twoScenes(false));
+    expect(job.stages.filter((s) => s.stage === 'identity')).toHaveLength(0);
+    expect(job.stages.filter((s) => s.stage === 'composite')).toHaveLength(1);
+    expect(job.imagesDone).toBe(2);
+  });
+
+  it('checks the face of every image in a video made with it', async () => {
+    const job = await runToEdited(twoScenes(true));
+    expect(job.stages.filter((s) => s.stage === 'identity')).toHaveLength(2);
+    expect(job.stages.filter((s) => s.stage === 'composite')).toHaveLength(1);
+    expect(job.imagesDone).toBe(2);
+  });
+
   /** Run a script to the end and give back the length of the edited video. */
   async function editedVideoMs(overrides: Record<string, unknown>): Promise<number> {
     const imported = await post('/scripts/import', spec(overrides));

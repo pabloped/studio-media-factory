@@ -870,8 +870,12 @@ export async function registerAllRoutes(
     requireAuth(request);
     const { pipelineRunId } = request.params as { pipelineRunId: string };
     const jobs = await rt.persistence.renderJobs.listByPipelineRun(pipelineRunId);
+    const assets = await rt.persistence.assets.listByPipelineRun(pipelineRunId);
     return {
       pipelineRunId,
+      // One image job makes every image of a run, so its status says nothing
+      // until the last one. This counts the images stored so far.
+      imagesDone: assets.filter((a) => a.type === 'image').length,
       stages: jobs.map((j) => ({
         stage: j.stage,
         status: j.status,

@@ -113,6 +113,9 @@ First public version, prepared from a private repository.
 - Diagrams in the documentation that failed to render.
 - `./scripts/agent.sh` printed the cost of a run with a long tail of digits,
   `cost=$0.0009060499999999999`. It prints six decimals at most.
+- A video made without the persona's face (`useIdentity: false`) ran the face
+  check on every image, with nothing to compare. It has no `identity` stage
+  now. `GET /render-jobs/{id}` says how many images are stored, `imagesDone`.
 - The length stored for a video was the sum of its scenes, and 8 seconds
   for a video of one image, whatever the file was. A video ends with its
   narration, so the API and the tools reported 31 seconds for a file of 26.

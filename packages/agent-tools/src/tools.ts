@@ -540,8 +540,10 @@ async function findPersona(api: ApiClient, handle: string): Promise<Persona> {
 }
 
 async function readJob(api: ApiClient, id: string): Promise<JobSummary> {
-  const job = await api.get<{ stages: JobStage[] }>(`/render-jobs/${encodeURIComponent(id)}`);
-  return summarizeJob(id, job.stages);
+  const job = await api.get<{ stages: JobStage[]; imagesDone?: number }>(
+    `/render-jobs/${encodeURIComponent(id)}`,
+  );
+  return summarizeJob(id, job.stages, undefined, job.imagesDone);
 }
 
 function describePersona(persona: Persona): Record<string, unknown> {

@@ -258,6 +258,13 @@ There is no status of the run as a whole: the client tells it from the
 stages. `startedAt` is there once a worker has taken the job, and
 `finishedAt` once it has ended.
 
+`imagesDone` counts the images of the run that are stored so far. One image
+job makes every image of a run, so its status alone does not say how far it is.
+
+A run made with the persona's face has one `identity` job for each image: the
+face check. A script with `useIdentity: false` has none, and its images go
+to the editing as soon as the last one is stored.
+
 A job whose attempt failed is tried again by the app, a few times, with a
 longer wait each time. While it waits for the next attempt its status is
 `retrying`, and `lastError` says why the last one failed: its message, cut to
@@ -266,6 +273,7 @@ When the attempts run out the status is `failed`.
 ```json
 {
   "pipelineRunId": "r_...",
+  "imagesDone": 2,
   "stages": [
     { "stage": "voice", "status": "succeeded", "attempts": 1, "outputAssetId": "a_...", "createdAt": "2026-01-01T10:00:00.000Z", "startedAt": "2026-01-01T10:00:01.000Z", "finishedAt": "2026-01-01T10:00:40.000Z" },
     { "stage": "image", "status": "running", "attempts": 1, "createdAt": "2026-01-01T10:00:00.000Z", "startedAt": "2026-01-01T10:00:41.000Z" },

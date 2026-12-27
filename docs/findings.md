@@ -26,12 +26,12 @@ got, in the order they were found. The last column says what was done.
 | Setup and infrastructure | 16 | 0 |
 | Configuration | 9 | 0 |
 | Images | 23 | 0 |
-| Voice and video | 25 | 0 |
+| Voice and video | 26 | 0 |
 | Scripts | 11 | 0 |
 | What the docs claim | 13 | 0 |
 | API and security | 10 | 0 |
 | Agent and MCP server | 11 | 0 |
-| **Total** | **131** | **0** |
+| **Total** | **132** | **0** |
 
 Three of them were the kind that stop a new user at once: the build step was
 missing from the README (1), the ComfyUI image did not start because its
@@ -150,6 +150,7 @@ The first read of the README, before any model was running.
 | 116 | The first video the agent made was never finished. Its script joined the second scene with a cut and the third with a fade, and FFmpeg refuses a fade after a cut as the app wrote the command; it also refused a fade between a still image and one with motion. The editing stage retried without end and the agent kept waiting. | Every scene reaches the join with the same frame rate and timebase. Tests run the real FFmpeg over the 15 combinations of cuts, fades, motion and still images: 8 of them failed before. | Fixed |
 | 120 | The agent reported a video of 31 seconds that lasts 26. The app stored the sum of the scenes as the length of a video, and 8 seconds for a video of one image; the file ends with the narration. | The length is measured on the file once it is edited. Tests compare it with the real file. | Fixed |
 | 121 | In the video that introduces the project the scenes fell a sentence behind the narration. The voice read at 162 words a minute, and the durations of the scenes were written for 132: it reads up to a fifth faster or slower from one run to the next, so no fixed duration fits every run. | A scene can say where in the narration it starts. The editing stage then places it when that sentence begins in the recorded narration. The example uses it, and so do the tool of the agent and the prompts that write a script file. | Fixed |
+| 125 | A video made without the persona's face still ran the face check on every image. The check compares an image with the persona's face, so there was nothing to compare, and the progress of the run showed an `identity` stage that meant nothing. The agent also counted the finished images from those checks. | A script with `useIdentity: false` has no face check: its images go to the editing when the last one is stored. The job route says how many images are stored, `imagesDone`, and the agent counts them from there. | Fixed |
 
 ## Scripts
 
