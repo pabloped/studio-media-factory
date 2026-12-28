@@ -38,6 +38,12 @@ measurable and safer to leave running.
 | **User accounts** | Access is two API keys. Accounts, a rate limit and an encrypted connection are needed before the API can be exposed. | L |
 | **Storage and container** | The S3-compatible storage and the container for the app exist and are not tested. | M |
 
+### Architecture
+
+| What | Why | Size |
+|---|---|---|
+| **A module for each provider** | The code that starts the app names every provider and maps each of its settings: about 180 lines that grow with every provider added. Each provider should come with a module that builds it from the configuration, or says that it is turned off. Starting the app is then a loop over the modules, and a new provider is one new file. The table that says which provider is the default and which are its fallbacks stays in one place. | S |
+
 ### Images, voice and video
 
 | What | Why | Size |
