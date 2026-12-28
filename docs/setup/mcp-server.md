@@ -26,11 +26,11 @@ The tools, the levels and the limits are the same over both.
 
 ## Before you start
 
-- The [local setup](../../README.md#setup) is done and the app runs with
+- The [local setup](../technical-guide.md#setup) is done and the app runs with
   `npm run dev:all`.
 - The API keys exist. `./scripts/setup-api-keys.sh` creates them.
 - At least one persona exists. For videos it needs a cloned voice. See
-  [Run a video](../../README.md#run-a-video).
+  [Run a video](../technical-guide.md#run-a-video).
 - The project is built: `npm run build`. Build again after you update the
   repository.
 

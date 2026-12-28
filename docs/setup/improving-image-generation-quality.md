@@ -136,7 +136,7 @@ To change one value of a profile, set `COMFYUI_STEPS`, `COMFYUI_CFG`,
 `COMFYUI_SAMPLER` or `COMFYUI_SCHEDULER` in `.env`. Each one replaces the
 value in the table above. Use them when the page of a model recommends
 settings that no profile has. See
-[Image options](../../README.md#image-options) in the README.
+[Image options](../technical-guide.md#image-options) in the technical guide.
 
 #### #6 — Refiner pass  *(implemented)*
 

@@ -116,6 +116,7 @@ The platform is composed of:
 ## Documentation Map
 
 - **[Current state](current-state.md)** — what is wired, tested, and producing output **right now**. Start here if you want to know what works today vs. what's still on the roadmap.
+- **[Technical guide](technical-guide.md)** — setup, your first image, running a video, containers and architecture.
 - [Architecture](architecture/system-architecture.md)
 - [Vendor Abstraction](architecture/vendor-abstraction.md)
 - [Jobs and Workers](architecture/jobs-and-workers.md)
