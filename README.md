@@ -3,77 +3,37 @@
 [![CI](https://github.com/pabloped/studio-media-factory/actions/workflows/ci.yml/badge.svg)](https://github.com/pabloped/studio-media-factory/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-## From an idea to a narrated video
+**Generating an image with AI is easy. Producing finished content still means carrying work from one tool to another:** the script, the images, the voice, the edit, the music, the captions. For the next piece, you do it all over again.
 
-**Studio Media Factory brings local tools and hosted AI services together** to write scripts, generate images and voiceovers, and edit everything into a captioned MP4.
+I built **Studio Media Factory** to do that job for me. You describe what you want, and your own tools produce it.
+
+- **It runs on your own GPU.** No cloud account. No fee per image. Every demo on this page was made on a laptop with 8 GB of VRAM.
+- **One prompt, and an agent does the work.** A local LLM or a remote one turns your request into a plan, then calls the studio’s tools to produce each step: script, images, voice, editing and captions.
+- **It works with the agent you already use.** An MCP server gives any compatible assistant the same tools to orchestrate the whole production.
 
 <p align="center">
-  <img src="docs/assets/beyond-portraits.jpg" alt="A landscape, a product, a building, an animal and a fantasy environment" width="100%">
+  <img src="docs/assets/character-worlds.jpg" alt="The same invented character in a studio, a market, on a mountain trail and in a café" width="100%">
 </p>
+<p align="center"><em>The same invented character in four settings. Made locally with Studio Media Factory.</em></p>
 
-<p align="center"><em>Five images made with Studio Media Factory. Use them on their own or as scenes in a video.</em></p>
-
-| [Ask the built-in agent](#or-give-it-a-goal-and-let-the-agent-work) | [Use your own agent via MCP](#ask-your-ai-assistant-for-a-video) |
-| --- | --- |
-| Describe what you want. The agent picks a tool, checks the result and decides what to do next. | Connect any MCP-compatible assistant. It gets the same tools to create images, write scripts and produce videos. |
-
-> [!TIP]
-> **Build your own workflow.** Run everything locally, combine tools in new ways or [add a provider](#provider-routing) for just one step.
-
-[Get started](#setup) · [Watch the demo](#from-script-to-screen) · [See more examples](#one-character-many-worlds) · [Features and tools](#features-and-tools) · [Requirements](#requirements-and-status) · [Technical guide](#technical-guide)
+[See it work](#from-script-to-screen) · [The agent](#one-prompt-and-the-agent-does-the-rest) · [MCP](#bring-the-agent-you-already-use) · [Get started](#setup) · [Features and tools](#features-and-tools) · [Architecture](#architecture-highlights) · [Technical guide](#technical-guide)
 
 ## From script to screen
 
-The first time I made a video with AI, I kept moving between tools for the script, images, voiceover and editing. For the next video, I had to do it all over again.
-
-**I built Studio Media Factory to automate those handoffs.** Here’s what it made from [one six-scene script](scripts/specs/example-project-intro-en.json).
+This video started with [six short scenes](scripts/specs/example-project-intro-en.json). Studio Media Factory created an image for each one, added the narration and captions, and put the whole thing together.
 
 <p align="center">
   <img src="docs/assets/script-to-video.gif" alt="A video assembled from six generated images, with motion and fades, shown at double speed" width="480">
 </p>
 <p align="center"><em>Silent preview at 2× speed. The finished MP4 includes a cloned voice, pans, fades and captions.</em></p>
 
-[Reproduce the demo](#reproduce-the-demo) or, after [setup](#setup), start with just a topic and a narrator.
+You can [recreate this video](#reproduce-the-demo) or let the studio write the script. After [setup](#setup), all you need is a topic and a narrator.
 
 ```bash
 ./scripts/generate-video.sh "the benefits of walking every day" mara
 ```
 
-## Run locally or connect a hosted service
-
-By default, everything runs on your computer. **No cloud account, no fee per image.** I developed the whole workflow on a laptop with **8 GB of VRAM**. Only image generation uses the GPU by default.
-
-You can combine the tools into different workflows or [add a new provider](#provider-routing) for a single step. For example, an optional [hosted language model](docs/setup/hosted-llm-claude.md) can write the script while images, narration and editing stay local.
-
-## Ask your AI assistant for a video
-
-Connect any assistant that supports [MCP](https://modelcontextprotocol.io) and ask for a video in your own words.
-
-> *"Make a 30-second video about the benefits of walking every day, narrated by mara, with four scenes."*
-
-The assistant picks the narrator, writes the script, starts production and tells you where to find the finished video.
-
-**You stay in control.** By default, both the assistant and the built-in agent leave the video for you to review and publish.
-
-[Connect an assistant](#use-it-from-an-ai-assistant)
-
-## Or give it a goal and let the agent work
-
-Studio Media Factory also has its own agent. Give it the same request directly.
-
-```bash
-./scripts/agent.sh "make a 30-second video about the benefits of walking every day, narrated by mara, with four scenes"
-```
-
-A language model chooses each step based on what the last tool returned. It can check that the narrator has a voice, try another approach after an error or tell you what’s missing.
-
-You set the limits on steps, spending and time. Every step is recorded.
-
-**Add a tool once** and both the built-in agent and connected assistants can use it.
-
-[Run the agent and choose a model](#let-the-agent-do-it)
-
-## Reproduce the demo
+### Reproduce the demo
 
 ```bash
 ./scripts/run-from-spec.sh scripts/specs/example-project-intro-en.json
@@ -82,40 +42,66 @@ You set the limits on steps, spending and time. Every step is recorded.
 This runs [the script behind the GIF](scripts/specs/example-project-intro-en.json): six scenes with narration, pans, zooms, fades and captions. It needs:
 
 - The [local setup](#setup), with the app, ComfyUI and XTTS running. The script is already written, so the language model is not used.
-- A persona with the handle `mara` and a cloned voice. See step 1 of [Run a video](#run-a-video). Only her voice is used; she does not appear on screen.
+- A persona with the handle `mara` and a cloned voice. See step 1 of [Run a video](#run-a-video).
 
-The result is an MP4 of about 40 seconds. Each run generates new images, so yours will not match the GIF frame for frame. The demo used the Juggernaut XL v11 model and took 7 to 10 minutes on a laptop with 8 GB of VRAM.
-
-## Start from a simple idea
-
-Once you’ve [set up the models](#setup) and created a narrator named Mara, try this.
+## One prompt, and the agent does the rest
 
 ```bash
-./scripts/generate-video.sh "three days hiking in Patagonia" mara
+./scripts/agent.sh "make a 30-second video about the benefits of walking every day, narrated by mara, with four scenes"
 ```
 
-The result is a short narrated MP4 of approximately 30 seconds, with a generated image, Mara’s cloned voice and captions. Enable [facial identity preservation](#optional-features) to include Mara’s likeness in the generated image. The script prints the path to the finished file.
+The built-in agent is an LLM that works with the studio’s tools. **Run it with a local model through Ollama or a remote one through the Claude API.**
 
-**You decide how much to automate and how much creative control to keep.** For a trip like this, you might want a different image for each day. Write a [scene-by-scene script](scripts/specs/) and choose the narration, camera movement and transitions for each stop. You can even keep Mara behind the camera and let her narrate over the landscapes.
+It decides each step from what the last tool returned. It can check that your narrator has a voice, write the script, start production, try another approach after an error or tell you what’s missing.
 
-## One character, many worlds
+You set the limits on steps, spending and time. Every step is recorded.
 
-Start with a portrait. Save it as a reference, pair it with a voice, and reuse that character across videos.
+[Run the agent and choose a model](#let-the-agent-do-it)
 
-<p align="center">
-  <img src="docs/assets/character-worlds.jpg" alt="The same invented character in four scenes: studio, market, mountain trail and café" width="100%">
-</p>
-<p align="center"><em>One reference image. Four scenes. A studio, a market, a mountain trail and a café.</em></p>
+## Bring the agent you already use
 
-Reference images guide facial consistency. Results vary by model and scene. Use fictional characters or people who have given permission. See [Intended use](#intended-use).
+Studio Media Factory has an **MCP server**. [Connect any assistant](#use-it-from-an-ai-assistant) that supports [MCP](https://modelcontextprotocol.io) and ask for content in the same conversation.
 
-## Beyond portraits
+> *“Turn my outline into a 30-second video with four scenes. Open with a question.”*
 
-In the [opening gallery](#from-an-idea-to-a-narrated-video), a landscape can open a travel story, a product shot can anchor a launch video, and a floating island can set the scene for an illustrated adventure.
+Your assistant orchestrates the work with the same tools as the built-in agent. The images, the voice and the video are still made on your computer.
 
-For an educational presentation, write one scene per talking point. For a documentary, pair narration with period illustrations, slow pans and fades. In either case, set `"useIdentity": false` in the spec to keep the narrator off screen.
+**Add a tool once** and both the built-in agent and connected assistants can use it.
+
+```mermaid
+flowchart LR
+    A["Built-in agent"] --> T["Shared tools"]
+    M["Your assistant, over MCP"] --> T
+    S["Scripts and your own apps"] --> API["API and workers"]
+    T --> API
+    API --> R["Provider router"]
+    R --> L["Local tools"]
+    R --> H["Hosted providers, optional"]
+```
+
+## Architecture highlights
+
+| Built in | What it does |
+| --- | --- |
+| **AI and deterministic tools in one flow** | Models write, draw and speak. FFmpeg edits, mixes and captions. Both run in the same pipeline, behind the same interfaces. |
+| **Governance** | Every agent run has [limits on steps, cost and time](docs/setup/agent.md#limits) and a level that decides which tools it gets. Agents act through the API, with its validation and roles, never around it. |
+| **Observability** | Every agent step, model call and cost [is recorded](#what-the-app-records), next to an audit log. |
+| **Versioning** | [Prompts have versions](packages/prompts/src/registry.ts), and each model call records the version that produced it. |
+| **Resilience** | A [router](#provider-routing) retries a failing provider, moves to a fallback and skips one that keeps failing. |
+
+The [AI implementation map](#ai-implementation-map) points to the code behind each one.
+
+## Local first, not local only
+
+**By default, everything runs on your own machine.** ComfyUI draws the images on your GPU, XTTS-v2 clones the voice, Ollama writes the script and FFmpeg edits the video. Nothing you create is sent to an outside service.
+
+**You choose what runs where.** For example, let [Claude](docs/setup/hosted-llm-claude.md) write the script while your computer creates the images, generates the voiceover and edits the video.
+
+**Already have a favorite tool?** [Add a provider](#provider-routing) for just one step, or [bring your own image models and LoRAs](#bring-your-own-models). The rest of the workflow stays the same.
 
 ## Automate as much as you want
+
+Start with one sentence, or decide every line, shot and transition yourself.
 
 | Start with | You choose | Studio Media Factory handles |
 | --- | --- | --- |
@@ -134,6 +120,47 @@ Scripts use a [structured JSON format](scripts/specs/README.md). If you choose a
 # Queue a list of topics
 ./scripts/batch-videos.sh data/themes.txt mara
 ```
+
+You don’t need a video at all. [Generate a few images](#your-first-image) on their own, or [create a character](#images-and-characters) and keep it for later.
+
+### Start from a simple idea
+
+Once you’ve [set up the models](#setup) and created a narrator named Mara, try this.
+
+```bash
+./scripts/generate-video.sh "three days hiking in Patagonia" mara
+```
+
+The result is a short narrated MP4 of approximately 30 seconds, with a generated image, Mara’s cloned voice and captions. Enable [facial identity preservation](#optional-features) to include Mara’s likeness in the generated image. The script prints the path to the finished file.
+
+**Want a different image for each scene?** Write a [scene-by-scene script](scripts/specs/) and choose the narration, camera movement and transitions. Your narrator can appear on screen or just tell the story.
+
+## One character, many worlds
+
+The four portraits [at the top of this page](#studio-media-factory) are one invented character. Create a character once: [save a portrait as a reference](#images-and-characters), pair it with a voice, and reuse that character across videos.
+
+Reference images guide facial consistency. Results vary by model and scene. Use fictional characters or people who have given permission. See [Intended use](#intended-use).
+
+## Beyond portraits
+
+Generate standalone images or use them as scenes in a video. A landscape can open a travel story, a product shot can anchor a launch video, and a floating island can set the scene for an illustrated adventure.
+
+<p align="center">
+  <img src="docs/assets/beyond-portraits.jpg" alt="A landscape, a product, a building, an animal and a fantasy environment" width="100%">
+</p>
+
+For an educational presentation, write one scene per talking point. For a documentary, pair narration with period illustrations, slow pans and fades. In either case, set `"useIdentity": false` in the spec to keep the narrator off screen.
+
+## Bring your own models
+
+Change the image model and see how it interprets the same scene.
+
+<p align="center">
+  <img src="docs/assets/one-prompt-models.jpg" alt="The same prompt and seed with three different models" width="100%">
+</p>
+<p align="center"><em>Same prompt, seed and sampling settings. From left to right, SDXL Base 1.0, epiCRealism XL pureFix and Juggernaut XL v11.</em></p>
+
+Use one SDXL-compatible checkpoint at a time. SDXL Base is the default. You can apply one pre-trained LoRA across all images, override the default negative prompt per image and add refinement passes for faces or fine detail. These controls apply to standalone images and, except for the negative prompt, to video scenes. See [Image options](#image-options).
 
 ## How it works
 
@@ -157,7 +184,9 @@ Scene lengths are fixed by the plan. Classic captions use estimated timing. Word
 
 | Capability | What you can do | Tools |
 | --- | --- | --- |
-| Scriptwriting | Generate a script locally, including through the API, or supply a JSON spec. | Ollama, default `llama3.2:3b` |
+| Agent | Give a goal in plain words. A model plans the work and does it with the tools of the app, within limits of steps, cost and time, and every step is recorded. | Agent loop, with Ollama or a hosted model |
+| AI assistants | Ask an assistant for a video in plain words. It picks or creates the persona, writes the script and produces the video through tools. | MCP server |
+| Scriptwriting | Generate a script locally, including through the API, or supply a JSON spec. | Ollama, default `llama3.2:3b`, or an optional hosted model |
 | Images | Generate individual images or batches. Choose the subject, aspect ratio, seed and number of variations. | ComfyUI + SDXL |
 | Personas | Save a character’s face and voice for future projects. | IP-Adapter or InstantID, XTTS-v2 |
 | Narration | Clone a voice from 10–30 seconds of audio for your videos. | XTTS-v2 |
@@ -166,21 +195,8 @@ Scene lengths are fixed by the plan. Classic captions use estimated timing. Word
 | Music | Match a mood to your own tagged tracks in long-form or spec-based videos. The short topic command skips music. | Local music library |
 | Lip-sync | Try experimental mouth animation. Failed attempts fall back to the still image. | Wav2Lip on CPU |
 | Automation | Run batches or connect your app to generation, review, scheduling and export. | Shell scripts + HTTP API |
-| Agent | Give a goal in plain words. A model plans the work and does it with the tools of the app, within limits of steps, cost and time, and every step is recorded. | Agent loop, with Ollama or a hosted model |
-| AI assistants | Ask an assistant for a video in plain words. It picks or creates the persona, writes the script and produces the video through tools. | MCP server |
 
 You can work with images, personas and scripts independently. Narration, editing, captions and music run inside video production. Developers can add a new provider through an adapter. See [Architecture](#architecture).
-
-## Bring your own models
-
-Change the image model and see how it interprets the same scene.
-
-<p align="center">
-  <img src="docs/assets/one-prompt-models.jpg" alt="The same prompt and seed with three different models" width="100%">
-</p>
-<p align="center"><em>Same prompt, seed and sampling settings. From left to right, SDXL Base 1.0, epiCRealism XL pureFix and Juggernaut XL v11.</em></p>
-
-Use one SDXL-compatible checkpoint at a time. SDXL Base is the default. You can apply one pre-trained LoRA across all images, override the default negative prompt per image and add refinement passes for faces or fine detail. These controls apply to standalone images and, except for the negative prompt, to video scenes. See [Image options](#image-options).
 
 ## Requirements and status
 
@@ -407,7 +423,7 @@ curl -X POST http://localhost:3000/api/v1/personas/<id>/visual-identity-from-pat
 
 Choose the reference with its framing in mind. InstantID repeats the position and the size of the face of the reference in every image: a tight portrait gives close-ups, and a reference where the face is smaller gives wider shots with less detail in the face. Saving a new reference replaces the one before. See "When every image is a close-up" under [Image options](#image-options).
 
-The four images under [One character, many worlds](#one-character-many-worlds) are one persona with one reference image, in four prompts.
+The four images [at the top of this page](#studio-media-factory), described under [One character, many worlds](#one-character-many-worlds), are one persona with one reference image, in four prompts.
 
 <p align="center">
   <img src="docs/assets/invented-people.jpg" alt="Four different invented people in four scenes" width="100%">
