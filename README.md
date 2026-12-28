@@ -3,70 +3,75 @@
 [![CI](https://github.com/pabloped/studio-media-factory/actions/workflows/ci.yml/badge.svg)](https://github.com/pabloped/studio-media-factory/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-**From an idea to a complete narrated video. One workflow, running on your own hardware.**
+## From an idea to a narrated video
 
-The first time I tried to make a video with AI, I spent much of my time moving work from one tool to another. I wrote the script in a chat, turned each scene into an image prompt, downloaded the images, generated the voiceover, then brought everything into an editor to add music and captions.
+**Studio Media Factory brings local tools and hosted AI services together** to write scripts, generate images and voiceovers, and edit everything into a captioned MP4.
 
-For the next video, I had to do it all over again.
+<p align="center">
+  <img src="docs/assets/beyond-portraits.jpg" alt="A landscape, a product, a building, an animal and a fantasy environment" width="100%">
+</p>
 
-**I built Studio Media Factory to automate the entire content creation process, from the first idea to the final frame.**
+<p align="center"><em>Five images made with Studio Media Factory. Use them on their own or as scenes in a video.</em></p>
 
-Once it is set up, making a video is as simple as typing one line:
+| [Ask the built-in agent](#or-give-it-a-goal-and-let-the-agent-work) | [Use your own agent via MCP](#ask-your-ai-assistant-for-a-video) |
+| --- | --- |
+| Describe what you want. The agent picks a tool, checks the result and decides what to do next. | Connect any MCP-compatible assistant. It gets the same tools to create images, write scripts and produce videos. |
+
+> [!TIP]
+> **Build your own workflow.** Run everything locally, combine tools in new ways or [add a provider](#provider-routing) for just one step.
+
+[Get started](#setup) · [Watch the demo](#from-script-to-screen) · [See more examples](#one-character-many-worlds) · [Features and tools](#features-and-tools) · [Requirements](#requirements-and-status) · [Technical guide](#technical-guide)
+
+## From script to screen
+
+The first time I made a video with AI, I kept moving between tools for the script, images, voiceover and editing. For the next video, I had to do it all over again.
+
+**I built Studio Media Factory to automate those handoffs.** Here’s what it made from [one six-scene script](scripts/specs/example-project-intro-en.json).
+
+<p align="center">
+  <img src="docs/assets/script-to-video.gif" alt="A video assembled from six generated images, with motion and fades, shown at double speed" width="480">
+</p>
+<p align="center"><em>Silent preview at 2× speed. The finished MP4 includes a cloned voice, pans, fades and captions.</em></p>
+
+[Reproduce the demo](#reproduce-the-demo) or, after [setup](#setup), start with just a topic and a narrator.
 
 ```bash
 ./scripts/generate-video.sh "the benefits of walking every day" mara
 ```
 
-Give it a topic and a narrator. Studio Media Factory writes the script, generates the visuals and voiceover, adds captions, and exports an MP4 on your computer. You can also direct each scene yourself and let the same workflow handle production.
+## Run locally or connect a hosted service
 
-<p align="center">
-  <img src="docs/assets/script-to-video.gif" alt="A video assembled from six generated images, with motion and fades, shown at double speed" width="100%">
-</p>
-<p align="center"><em><a href="scripts/specs/example-project-intro-en.json">One script</a> → six AI-generated images → a narrated MP4 with captions.<br>Silent GIF at 2× speed. The original uses a cloned voice, pans and fades.</em></p>
+By default, everything runs on your computer. **No cloud account, no fee per image.** I developed the whole workflow on a laptop with **8 GB of VRAM**. Only image generation uses the GPU by default.
 
-[Get started](#setup) · [See what you can create](#one-character-many-worlds) · [Features and tools](#features-and-tools) · [Requirements](#requirements-and-status) · [Technical guide](#technical-guide)
-
-## Local first, not local only
-
-Every model runs on your own computer: SDXL for images, XTTS-v2 for the voice, a small language model for the script, and whisper.cpp and FFmpeg for captions and editing. With the default setup, nothing you create is sent to an outside service.
-
-> [!IMPORTANT]
-> **There is no cloud account to open and no fee per image.**
-
-It is built for modest hardware. The whole workflow was developed on a laptop with **8 GB of VRAM**, and by default only image generation uses the GPU.
-
-**Local is the starting point, not the limit.** Each capability, such as images, voice or script, sits behind its own interface, with routing, fallbacks and the cost of every call recorded. A stage can move to a bigger GPU, a rented one or a hosted API by adding an adapter for it, and the rest of the workflow stays the same. One such adapter ships as an example: an optional [hosted language model](docs/setup/hosted-llm-claude.md), off by default. See [Provider routing](#provider-routing).
+You can combine the tools into different workflows or [add a new provider](#provider-routing) for a single step. For example, an optional [hosted language model](docs/setup/hosted-llm-claude.md) can write the script while images, narration and editing stay local.
 
 ## Ask your AI assistant for a video
 
-Studio Media Factory speaks [MCP](https://modelcontextprotocol.io), the open standard that gives tools to AI assistants. Connect it to an assistant that supports MCP, and the studio becomes something the assistant can use.
-
-You ask in plain words:
+Connect any assistant that supports [MCP](https://modelcontextprotocol.io) and ask for a video in your own words.
 
 > *"Make a 30-second video about the benefits of walking every day, narrated by mara, with four scenes."*
 
-The assistant plans the work. It picks the narrator, writes the script, starts the video, waits for it and tells you where the file is. The images, the voice and the video are still made on your computer.
+The assistant picks the narrator, writes the script, starts production and tells you where to find the finished video.
 
-> [!IMPORTANT]
-> **You stay in control.** By default the assistant can create, but it cannot approve or publish. A finished video waits for your review.
+**You stay in control.** By default, both the assistant and the built-in agent leave the video for you to review and publish.
 
 [Connect an assistant](#use-it-from-an-ai-assistant)
 
 ## Or give it a goal and let the agent work
 
-You do not need an outside assistant. The app has its own agent: you give it a goal, and a language model works on it step by step with the same tools.
+Studio Media Factory also has its own agent. Give it the same request directly.
 
 ```bash
 ./scripts/agent.sh "make a 30-second video about the benefits of walking every day, narrated by mara, with four scenes"
 ```
 
-A script follows fixed steps. The agent decides each step from the result of the last one. It checks that the narrator has a voice before it starts, reads an error and tries another way, or stops and says what is missing.
+A language model chooses each step based on what the last tool returned. It can check that the narrator has a voice, try another approach after an error or tell you what’s missing.
 
-It works within limits you set: a number of steps, a spending cap and a time limit. Every step is recorded, so you can see what it did and why.
+You set the limits on steps, spending and time. Every step is recorded.
 
-**This is where the project grows.** A new capability is added once, as a tool, and the agent and every connected assistant can use it. There is no new workflow to write.
+**Add a tool once** and both the built-in agent and connected assistants can use it.
 
-[Run the agent, and which models work](#let-the-agent-do-it)
+[Run the agent and choose a model](#let-the-agent-do-it)
 
 ## Reproduce the demo
 
@@ -106,11 +111,7 @@ Reference images guide facial consistency. Results vary by model and scene. Use 
 
 ## Beyond portraits
 
-Generate standalone images or use them as scenes in a video. A landscape can open a travel story, a product shot can anchor a launch video, and a floating island can set the scene for an illustrated adventure.
-
-<p align="center">
-  <img src="docs/assets/beyond-portraits.jpg" alt="A landscape, a product, a building, an animal and a fantasy environment" width="100%">
-</p>
+In the [opening gallery](#from-an-idea-to-a-narrated-video), a landscape can open a travel story, a product shot can anchor a launch video, and a floating island can set the scene for an illustrated adventure.
 
 For an educational presentation, write one scene per talking point. For a documentary, pair narration with period illustrations, slow pans and fades. In either case, set `"useIdentity": false` in the spec to keep the narrator off screen.
 
