@@ -339,7 +339,7 @@ The adapter ships three profiles selected via `COMFYUI_PROFILE`:
 
 To change one value of a profile, set `COMFYUI_STEPS`, `COMFYUI_CFG`,
 `COMFYUI_SAMPLER` or `COMFYUI_SCHEDULER` in `.env`. See
-[Image options](../../README.md#image-options) in the README.
+[Image options](../technical-guide.md#image-options) in the technical guide.
 
 The profile and the checkpoint are independent — pick the profile that
 matches the **kind** of model you loaded. Common combinations:
