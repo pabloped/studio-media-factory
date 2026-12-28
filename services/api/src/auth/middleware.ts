@@ -20,6 +20,12 @@ import type { AuthContext, Role } from './context.js';
 export interface ApiKeys {
   operator: string;
   admin: string;
+  /**
+   * The key of the agent of the app. It is made when the app starts, lives
+   * in memory only, and gives the agent the role of an operator under its
+   * own name, so the audit log tells its actions from those of a person.
+   */
+  agent?: string;
 }
 
 export type ApiIdentity = Pick<AuthContext, 'actorId' | 'roles'>;
@@ -48,12 +54,15 @@ export function parseBearer(header: unknown): string | null {
 export function makeKeyResolver(keys: ApiKeys): (key: string) => ApiIdentity | null {
   const operator = digest(keys.operator);
   const admin = digest(keys.admin);
+  const agent = keys.agent !== undefined ? digest(keys.agent) : undefined;
   return (key) => {
     const candidate = digest(key);
     const isOperator = timingSafeEqual(candidate, operator);
     const isAdmin = timingSafeEqual(candidate, admin);
+    const isAgent = agent !== undefined && timingSafeEqual(candidate, agent);
     if (isAdmin) return { actorId: 'admin', roles: [...ADMIN_ROLES] };
     if (isOperator) return { actorId: 'operator', roles: [...OPERATOR_ROLES] };
+    if (isAgent) return { actorId: 'agent', roles: [...OPERATOR_ROLES] };
     return null;
   };
 }

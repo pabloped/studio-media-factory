@@ -1,5 +1,5 @@
 import { ConfigError, createLogger, loadConfig } from '@aivg/core';
-import { bootstrapRuntime } from '@aivg/runtime';
+import { bootstrapRuntime, DatabaseUnavailableError, type Runtime } from '@aivg/runtime';
 import { registerAllWorkers } from './workers/index.js';
 
 async function bootstrap(): Promise<void> {
@@ -8,7 +8,6 @@ async function bootstrap(): Promise<void> {
     config = loadConfig();
   } catch (error: unknown) {
     if (error instanceof ConfigError) {
-      // eslint-disable-next-line no-console
       console.error(error.message);
       process.exit(1);
     }
@@ -16,10 +15,24 @@ async function bootstrap(): Promise<void> {
   }
 
   const logger = createLogger({ service: 'worker', level: config.LOG_LEVEL });
-  const runtime = await bootstrapRuntime({ config, logger });
+  let runtime: Runtime;
+  try {
+    runtime = await bootstrapRuntime({ config, logger });
+  } catch (error: unknown) {
+    if (error instanceof DatabaseUnavailableError) {
+      console.error(error.message);
+      process.exit(1);
+    }
+    throw error;
+  }
   registerAllWorkers(runtime);
   await runtime.jobBus.start();
   logger.info({ backend: config.QUEUE_BACKEND }, 'worker ready');
+  // The queue lives in the memory of one process, so this one has a queue of
+  // its own, and the API cannot leave a job in it.
+  logger.warn(
+    'This worker runs apart from the API, and the job queue is in memory: no job of the API reaches it. Run both in one process with "npm run dev:all".',
+  );
 
   const shutdown = async (signal: string): Promise<void> => {
     logger.info({ signal }, 'shutting down worker');

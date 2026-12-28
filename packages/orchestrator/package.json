@@ -1,6 +1,7 @@
 {
   "name": "@aivg/orchestrator",
   "version": "0.1.0",
+  "description": "The pipeline: which stage follows which, the state of each job and the audit log.",
   "private": true,
   "type": "module",
   "main": "dist/index.js",

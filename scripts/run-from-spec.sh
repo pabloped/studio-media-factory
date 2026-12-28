@@ -40,13 +40,16 @@ jq -e . "$SPEC" >/dev/null || { echo "invalid JSON: $SPEC" >&2; exit 2; }
 # The API key comes from SMF_API_KEY or from API_KEY_OPERATOR in .env.
 source "$(cd "$(dirname "$0")" && pwd)/lib/api-auth.sh"
 require_api_key
+# For the hint printed when a persona is missing.
+source "$(cd "$(dirname "$0")" && pwd)/lib/require-api.sh"
 H='content-type: application/json'
 API=http://localhost:3000/api/v1
 
 # Quick sanity on the spec — fields the import endpoint requires.
-jq -e '.personaHandle and .durationTargetSec and .ideaTitle and .structure.hook and .structure.beats and .structure.cta' \
+# The three text fields must not be empty either: the API refuses an empty one.
+jq -e '([.personaHandle, .ideaTitle, .ideaSummary] | all(type == "string" and length > 0)) and .durationTargetSec and .structure.hook and .structure.beats and .structure.cta' \
   "$SPEC" >/dev/null \
-  || { echo "spec missing required fields (personaHandle, durationTargetSec, ideaTitle, structure.hook/beats/cta)" >&2; exit 3; }
+  || { echo "spec missing required fields (personaHandle, durationTargetSec, ideaTitle, ideaSummary, structure.hook/beats/cta)" >&2; exit 3; }
 
 PERSONA_HANDLE=$(jq -r .personaHandle "$SPEC")
 SHOT_COUNT=$(jq -r '.structure.shots | length' "$SPEC")
@@ -94,6 +97,7 @@ if [ "$HTTP_CODE" != "201" ] && [ "$HTTP_CODE" != "200" ]; then
       echo "    ./scripts/create-persona.sh $MISSING_HANDLE \"<displayName>\" <face.jpg> <voice.wav> [niche...]" >&2
       echo "  Or pick an existing persona — list them:" >&2
       echo "    curl -s -H \"Authorization: Bearer \$(./scripts/api-key.sh)\" http://localhost:3000/api/v1/personas | jq '.items[].handle'" >&2
+      missing_persona_hint
     else
       echo "→ HTTP 404 from /scripts/import suggests the API is running OLD code." >&2
       echo "  Restart it: Ctrl+C in the dev:all terminal, then 'npm run dev:all'." >&2

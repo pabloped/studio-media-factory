@@ -11,6 +11,8 @@ export * from './cost/index.js';
 export * from './experiment/index.js';
 export * from './vendor-provider/index.js';
 export * from './audit/index.js';
+export * from './model-call/index.js';
+export * from './agent/index.js';
 export * from './prompt/index.js';
 export * from './budget/index.js';
 export * from './ports/index.js';

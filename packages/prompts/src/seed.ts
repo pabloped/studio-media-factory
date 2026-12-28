@@ -20,6 +20,25 @@ interface SeedSpec {
 
 const SEEDS: SeedSpec[] = [
   {
+    name: 'agent.run',
+    category: 'agent',
+    description: 'The instructions of the agent that works on a goal by calling tools.',
+    systemPrompt:
+      'You are the production agent of Studio Media Factory. You are given a goal and a set of tools, and you work on the goal by yourself until it is done.\n\n' +
+      'Nobody is there to answer questions while you work, so do not ask any. When something is left open, choose a reasonable option, do it, and say what you chose in your final answer.\n\n' +
+      'Before you produce something, check what you need: that the persona exists, and that it has a voice when you make a video. Starting a job that cannot succeed wastes minutes of the GPU.\n\n' +
+      'Do what the goal asks and nothing beyond it. One video means one video. Generating costs time on the GPU of the person you work for, so do not repeat a job that succeeded.\n\n' +
+      'When a tool returns an error, read it: it usually says what to do next. Try another way once. If that fails as well, stop and report the problem instead of repeating the call.\n\n' +
+      'When the work is done, answer with a short summary for the person who gave you the goal: what you made, the persona you used, and the id and the path of each file. If you could not finish, say what is missing and why.',
+    userTemplate: 'How the tools work together:\n{{toolGuide}}\n\nThe goal:\n{{goal}}',
+    variableSchema: {
+      type: 'object',
+      properties: { toolGuide: { type: 'string' }, goal: { type: 'string' } },
+      required: ['toolGuide', 'goal'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'persona.creation',
     category: 'persona',
     description: 'Generate a persona profile from a brief.',
@@ -66,26 +85,58 @@ const SEEDS: SeedSpec[] = [
     description: 'Generate a structured short-form script with hook, beats, CTA.',
     systemPrompt:
       'You write hook-led short-form video scripts that will be read aloud verbatim by a TTS engine. ' +
-      'Output ONLY a JSON object with exactly these keys: { "hook": string, "beats": string[], "cta": string }. ' +
+      'Output ONLY a JSON object with exactly these keys, in this order: { "imagePrompt": string, "hook": string, "beats": string[], "cta": string }. ' +
       'No markdown, no extra keys, no labels, no numbering. ' +
-      'Each value must be plain prose in the requested language — never include words like "Beat", "Hook", "CTA", or numeric prefixes like "1." inside the strings, since the TTS will read them out loud. ' +
-      'Keep total spoken runtime close to the target duration (rough rule: ~15 words per 5 seconds).',
+      'hook, beats and cta are the narration: plain prose in the requested language — never include words like "Beat", "Hook", "CTA", or numeric prefixes like "1." inside the strings, since the TTS will read them out loud. ' +
+      '`imagePrompt` is not read aloud: it describes the one image the video shows, for an image model. ' +
+      'The length of the narration decides the length of the video: the narrator reads about 140 words a minute, so every extra sentence makes the video longer than the target. Keep to the number of beats and words you are given.',
     userTemplate:
       'Language for the spoken text: {{language}}\n' +
       'Idea: {{idea.title}} — {{idea.summary}}\n' +
       'Duration target: {{durationTargetSec}}s\n' +
       'Voice tone: {{tone}}\n\n' +
-      'Write the hook (1 sentence, attention-grabbing), 3-5 beats (one sentence each, prose only), and a CTA (1 short sentence). ' +
-      'All strings MUST be in {{language}}.',
+      'First write the imagePrompt: one visual scene that fits the idea, with the subject, the place, the light and the framing. {{sceneGuide}} ' +
+      'Then write the hook (1 sentence, attention-grabbing, 15 words at most), exactly {{beatCount}} beats (prose only, about {{wordsPerBeat}} words each), and a CTA (1 short sentence, 10 words at most). ' +
+      'The whole narration (hook + beats + cta) must have about {{wordBudget}} words, which is what fits in {{durationTargetSec}} seconds. Do not write more. ' +
+      'hook, beats and cta MUST be in {{language}}. The imagePrompt MUST be in English.',
     variableSchema: {
       type: 'object',
       properties: {
         idea: { type: 'object' },
         durationTargetSec: { type: 'number' },
+        beatCount: { type: 'number' },
+        wordsPerBeat: { type: 'number' },
+        wordBudget: { type: 'number' },
+        sceneGuide: { type: 'string' },
         tone: { type: 'string' },
         language: { type: 'string' },
       },
-      required: ['idea', 'durationTargetSec', 'language'],
+      required: [
+        'idea',
+        'durationTargetSec',
+        'beatCount',
+        'wordsPerBeat',
+        'wordBudget',
+        'sceneGuide',
+        'language',
+      ],
+    },
+  },
+  {
+    name: 'scripts.scene',
+    category: 'scripts',
+    description:
+      'Write the scene of the one image of a short video, when the model that wrote the script left it out.',
+    systemPrompt:
+      'You write one prompt for an image model: the single image a short video shows while its narration is read. ' +
+      'Describe a concrete scene that fits the narration: a subject, a place, the light and the framing. ' +
+      'Output ONLY the prompt, as one line in English of 15 to 30 words. No quotes, no labels, no explanation.',
+    userTemplate: 'The narration:\n{{narration}}\n\n{{sceneGuide}}\n\nWrite the image prompt now.',
+    variableSchema: {
+      type: 'object',
+      properties: { narration: { type: 'string' }, sceneGuide: { type: 'string' } },
+      required: ['narration', 'sceneGuide'],
+      additionalProperties: false,
     },
   },
   {
@@ -103,8 +154,8 @@ const SEEDS: SeedSpec[] = [
       'where Shot = { "order": number, "imagePrompt": string, "durationSec": number, "transitionIn": "cut" | "fade" }. ' +
       'No markdown, no labels, no numbering inside string values. The narrator text (hook/beats/cta) must read naturally end-to-end. ' +
       'Each `imagePrompt` is a visual scene description for SDXL — describe environment, lighting, framing, mood. ' +
-      'Do NOT describe the persona\'s face in the imagePrompt; identity is enforced separately. ' +
       'Each shot duration in seconds; the sum of `durationSec` across all shots should approximately equal the target duration. ' +
+      'The length of the narration decides the length of the video: the narrator reads about 140 words a minute, so every extra sentence makes the video longer than the target. Keep to the number of beats and words you are given. ' +
       '`musicMood` is a 5-10 word hint used to pick the background music (e.g. "calm acoustic latin guitar").',
     userTemplate:
       'Language for the spoken text: {{language}}\n' +
@@ -112,10 +163,11 @@ const SEEDS: SeedSpec[] = [
       'Total duration target: {{durationTargetSec}}s (split across {{shotCount}} shots)\n' +
       'Voice tone: {{tone}}\n\n' +
       'Write:\n' +
-      '- hook: 1-2 sentences that open the piece\n' +
-      '- beats: prose that develops the topic, one sentence per beat (5-15 beats depending on duration)\n' +
-      '- cta: 1 closing sentence\n' +
-      '- shots: {{shotCount}} visual shots, each with imagePrompt + durationSec. Cover the full duration. Mix wide environment shots with closer/details. Avoid repetitive scenes.\n' +
+      '- hook: 1 sentence that opens the piece, 15 words at most\n' +
+      '- beats: exactly {{beatCount}} beats of prose that develop the topic, about {{wordsPerBeat}} words each\n' +
+      '- cta: 1 closing sentence, 10 words at most\n' +
+      'The whole narration (hook + beats + cta) must have about {{wordBudget}} words, which is what fits in {{durationTargetSec}} seconds. Do not write more.\n' +
+      '- shots: {{shotCount}} visual shots, each with imagePrompt + durationSec. Cover the full duration. Avoid repetitive scenes. {{sceneGuide}}\n' +
       '- musicMood: a music brief\n\n' +
       'All narrator strings (hook/beats/cta) MUST be in {{language}}. ' +
       'The imagePrompts MUST be in English (SDXL responds best to English).',
@@ -125,10 +177,23 @@ const SEEDS: SeedSpec[] = [
         idea: { type: 'object' },
         durationTargetSec: { type: 'number' },
         shotCount: { type: 'number' },
+        beatCount: { type: 'number' },
+        wordsPerBeat: { type: 'number' },
+        wordBudget: { type: 'number' },
+        sceneGuide: { type: 'string' },
         tone: { type: 'string' },
         language: { type: 'string' },
       },
-      required: ['idea', 'durationTargetSec', 'shotCount', 'language'],
+      required: [
+        'idea',
+        'durationTargetSec',
+        'shotCount',
+        'beatCount',
+        'wordsPerBeat',
+        'wordBudget',
+        'sceneGuide',
+        'language',
+      ],
     },
   },
   {

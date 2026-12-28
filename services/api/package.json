@@ -1,6 +1,7 @@
 {
   "name": "@aivg/api",
   "version": "0.1.0",
+  "description": "The HTTP API of the app, and the agent that runs inside it.",
   "private": true,
   "type": "module",
   "main": "dist/main.js",
@@ -14,6 +15,8 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@aivg/agent": "0.1.0",
+    "@aivg/agent-tools": "0.1.0",
     "@aivg/contracts": "0.1.0",
     "@aivg/core": "0.1.0",
     "@aivg/domain": "0.1.0",
@@ -25,7 +28,7 @@
     "@aivg/routing": "0.1.0",
     "@aivg/runtime": "0.1.0",
     "@aivg/worker": "0.1.0",
-    "fastify": "^4.26.0",
-    "zod": "^3.22.4"
+    "fastify": "^5.12.10",
+    "zod": "^4.6.7"
   }
 }

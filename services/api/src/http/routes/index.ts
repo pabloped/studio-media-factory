@@ -30,6 +30,7 @@ import type {
   Shot,
   VoiceProfile,
 } from '@aivg/domain';
+import { shotAnchorProblem } from '@aivg/domain';
 import type { StorageProvider, VoiceProvider } from '@aivg/providers';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -129,7 +130,7 @@ export async function registerAllRoutes(
         // to 'any' (back-compat: pre-roles behaviour where InstantID and
         // IPAdapter both saw all refs).
         referenceRoles: z.array(z.enum(['face', 'body', 'any'])).optional(),
-        descriptors: z.record(z.unknown()).default({}),
+        descriptors: z.record(z.string(), z.unknown()).default({}),
       })
       .refine(
         (v) => !v.referenceRoles || v.referenceRoles.length === v.referenceAssetIds.length,
@@ -211,7 +212,7 @@ export async function registerAllRoutes(
         // ref correctly: 'face' for tight portraits (→ InstantID),
         // 'body' for full/half-body shots (→ IPAdapter), 'any' for both.
         roles: z.array(z.enum(['face', 'body', 'any'])).optional(),
-        descriptors: z.record(z.unknown()).default({}),
+        descriptors: z.record(z.string(), z.unknown()).default({}),
       })
       .refine(
         (v) => !v.roles || v.roles.length === v.paths.length,
@@ -490,6 +491,7 @@ export async function registerAllRoutes(
         // detects multi-shot by metadata.shotIndex on the assets.
         format: parsed.data.format,
         ...(parsed.data.shotCount !== undefined && { shotCount: parsed.data.shotCount }),
+        ...(parsed.data.useIdentity !== undefined && { useIdentity: parsed.data.useIdentity }),
       },
     });
     reply.status(202).send({ jobId: job.id, pipelineRunId });
@@ -538,6 +540,25 @@ export async function registerAllRoutes(
   // Creates: a synthetic ContentIdea (so the FK is satisfied + the
   // operator can browse it later) and a Script with status='draft'.
   // Caller still needs to /scripts/:id/approve and POST /render-jobs.
+  /**
+   * Refuse a caption style the app cannot make. The styles that show the
+   * words one by one take their timing from the Whisper service. Without it
+   * the captions stage fails, and that is the last stage: the images and the
+   * voice would be generated first, for minutes, before anyone was told.
+   */
+  function assertCaptionStyleAvailable(style: string | undefined): void {
+    if (style === undefined || !style.startsWith('tiktok-')) return;
+    const hasWhisper = rt.registry
+      .list('subtitle')
+      .some((adapter) => adapter.vendor === 'local-whisper-subtitle');
+    if (hasWhisper) return;
+    throw new ValidationError(
+      `The caption style "${style}" shows the words one by one and needs the Whisper service, which is not enabled in this app. ` +
+        'Use "classic", which works without it, or leave captionStyle out. ' +
+        'To enable Whisper, run infra/whisper/scripts/start.sh and set LOCAL_WHISPER_PROVIDER_ENABLED=true and WHISPER_BASE_URL in .env.',
+    );
+  }
+
   app.post('/scripts/import', async (request, reply) => {
     const ctx = requireRole(request, 'admin', 'operator');
     const parsed = importScriptRequest.safeParse(request.body);
@@ -546,6 +567,11 @@ export async function registerAllRoutes(
         details: { issues: parsed.error.issues },
       });
     }
+    assertCaptionStyleAvailable(parsed.data.structure.captionStyle);
+    // Shots that say where in the narration they start have to do so in
+    // order, from the hook on.
+    const anchorProblem = shotAnchorProblem(parsed.data.structure);
+    if (anchorProblem !== undefined) throw new ValidationError(anchorProblem);
     const persona = await rt.persistence.personas.findByHandle(
       ctx.tenantId,
       parsed.data.personaHandle,
@@ -579,6 +605,8 @@ export async function registerAllRoutes(
       };
       if (sh.transitionIn !== undefined) out.transitionIn = sh.transitionIn;
       if (sh.dialogText !== undefined) out.dialogText = sh.dialogText;
+      if (sh.motion !== undefined) out.motion = sh.motion;
+      if (sh.startsAt !== undefined) out.startsAt = sh.startsAt;
       return out;
     });
     const structure: Script['structure'] = {
@@ -757,6 +785,8 @@ export async function registerAllRoutes(
     if (!script) throw new NotFoundError('Script not found');
     const persona = await rt.persistence.personas.findById(ctx.tenantId, script.personaId);
     if (!persona) throw new NotFoundError('Persona not in tenant');
+    // A script stored before Whisper was turned off, or by another route.
+    assertCaptionStyleAvailable(script.structure.captionStyle);
     const pipelineRunId = newPrefixedId('r');
     // Kick off image + voice in parallel; composite worker will pick up both later.
     //
@@ -840,9 +870,30 @@ export async function registerAllRoutes(
     requireAuth(request);
     const { pipelineRunId } = request.params as { pipelineRunId: string };
     const jobs = await rt.persistence.renderJobs.listByPipelineRun(pipelineRunId);
+    const assets = await rt.persistence.assets.listByPipelineRun(pipelineRunId);
     return {
       pipelineRunId,
-      stages: jobs.map((j) => ({ stage: j.stage, status: j.status, attempts: j.attempts, ...(j.outputAssetId !== undefined && { outputAssetId: j.outputAssetId }) })),
+      // One image job makes every image of a run, so its status says nothing
+      // until the last one. This counts the images stored so far.
+      imagesDone: assets.filter((a) => a.type === 'image').length,
+      stages: jobs.map((j) => ({
+        stage: j.stage,
+        status: j.status,
+        attempts: j.attempts,
+        ...(j.outputAssetId !== undefined && { outputAssetId: j.outputAssetId }),
+        // When each job was queued, taken and ended, to tell how far a run is.
+        createdAt: j.createdAt,
+        ...(j.startedAt !== undefined && { startedAt: j.startedAt }),
+        ...(j.finishedAt !== undefined && { finishedAt: j.finishedAt }),
+        // Why the last attempt that failed did. A long message is cut:
+        // ffmpeg and the model servers answer with pages of text.
+        ...(j.lastError !== undefined && {
+          lastError: {
+            message: j.lastError.message.slice(0, 500),
+            attemptedAt: j.lastError.attemptedAt,
+          },
+        }),
+      })),
     };
   });
 
@@ -922,6 +973,15 @@ export async function registerAllRoutes(
     };
     await rt.persistence.publishingAccounts.create(account);
     reply.status(201).send(account);
+  });
+
+  app.get('/publishing-accounts', async (request) => {
+    const ctx = requireAuth(request);
+    const { personaId } = request.query as { personaId?: string };
+    if (!personaId) throw new ValidationError('personaId required');
+    const persona = await rt.persistence.personas.findById(ctx.tenantId, personaId);
+    if (!persona) throw new NotFoundError('Persona not found');
+    return { items: await rt.persistence.publishingAccounts.listByPersona(persona.id) };
   });
 
   app.post('/schedules', async (request, reply) => {
@@ -1128,8 +1188,8 @@ export async function registerAllRoutes(
         version: z.string(),
         systemPrompt: z.string().optional(),
         userTemplate: z.string(),
-        variableSchema: z.record(z.unknown()),
-        outputSchema: z.record(z.unknown()).optional(),
+        variableSchema: z.record(z.string(), z.unknown()),
+        outputSchema: z.record(z.string(), z.unknown()).optional(),
       })
       .parse(request.body);
     const created = await rt.prompts.createVersion({
@@ -1150,6 +1210,20 @@ export async function registerAllRoutes(
   });
 
   // ---------- Audit log ----------
+  // ---------- Model calls (what was sent to each provider, and what came back) ----------
+  app.get('/model-calls', async (request) => {
+    const ctx = requireRole(request, 'admin');
+    const query = request.query as { pipelineRunId?: string; cursor?: string; limit?: string };
+    if (query.pipelineRunId) {
+      const calls = await rt.persistence.modelCalls.listByPipelineRun(query.pipelineRunId);
+      return { items: calls.filter((call) => call.tenantId === ctx.tenantId) };
+    }
+    return rt.persistence.modelCalls.listByTenant(ctx.tenantId, {
+      ...(query.cursor !== undefined && { cursor: query.cursor }),
+      ...(query.limit !== undefined && { limit: parseInt(query.limit, 10) }),
+    });
+  });
+
   app.get('/audit', async (request) => {
     const ctx = requireRole(request, 'admin');
     return rt.persistence.auditLog.listByTenant(ctx.tenantId);

@@ -1,4 +1,8 @@
 import type {
+  AgentRun,
+  AgentRunRepository,
+  AgentStep,
+  AgentStepRepository,
   AnalyticsSnapshot,
   AnalyticsSnapshotRepository,
   Asset,
@@ -9,6 +13,8 @@ import type {
   ComplianceCheckRepository,
   ContentIdea,
   ContentIdeaRepository,
+  ModelCall,
+  ModelCallRepository,
   CostLedger,
   CostRecord,
   Experiment,
@@ -50,7 +56,7 @@ import type {
   VoiceProfile,
   VoiceProfileRepository,
 } from '@aivg/domain';
-import { paginate } from './_helpers.js';
+import { paginate } from '../pagination.js';
 
 class Map2<K1, K2, V> {
   private readonly inner = new Map<string, V>();
@@ -496,6 +502,54 @@ class InMemoryAuditLogRepo implements AuditLogRepository {
   }
 }
 
+class InMemoryAgentRunRepo implements AgentRunRepository {
+  private readonly runs: AgentRun[] = [];
+  async create(run: AgentRun): Promise<AgentRun> {
+    this.runs.push(run);
+    return run;
+  }
+  async findById(tenantId: string, id: string): Promise<AgentRun | null> {
+    return this.runs.find((r) => r.id === id && r.tenantId === tenantId) ?? null;
+  }
+  async listByTenant(tenantId: string, query?: PageQuery): Promise<Page<AgentRun>> {
+    return paginate(this.runs.filter((r) => r.tenantId === tenantId).reverse(), query);
+  }
+  async listRunning(): Promise<AgentRun[]> {
+    return this.runs.filter((r) => r.status === 'running');
+  }
+  async update(run: AgentRun): Promise<AgentRun> {
+    const index = this.runs.findIndex((r) => r.id === run.id);
+    if (index === -1) throw new Error('agent run not found');
+    this.runs[index] = run;
+    return run;
+  }
+}
+
+class InMemoryAgentStepRepo implements AgentStepRepository {
+  private readonly steps: AgentStep[] = [];
+  async append(step: AgentStep): Promise<AgentStep> {
+    this.steps.push(step);
+    return step;
+  }
+  async listByRun(runId: string): Promise<AgentStep[]> {
+    return this.steps.filter((s) => s.runId === runId).sort((a, b) => a.index - b.index);
+  }
+}
+
+class InMemoryModelCallRepo implements ModelCallRepository {
+  private readonly entries: ModelCall[] = [];
+  async append(call: ModelCall): Promise<ModelCall> {
+    this.entries.push(call);
+    return call;
+  }
+  async listByPipelineRun(runId: string): Promise<ModelCall[]> {
+    return this.entries.filter((c) => c.pipelineRunId === runId);
+  }
+  async listByTenant(tenantId: string, query?: PageQuery): Promise<Page<ModelCall>> {
+    return paginate(this.entries.filter((c) => c.tenantId === tenantId).reverse(), query);
+  }
+}
+
 class InMemoryPromptTemplateRepo implements PromptTemplateRepository {
   private readonly byId = new Map<string, PromptTemplate>();
   async create(t: PromptTemplate): Promise<PromptTemplate> {
@@ -559,6 +613,9 @@ class InMemoryOptimizationProposalRepo implements OptimizationProposalRepository
 }
 
 export interface PersistenceBundle {
+  agentRuns: AgentRunRepository;
+  agentSteps: AgentStepRepository;
+  modelCalls: ModelCallRepository;
   tenants: TenantRepository;
   personas: PersonaRepository;
   personaVersions: PersonaVersionRepository;
@@ -589,6 +646,9 @@ export function createInMemoryPersistence(): PersistenceBundle {
   const accounts = new InMemoryPublishingAccountRepo();
   const schedules = new InMemoryPublishingScheduleRepo(accounts);
   return {
+    agentRuns: new InMemoryAgentRunRepo(),
+    agentSteps: new InMemoryAgentStepRepo(),
+    modelCalls: new InMemoryModelCallRepo(),
     tenants: new InMemoryTenantRepo(),
     personas: new InMemoryPersonaRepo(),
     personaVersions: new InMemoryPersonaVersionRepo(),

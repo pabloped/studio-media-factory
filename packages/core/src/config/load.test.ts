@@ -36,6 +36,15 @@ describe('loadConfig', () => {
     expect(config.COST_PER_ASSET_USD_DEFAULT).toBe(0.5);
   });
 
+  it('refuses a queue it does not have, and says how to run the app', () => {
+    const env = { ...baseEnv, QUEUE_BACKEND: 'redis' };
+    expect(() => loadConfig(env)).toThrow(ConfigError);
+    expect(() => loadConfig(env)).toThrow(/QUEUE_BACKEND/);
+    expect(() => loadConfig(env)).toThrow(/not available yet/);
+    expect(() => loadConfig(env)).toThrow(/npm run dev:all/);
+    expect(loadConfig({ ...baseEnv, QUEUE_BACKEND: 'in-memory' }).QUEUE_BACKEND).toBe('in-memory');
+  });
+
   it('fails fast when required vars are missing', () => {
     // DATABASE_URL is now optional (in-memory fallback). Pick a still-required
     // var as the canary.
@@ -106,5 +115,36 @@ describe('loadConfig: API keys', () => {
     } catch (error: unknown) {
       expect((error as Error).message).not.toContain(secret);
     }
+  });
+});
+
+describe('loadConfig: the hosted language model', () => {
+  it('is off by default, with the cheapest model as its default', () => {
+    const config = loadConfig(baseEnv);
+    expect(config.ANTHROPIC_LLM_PROVIDER_ENABLED).toBe(false);
+    expect(config.ANTHROPIC_MODEL).toBe('claude-haiku-5-5');
+    expect(config.ANTHROPIC_MAX_TOKENS).toBe(16_000);
+    expect(config.ANTHROPIC_API_KEY).toBeUndefined();
+    expect(config.ANTHROPIC_EFFORT).toBeUndefined();
+  });
+
+  it('reads its settings', () => {
+    const config = loadConfig({
+      ...baseEnv,
+      ANTHROPIC_LLM_PROVIDER_ENABLED: 'true',
+      ANTHROPIC_MODEL: 'claude-opus-5-6',
+      ANTHROPIC_EFFORT: 'low',
+      ANTHROPIC_MAX_TOKENS: '4000',
+    });
+    expect(config).toMatchObject({
+      ANTHROPIC_LLM_PROVIDER_ENABLED: true,
+      ANTHROPIC_MODEL: 'claude-opus-5-6',
+      ANTHROPIC_EFFORT: 'low',
+      ANTHROPIC_MAX_TOKENS: 4_000,
+    });
+  });
+
+  it('refuses an effort that does not exist', () => {
+    expect(() => loadConfig({ ...baseEnv, ANTHROPIC_EFFORT: 'extreme' })).toThrow(ConfigError);
   });
 });

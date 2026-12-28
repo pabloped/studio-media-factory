@@ -9,6 +9,8 @@ import type {
   EditingProvider,
   TimelineClip,
 } from '../capabilities/editing.js';
+import { FADE_TRANSITION_MS } from '../capabilities/editing.js';
+import { ffprobeFor, probeDurationSec } from './ffprobe.js';
 
 export interface FfmpegEditingProviderOptions {
   binary?: string;
@@ -166,7 +168,13 @@ export class FfmpegEditingProvider implements EditingProvider {
         : new TransientError('ffmpeg failed');
     }
 
-    return this.result(outputPath, startedAt, durationOf(input.timeline));
+    // The length of the file, as it came out. The video ends with the
+    // narration, so it is often shorter than its scenes add up to, and a
+    // video of one image has no length in its timeline at all. The planned
+    // length stands in when ffprobe is not there to measure.
+    const realSec = await probeDurationSec(outputPath, ffprobeFor(this.binary));
+    const durationMs = realSec !== null ? Math.round(realSec * 1000) : durationOf(input.timeline);
+    return this.result(outputPath, startedAt, durationMs);
   }
 
   /**
@@ -219,7 +227,7 @@ export class FfmpegEditingProvider implements EditingProvider {
     outputPath: string,
   ): string[] {
     const args: string[] = ['-y'];
-    const fadeDur = 0.5;
+    const fadeDur = FADE_TRANSITION_MS / 1000;
 
     // Per-clip durations (seconds) — needed both for `-t` flags and
     // for computing xfade `offset`s in the chain.
@@ -255,8 +263,14 @@ export class FfmpegEditingProvider implements EditingProvider {
       );
       // The cover-scale + crop + motion all in one chain. setsar=1 so
       // concat/xfade don't choke on aspect mismatches.
+      //
+      // Every clip ends with the same frame rate and the same timebase.
+      // xfade refuses two inputs that differ in either one: a still image
+      // comes in at 25 frames a second and a clip with motion at `fps`, and
+      // the output of concat has another timebase than a clip, so a fade
+      // after a cut failed with "timebase do not match".
       perClipParts.push(
-        `[${i}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1${motionFilter}[v${i}]`,
+        `[${i}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1${motionFilter},fps=${fps},settb=AVTB[v${i}]`,
       );
     }
 

@@ -26,6 +26,48 @@ Give it a topic and a narrator. Studio Media Factory writes the script, generate
 
 [Get started](#setup) · [See what you can create](#one-character-many-worlds) · [Features and tools](#features-and-tools) · [Requirements](#requirements-and-status) · [Technical guide](#technical-guide)
 
+## Local first, not local only
+
+Every model runs on your own computer: SDXL for images, XTTS-v2 for the voice, a small language model for the script, and whisper.cpp and FFmpeg for captions and editing. With the default setup, nothing you create is sent to an outside service.
+
+> [!IMPORTANT]
+> **There is no cloud account to open and no fee per image.**
+
+It is built for modest hardware. The whole workflow was developed on a laptop with **8 GB of VRAM**, and by default only image generation uses the GPU.
+
+**Local is the starting point, not the limit.** Each capability, such as images, voice or script, sits behind its own interface, with routing, fallbacks and the cost of every call recorded. A stage can move to a bigger GPU, a rented one or a hosted API by adding an adapter for it, and the rest of the workflow stays the same. One such adapter ships as an example: an optional [hosted language model](docs/setup/hosted-llm-claude.md), off by default. See [Provider routing](#provider-routing).
+
+## Ask your AI assistant for a video
+
+Studio Media Factory speaks [MCP](https://modelcontextprotocol.io), the open standard that gives tools to AI assistants. Connect it to an assistant that supports MCP, and the studio becomes something the assistant can use.
+
+You ask in plain words:
+
+> *"Make a 30-second video about the benefits of walking every day, narrated by mara, with four scenes."*
+
+The assistant plans the work. It picks the narrator, writes the script, starts the video, waits for it and tells you where the file is. The images, the voice and the video are still made on your computer.
+
+> [!IMPORTANT]
+> **You stay in control.** By default the assistant can create, but it cannot approve or publish. A finished video waits for your review.
+
+[Connect an assistant](#use-it-from-an-ai-assistant)
+
+## Or give it a goal and let the agent work
+
+You do not need an outside assistant. The app has its own agent: you give it a goal, and a language model works on it step by step with the same tools.
+
+```bash
+./scripts/agent.sh "make a 30-second video about the benefits of walking every day, narrated by mara, with four scenes"
+```
+
+A script follows fixed steps. The agent decides each step from the result of the last one. It checks that the narrator has a voice before it starts, reads an error and tries another way, or stops and says what is missing.
+
+It works within limits you set: a number of steps, a spending cap and a time limit. Every step is recorded, so you can see what it did and why.
+
+**This is where the project grows.** A new capability is added once, as a tool, and the agent and every connected assistant can use it. There is no new workflow to write.
+
+[Run the agent, and which models work](#let-the-agent-do-it)
+
 ## Reproduce the demo
 
 ```bash
@@ -123,6 +165,8 @@ Scene lengths are fixed by the plan. Classic captions use estimated timing. Word
 | Music | Match a mood to your own tagged tracks in long-form or spec-based videos. The short topic command skips music. | Local music library |
 | Lip-sync | Try experimental mouth animation. Failed attempts fall back to the still image. | Wav2Lip on CPU |
 | Automation | Run batches or connect your app to generation, review, scheduling and export. | Shell scripts + HTTP API |
+| Agent | Give a goal in plain words. A model plans the work and does it with the tools of the app, within limits of steps, cost and time, and every step is recorded. | Agent loop, with Ollama or a hosted model |
+| AI assistants | Ask an assistant for a video in plain words. It picks or creates the persona, writes the script and produces the video through tools. | MCP server |
 
 You can work with images, personas and scripts independently. Narration, editing, captions and music run inside video production. Developers can add a new provider through an adapter. See [Architecture](#architecture).
 
@@ -237,10 +281,9 @@ SUBTITLE_DEFAULT_VENDOR=local-ffmpeg-subtitle
 
 Leave `VIDEO_DEFAULT_VENDOR`, `LIPSYNC_DEFAULT_VENDOR` and `ANALYTICS_DEFAULT_VENDOR` on `mock`. There is no real video provider (videos are animated stills), lip-sync is one of the optional features below, and analytics is still a placeholder.
 
-**3. Create the tables and start the app:**
+**3. Start the app.** It creates its tables the first time, and updates them when you update the code:
 
 ```bash
-npm run db:migrate -w @aivg/persistence
 npm run dev:all
 ```
 
@@ -252,7 +295,7 @@ Each one is off until you set it up.
 | --- | --- |
 | Same face in every image | Set the InstantID values in `.env`. Without them, the reference photos are ignored. The first image made with InstantID downloads one more face model (about 280 MB) and fails until you move its files up one folder: see step 2 of [InstantID in the image guide](docs/setup/improving-image-generation-quality.md#12--instantid--implemented). IP-Adapter is the alternative, but it only uses photos saved with role `body` or `any`, and `create-persona.sh` saves them with role `face`. See the [image guide](docs/setup/improving-image-generation-quality.md). |
 | Sharper images | Set `COMFYUI_PROFILE=premium`, `COMFYUI_REFINER_MODEL`, `COMFYUI_HIRESFIX_ENABLED` or `COMFYUI_FACEDETAILER_ENABLED` in `.env`. Each one makes an image slower. With several at once, an image can take longer than the 5 minutes the app waits for ComfyUI, and then it is not saved: see "When an image takes too long" under Image options. See [Image options](#image-options) and the [image guide](docs/setup/improving-image-generation-quality.md). |
-| Word-by-word captions | Run `infra/whisper/scripts/start.sh`, then set `LOCAL_WHISPER_PROVIDER_ENABLED=true` and `WHISPER_BASE_URL=http://localhost:8022`. The default model is English only. See [infra/whisper](infra/whisper/README.md). |
+| Word-by-word captions | Run `infra/whisper/scripts/start.sh`, then set `LOCAL_WHISPER_PROVIDER_ENABLED=true` and `WHISPER_BASE_URL=http://localhost:8022`. Until then a script with a `tiktok-` caption style is refused. The default model is English only. See [infra/whisper](infra/whisper/README.md). |
 | Background music | Create `infra/music/library`, add tracks and their tags as described in [infra/music](infra/music/README.md), then set `MUSIC_LIBRARY_DIR` and `MUSIC_DEFAULT_VENDOR=local-music-library`. |
 | Even voice loudness | Set `VOICE_POSTPROCESS_ENABLED=true`. |
 | Lip-sync (beta) | See [infra/lipsync](infra/lipsync/README.md). |
@@ -323,7 +366,7 @@ a red fox standing in fresh snow, soft overcast light --neg people, text, waterm
 a quiet mountain lake at sunrise, mist over the water
 ```
 
-A persona created this way has no voice, and `create-persona.sh` cannot add one later. For a character you also want in videos, create the persona first as shown in [Run a video](#run-a-video), then pass its handle here.
+A persona created this way has no voice. To use it in videos too, run `create-persona.sh` with its handle as shown in [Run a video](#run-a-video): the script adds the face and the voice to a persona that already exists.
 
 **One request through the API.** List your personas to get the `personaId`:
 
@@ -475,7 +518,9 @@ Run these commands in a second terminal, from the repository folder. Replace the
 LANG_CODE=en ./scripts/create-persona.sh mara "Mara" /path/to/face.jpg /path/to/voice.wav "travel"
 ```
 
-The arguments are the handle, the display name, the face photo, the voice recording, and the persona's niche. The niche is a topic tag and is optional. Set `LANG_CODE` to the recording language, such as `es` for Spanish.
+The arguments are the handle, the display name, the face photo, the voice recording, and the persona's niche. The paths can be relative to the folder you are in. When a step fails, the script says why and stops; fix the cause and run the same command again, and it adds what the persona lacks.
+
+The niche is optional, and it steers what the persona talks about: the local model writes each idea for the persona, so a topic far from the niche is pulled toward it. Asked for "why small AI models matter", a persona with the niche `travel` produced a video about AI travel guides. Give a persona the niche of the topics you will ask it for. Set `LANG_CODE` to the recording language, such as `es` for Spanish.
 
 - **Face:** a photo, or an image you made with the app. For several photos of the same face, separate the paths with commas.
 - **Voice:** 10–30 seconds of clean speech from one speaker, with no music or background noise, as a mono WAV file at 22050 Hz. Convert any recording with ffmpeg:
@@ -502,7 +547,8 @@ curl -s -X POST -H "Authorization: Bearer $(./scripts/api-key.sh)" -H 'content-t
 # A topic: one shot, about 30 seconds
 ./scripts/generate-video.sh "three days hiking in Patagonia" mara
 
-# A topic, as a longer video with several shots (here 180 seconds)
+# A topic, as a longer video with several shots (here about 180 seconds:
+# the video lasts as long as the narration the local model writes)
 ./scripts/generate-longform.sh "the story of the Silk Road" mara 180
 
 # A spec saved from a chatbot
@@ -512,13 +558,24 @@ curl -s -X POST -H "Authorization: Bearer $(./scripts/api-key.sh)" -H 'content-t
 ./scripts/run-from-spec.sh scripts/specs/example-tech-en.json
 ```
 
-Videos made from a topic show the persona on screen. For a video with no character, use a spec file with `"useIdentity": false`: the persona then only gives the voice, and each image follows its own description. A video always needs a persona with a voice.
+Videos made from a topic show the persona on screen unless you put `FACE=off` in front of the command, as shown below. In a spec file the same choice is `"useIdentity": false`: the persona then only gives the voice, and each image follows its own description. A video always needs a persona with a voice.
 
-Motion, fades, caption style, music and visual style are set in the spec file. [scripts/specs](scripts/specs/README.md) documents every field, and `example-full-quality-en.json` uses all of them.
+Motion, fades, caption style, music and visual style are set in the spec file. [scripts/specs](scripts/specs/README.md) documents every field, and `example-full-quality-en.json` uses all of them. That example and `example-generated-en.json` use word-by-word captions, which need Whisper: see [Optional features](#optional-features). Without it the app refuses the spec at once and says so, and the caption style `classic` works.
 
 For a batch, put one topic per line in `data/themes.txt` and run `./scripts/batch-videos.sh data/themes.txt mara`.
 
+In the commands that start from a topic, the local model also writes what each image shows, and the persona appears in it. When the persona should only narrate, put `FACE=off` in front: its face is not used, the model is asked for scenes with no person in them, and each image takes a minute or two instead of three or four. A small model does not always keep people out of a scene.
+
+```bash
+FACE=off ./scripts/generate-video.sh "why small AI models matter" mara
+FACE=off ./scripts/generate-longform.sh "the story of the Silk Road" mara 60 4
+```
+
 A video takes several minutes. The voice is the slowest step, because XTTS runs on the CPU by default: in one test it needed about 4.5 minutes for 40 seconds of narration. While a script waits on the voice, `infra/xtts/scripts/logs.sh` shows the progress.
+
+A video with several shots needs one image for each. An image that keeps the face of the persona takes 3 to 4 minutes on a laptop GPU of 8 GB, so the 13 shots of a video of 180 seconds take about 45 minutes. `generate-longform.sh` waits 10 minutes plus 5 for each shot; `WAIT_MIN=120 ./scripts/generate-longform.sh ...` sets another limit. When the wait ends first, the app goes on working and the script says how to follow the job.
+
+The narration decides how long a video is. The script asks the local model for the amount of text that fits in the seconds you gave, and a small model keeps to it only roughly. When it writes too much, the sentences that do not fit are dropped from the end. The pace of the cloned voice also changes from one run to the next. So take the length as approximate: a video can come out a quarter shorter or longer than what you asked for.
 
 **3. Find the result.** Each script prints the path of the MP4. It looks in the folder you set as `LOCAL_ASSET_STORAGE_PATH` in `.env`; you do not need to export the variable in the terminal. Check the narration, the face and the caption timing yourself.
 
@@ -556,9 +613,75 @@ To reject a review instead, send `{"reason":"..."}` to `$API/reviews/<reviewId>/
 
 There is a guide for each service in [docs/setup](docs/setup/README.md), and every setting is listed in [docs/configuration](docs/configuration/environment-variables.md).
 
+### Let the agent do it
+
+The agent takes a goal in plain words. A language model plans the work and does it by calling the tools of the app, one step at a time, deciding each step from what the last one returned.
+
+```bash
+./scripts/agent.sh "make a 30-second video about the benefits of walking every day, narrated by mara, with four scenes"
+```
+
+It prints each step as it happens: what the model said, each tool it called and what came back. A run stops at its limits of steps, cost and time, and `Ctrl+C` cancels it. By default the agent cannot approve a review or publish, so the finished video waits for you.
+
+The agent needs a model that calls tools well for many steps. The default local model is too small for that; use a larger one in Ollama, or the optional [hosted model](docs/setup/hosted-llm-claude.md). The [agent guide](docs/setup/agent.md) covers the models, the limits, the levels and the trace of a run.
+
+### Use it from an AI assistant
+
+An MCP server gives an AI assistant tools over the API: list, check and create personas, generate images, save a script, produce its video, follow the job and get the files. The assistant plans the work and writes the script. The images, the voice and the video are still generated on your computer.
+
+Build the project, then add the server to your MCP client. The client starts it with one command, the path of a script:
+
+```bash
+npm run build
+```
+
+```json
+{
+  "mcpServers": {
+    "studio-media-factory": {
+      "command": "/absolute/path/to/studio-media-factory/scripts/mcp-server.sh"
+    }
+  }
+}
+```
+
+Then ask in plain words, for example: *"Make a 30-second video about the benefits of walking every day, narrated by mara, with four scenes."*
+
+A client that takes an address instead of a command can use the same server over HTTP. Start it with `./scripts/mcp-server.sh --http`, and give the client the address `http://127.0.0.1:3333/mcp` and the header `Authorization: Bearer <key>`. The key is `MCP_HTTP_KEY` in `.env`, a key of the MCP server only, created by `./scripts/setup-api-keys.sh`. The server listens on your computer only. See [Connect over HTTP](docs/setup/mcp-server.md#connect-over-http).
+
+By default the assistant cannot approve a review or publish: a finished video waits for your review. You can raise that level on purpose. The server holds the operator key only, so it can never administer the app. The [MCP guide](docs/setup/mcp-server.md) lists the tools, the levels and the settings.
+
 ### Containers
 
-Every model runs in its own Docker container, published on `127.0.0.1` only. ComfyUI and XTTS also drop all Linux capabilities, and Postgres keeps only the five it needs to manage its data folder. ComfyUI and XTTS run as an unprivileged user.
+The models and the programs that run them are other people's code. ComfyUI in particular loads custom nodes and model files, and both can run code. So each one runs in its own Docker container instead of directly on your computer.
+
+| Container | Runs as | Linux capabilities | What it reaches on your disk |
+|---|---|---|---|
+| ComfyUI | An unprivileged user | All dropped | Its folders in `infra/comfyui`: models, custom nodes, input and output |
+| XTTS | An unprivileged user | All dropped | Its folders in `infra/xtts`: models, speakers and output |
+| Postgres | The `postgres` user of the image | All dropped, except the five it needs for its data folder | `infra/postgres/data` |
+| Ollama | root | The default set of Docker | `infra/ollama/data` |
+| whisper.cpp | root | The default set of Docker | Its folders in `infra/whisper`: models and output |
+| Wav2Lip | root | The default set of Docker | Its folders in `infra/lipsync`: checkpoints and output |
+
+What holds for all of them:
+
+- **This computer only.** Each one is published on `127.0.0.1`, so no other machine can connect to it.
+- **Its own folders only.** A container sees the folders in the table and nothing else of your disk.
+- ComfyUI, XTTS and Postgres also cannot gain new privileges once started.
+
+What a container does not give you:
+
+- **It is not cut off from the internet.** The containers can connect out, which is how they download their models.
+- **Ollama, whisper.cpp and Wav2Lip are not hardened** beyond the two points above. They run as root inside their container, with the capabilities Docker gives by default.
+- **The application is not in a container.** The API, the workers, FFmpeg and the scripts run directly on your machine, as your user.
+- **It is not a guarantee.** A container limits what a custom node or a model file can reach. Install them only from sources you trust.
+
+**When your personas or your models seem to be gone.** Under WSL, Docker Desktop can start the containers again before the folders of WSL are available, for example after a restart of Windows. A container then gets an empty folder in place of its own: Postgres creates a new, empty database, so no persona exists, and ComfyUI has no models. Nothing is lost. The folders are intact. This command says which containers see the wrong folder, and how to bring them back:
+
+```bash
+./scripts/check-containers.sh
+```
 
 The application itself runs on your machine with `npm run dev:all`. A container for it is in [infra/app](infra/app/README.md). **It is new and has not been tested yet.**
 
@@ -584,32 +707,33 @@ Each step is a job on a queue. A worker picks it up, calls the provider through 
 
 It is a TypeScript monorepo. `packages/` holds the logic and the adapters, `services/` the API and the workers, and `infra/` one Docker setup per model. [docs/current-state.md](docs/current-state.md) describes it in detail, and the [development log](docs/development-log.md) records each problem and how it was solved.
 
-With `DATABASE_URL` set, personas, scripts, jobs and assets are stored in Postgres. Reviews, schedules, the audit log, the cost records and the prompt templates are kept in memory for now.
+With `DATABASE_URL` set, every record is stored in Postgres: personas, scripts, jobs and assets, and also reviews, schedules, the audit log, the cost records, the model calls and the prompt versions. Only the job queue is in memory.
 
 #### Provider routing
 
-Each ability, such as images or voice, sits behind an interface. A router decides which provider answers each request, retries when one fails, moves to a fallback, and stops when a spending cap is reached. A circuit breaker skips a provider that keeps failing.
+Each ability, such as images or voice, sits behind an interface. A router decides which provider answers each request, retries when one fails, moves to a fallback, and records what each call cost. A circuit breaker skips a provider that keeps failing.
 
 ```mermaid
 flowchart LR
-    W["A step needs an image"] --> B{"Under the spending cap?"}
-    B -- no --> X["Stop and report"]
-    B -- yes --> P1["First provider"]
+    W["A step needs an image"] --> P1["First provider"]
     P1 -- fails --> RT["Retry"]
     RT -- still failing --> P2["Fallback provider"]
     P1 -- ok --> D["Result, with its cost recorded"]
     P2 -- ok --> D
 ```
 
-Today every real provider is local and records a cost of zero. The routing, the caps and the cost records are in place for when you connect a paid service; no paid provider ships with the project. The shell scripts call the HTTP API.
+The router can also check a call against a spending cap per asset, per persona and per month before it is made. No call asks for that check yet, so the caps do not act; it is the next step in the [roadmap](ROADMAP.md). The [agent](docs/setup/agent.md) has a spending limit of its own for each run, which does act.
+
+Every provider that is on by default is local and records a cost of zero. One paid provider ships with the project, off by default: a [hosted language model](docs/setup/hosted-llm-claude.md), which records what each call cost. It is used only where you name it and is never a fallback for a local model. The shell scripts call the HTTP API.
 
 #### What the app records
 
-The app keeps a record of what it does in four places. Run these in a second terminal while the app is running.
+The app keeps a record of what it does in five places. Run these in a second terminal while the app is running.
 
 | Record | Where | What it has |
 | --- | --- | --- |
-| Model calls | `tmp/model-calls.jsonl` | One line for each call to a provider: the provider, the model, the input with its prompt, the time it took and the error, if any |
+| Model calls | `GET /api/v1/model-calls` | One record for each call to a provider: the provider, the model, the input with its prompt, the output, the time it took, the error, if any, and the prompt version that was used. Add `?pipelineRunId=` for the calls of one job. Needs the `admin` role |
+| Model calls, as a file | `tmp/model-calls.jsonl` | The same calls, one line each, to follow with `tail` |
 | Image prompts of a video | `tmp/image-prompts.jsonl` | One line for each image of a video: the scene from the script and the final prompt sent to the image model. An image you request on its own is not written here; its prompt is in the model calls |
 | Audit log | `GET /api/v1/audit` | One entry when an asset is generated and one when it is checked. Needs the `admin` role |
 | Costs | `GET /api/v1/costs/summary` and `/costs/records` | One record for each call, and the total for the last 30 days |
@@ -625,8 +749,8 @@ curl -s http://localhost:3000/api/v1/costs/summary \
 
 The limits today:
 
-- The two files stay on disk. The audit log and the cost records are kept in memory, so they are empty after each restart.
-- The total cost is always zero, because every real provider is local.
+- With Postgres, the model calls, the audit log and the cost records survive a restart. Without it they are kept in memory and are empty after each restart. The two files stay on disk either way.
+- The total cost is zero while every provider in use is local. The optional hosted language model records what each call cost.
 - The state of a job is in `GET /api/v1/render-jobs/<pipelineRunId>`, and the terminal that runs the app prints its log. There are no metrics, traces or alerts.
 
 ### AI implementation map
@@ -634,18 +758,20 @@ The limits today:
 | What | Where |
 | --- | --- |
 | A prompt that turns a topic into a complete video spec: narration, shots, style, music and captions | [prompts/spec-generator.system.md](prompts/spec-generator.system.md) |
-| Prompt templates with versions, a status for each version and validated variables. They are kept in memory for now, so each start creates them again as version 1.0.0 | [packages/prompts/src/registry.ts](packages/prompts/src/registry.ts) |
+| Prompt templates with versions, a status for each version and validated variables. They are stored in Postgres, one active version for each template, and each model call records the version that produced it | [packages/prompts/src/registry.ts](packages/prompts/src/registry.ts) |
 | The prompts the application runs for ideas, scripts and image descriptions | [packages/prompts/src/seed.ts](packages/prompts/src/seed.ts) |
 | Recovering usable output when a small model returns malformed JSON | [services/worker/src/workers/script.ts](services/worker/src/workers/script.ts) |
 | Keeping the same face across images, built as a ComfyUI workflow in code | [packages/providers/src/local/comfyui-image.ts](packages/providers/src/local/comfyui-image.ts) |
-| Routing between providers with retries, fallbacks, circuit breaker and spending caps | [packages/routing/src](packages/routing/src) |
+| Routing between providers with retries, fallbacks, a circuit breaker and the cost of each call recorded | [packages/routing/src](packages/routing/src) |
+| An agent loop: a model works on a goal by calling tools, with limits of steps, cost and time, cancellation, and a stored trace of every step | [packages/agent/src/loop.ts](packages/agent/src/loop.ts) |
+| Tool calling behind one interface for a local model (Ollama) and a hosted one (Claude API), with the cost of each call recorded | [packages/providers/src](packages/providers/src) |
+| Tools a model can call, with inputs taken from the API schemas and three levels of autonomy: create, review, publish | [packages/agent-tools/src](packages/agent-tools/src) |
+| An MCP server that offers those tools to any AI assistant, over stdio and over Streamable HTTP, with the operator key only | [services/mcp/src](services/mcp/src) |
 
 ### Known limits
 
-- Image generation is the part used the most. Longer videos are still to be verified.
 - It is built for local use. Access is controlled by two API keys, with no user accounts, no rate limit and no encryption of the connection, so do not expose the API to the internet.
-- The job queue lives in memory. Pending jobs are lost when the app stops.
-- Prompt versions live in memory too. Each start creates every template again as version 1.0.0, and the version used for a result is not recorded.
+- The job queue lives in memory. Pending jobs are lost when the app stops, and the API and the workers have to run in one process, which is what `npm run dev:all` does.
 - The check that a face matches its persona is a placeholder that always passes.
 - Automatic content checks are not implemented. Review every video before you publish it.
 - Lip-sync failed about half the time during development, on CPU. That figure comes from the development notes, not from a measured test.
@@ -686,13 +812,16 @@ Read each license before you use a model in your own work.
 - Optional automatic music selection across all video generation modes.
 - Speech-aligned caption timing improvements.
 - A web interface.
-- Store prompt versions in Postgres, and record which version produced each result.
+
+The full list, in the order I plan to work on it, is in [ROADMAP.md](ROADMAP.md).
 
 This is a personal project, shared as is. Bug reports and ideas are welcome as issues. I am not reviewing pull requests yet; feel free to fork it.
 
 ### About this repository
 
 This is the public version of a project I developed in a private repository. It starts with a clean history: personal notes and third-party material that can't be redistributed were left out. Updates are published here from time to time.
+
+Before publishing it I set the project up from zero by following this README, step by step. [docs/findings.md](docs/findings.md) lists everything that was wrong, missing or unclear, and what was done about each one.
 
 ### License and credits
 

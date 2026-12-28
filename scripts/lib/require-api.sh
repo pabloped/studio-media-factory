@@ -15,3 +15,10 @@ require_api() {
     exit 1
   fi
 }
+
+# Printed after the message that a persona was not found. A persona that
+# existed and is gone usually means the database container was started before
+# its folder was available, and sees an empty one.
+missing_persona_hint() {
+  echo "If it existed before, a container may be seeing an empty folder. Check with: ./scripts/check-containers.sh" >&2
+}

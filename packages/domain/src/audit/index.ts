@@ -26,7 +26,10 @@ export type AuditAction =
   | 'budget.warning'
   | 'budget.breached'
   | 'vendor.health_check'
-  | 'review.shadow_created';
+  | 'review.shadow_created'
+  | 'agent.run_started'
+  | 'agent.run_finished'
+  | 'agent.run_cancelled';
 
 export interface AuditLogEntry extends AuditMeta {
   id: Uuid;

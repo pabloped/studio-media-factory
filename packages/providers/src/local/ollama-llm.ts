@@ -1,6 +1,10 @@
-import { TransientError, ValidationError, type Logger } from '@aivg/core';
+import { TransientError, ValidationError, newPrefixedId, type Logger } from '@aivg/core';
 import type { ProviderCapabilities, ProviderHealth, ProviderResult } from '../common.js';
 import type {
+  LLMChatInput,
+  LLMChatMessage,
+  LLMChatOutput,
+  LLMToolCall,
   LLMClassifyInput,
   LLMClassifyOutput,
   LLMProvider,
@@ -56,6 +60,37 @@ interface OllamaGenerateResponse {
   eval_count?: number;
 }
 
+/** A message of `POST /api/chat`, in a request or in the response. */
+interface OllamaChatMessage {
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  content: string;
+  /** In a response: the calls the model asks for. `arguments` is an object. */
+  tool_calls?: Array<{ id?: string; function: { name: string; arguments: unknown } }>;
+  /** In a `tool` message: the tool whose result this is. */
+  tool_name?: string;
+  thinking?: string;
+}
+
+interface OllamaChatRequest {
+  model: string;
+  messages: OllamaChatMessage[];
+  tools?: Array<{
+    type: 'function';
+    function: { name: string; description: string; parameters: Record<string, unknown> };
+  }>;
+  stream: false;
+  options?: { temperature?: number; num_predict?: number };
+}
+
+interface OllamaChatResponse {
+  model: string;
+  message: OllamaChatMessage;
+  done: boolean;
+  done_reason?: string;
+  prompt_eval_count?: number;
+  eval_count?: number;
+}
+
 /**
  * HTTP adapter for a locally-running Ollama instance.
  *
@@ -64,6 +99,8 @@ interface OllamaGenerateResponse {
  *   - generateStructured: POST /api/generate {stream:false, format:'json'}
  *   - classify:           generateText constrained to the label set, then
  *                          parses the response.
+ *   - chat:               POST /api/chat {stream:false, tools}. The model
+ *                          must support tool calling.
  *
  * Falls back to the mock provider via the router fallback chain when
  * unreachable.
@@ -106,6 +143,108 @@ export class LocalOllamaProvider implements LLMProvider {
     }
   }
 
+  async chat(input: LLMChatInput): Promise<ProviderResult<LLMChatOutput>> {
+    const startedAt = Date.now();
+    const model = input.modelHint ?? this.options.defaultModel;
+    const body: OllamaChatRequest = {
+      model,
+      messages: [
+        ...(input.systemPrompt !== undefined
+          ? [{ role: 'system' as const, content: input.systemPrompt }]
+          : []),
+        ...input.messages.flatMap((message) => this.toOllamaMessages(message)),
+      ],
+      ...(input.tools !== undefined &&
+        input.tools.length > 0 && {
+          tools: input.tools.map((tool) => ({
+            type: 'function' as const,
+            function: {
+              name: tool.name,
+              description: tool.description,
+              parameters: tool.inputSchema,
+            },
+          })),
+        }),
+      stream: false,
+      options: {
+        // A low temperature keeps tool calls well formed on small models.
+        temperature: this.options.defaultTemperature ?? 0.2,
+        ...(input.maxTokens !== undefined && { num_predict: input.maxTokens }),
+      },
+    };
+
+    const data = await this.post<OllamaChatResponse>('/api/chat', body, model);
+    // Newer versions of Ollama give each call an id. When there is none, one
+    // is made here to tie the call to its result.
+    const toolCalls: LLMToolCall[] = (data.message.tool_calls ?? []).map((call) => ({
+      id: call.id ?? newPrefixedId('tc'),
+      name: call.function.name,
+      input: parseArguments(call.function.arguments),
+    }));
+    const inputTokens = data.prompt_eval_count ?? 0;
+    const outputTokens = data.eval_count ?? 0;
+    return {
+      data: {
+        message: {
+          role: 'assistant',
+          content: data.message.content ?? '',
+          ...(toolCalls.length > 0 && { toolCalls }),
+          providerState: { vendor: this.vendor, raw: data.message },
+        },
+        stopReason:
+          toolCalls.length > 0
+            ? 'tool_calls'
+            : data.done_reason === 'length'
+              ? 'max_tokens'
+              : data.done_reason === 'stop' || data.done_reason === undefined
+                ? 'end'
+                : 'error',
+        inputTokens,
+        outputTokens,
+        model: data.model,
+      },
+      telemetry: {
+        vendor: this.vendor,
+        model: data.model,
+        latencyMs: Date.now() - startedAt,
+        costUSD: 0,
+        inputUnits: inputTokens,
+        outputUnits: outputTokens,
+        unitType: 'tokens',
+      },
+    };
+  }
+
+  /**
+   * A turn of this adapter goes back exactly as Ollama returned it. A turn
+   * that came from elsewhere is rebuilt from its text and its tool calls.
+   */
+  private toOllamaMessages(message: LLMChatMessage): OllamaChatMessage[] {
+    if (message.role === 'user') return [{ role: 'user', content: message.content }];
+    if (message.role === 'tool') {
+      return message.results.map((result) => ({
+        role: 'tool',
+        content: result.content,
+        tool_name: result.toolName,
+      }));
+    }
+    if (message.providerState?.vendor === this.vendor) {
+      return [message.providerState.raw as OllamaChatMessage];
+    }
+    return [
+      {
+        role: 'assistant',
+        content: message.content,
+        ...(message.toolCalls !== undefined &&
+          message.toolCalls.length > 0 && {
+            tool_calls: message.toolCalls.map((call) => ({
+              function: { name: call.name, arguments: call.input },
+            })),
+          }),
+      },
+    ];
+  }
+
   async generateText(input: LLMTextInput): Promise<ProviderResult<LLMTextOutput>> {
     const startedAt = Date.now();
     const model = input.modelHint ?? this.options.defaultModel;
@@ -128,9 +267,11 @@ export class LocalOllamaProvider implements LLMProvider {
         // versions; map to our taxonomy. Older versions just return done:true
         // with no reason — assume 'stop'.
         finishReason:
-          data.done_reason === 'length' ? 'length'
-          : data.done_reason === 'stop' || data.done_reason === undefined ? 'stop'
-          : 'error',
+          data.done_reason === 'length'
+            ? 'length'
+            : data.done_reason === 'stop' || data.done_reason === undefined
+              ? 'stop'
+              : 'error',
         inputTokens: data.prompt_eval_count ?? 0,
         outputTokens: data.eval_count ?? 0,
         model: data.model,
@@ -241,9 +382,13 @@ export class LocalOllamaProvider implements LLMProvider {
   }
 
   private async callGenerate(body: OllamaGenerateRequest): Promise<OllamaGenerateResponse> {
+    return this.post<OllamaGenerateResponse>('/api/generate', body, body.model);
+  }
+
+  private async post<T>(path: string, body: unknown, model: string): Promise<T> {
     let res: Response;
     try {
-      res = await this.fetch('/api/generate', {
+      res = await this.fetch(path, {
         method: 'POST',
         body: JSON.stringify(body),
         headers: { 'content-type': 'application/json' },
@@ -261,12 +406,19 @@ export class LocalOllamaProvider implements LLMProvider {
       const text = await res.text();
       if (res.status === 404) {
         throw new ValidationError(
-          `Ollama: model not found (status 404). Pull it with \`docker exec aivg-ollama ollama pull ${body.model}\`. Detail: ${text.slice(0, 200)}`,
+          `Ollama: model not found (status 404). Pull it with \`docker exec aivg-ollama ollama pull ${model}\`. Detail: ${text.slice(0, 200)}`,
         );
       }
-      throw new TransientError(`Ollama generate failed (${res.status}): ${text.slice(0, 200)}`);
+      // A 400 is a request Ollama will never accept, for example tools sent
+      // to a model that cannot call them. Retrying does not help.
+      if (res.status === 400) {
+        throw new ValidationError(
+          `Ollama refused the request to ${path} for model ${model} (status 400): ${text.slice(0, 200)}`,
+        );
+      }
+      throw new TransientError(`Ollama ${path} failed (${res.status}): ${text.slice(0, 200)}`);
     }
-    return (await res.json()) as OllamaGenerateResponse;
+    return (await res.json()) as T;
   }
 
   private async fetch(path: string, init: RequestInit): Promise<Response> {
@@ -281,4 +433,21 @@ export class LocalOllamaProvider implements LLMProvider {
       clearTimeout(timer);
     }
   }
+}
+
+/** Ollama sends the arguments of a call as an object. Some models send text. */
+function parseArguments(raw: unknown): Record<string, unknown> {
+  if (typeof raw === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return isRecord(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  return isRecord(raw) ? raw : {};
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

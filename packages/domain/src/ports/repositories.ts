@@ -1,8 +1,10 @@
+import type { AgentRun, AgentStep } from '../agent/index.js';
 import type { AnalyticsSnapshot } from '../analytics/index.js';
 import type { Asset } from '../asset/index.js';
 import type { AuditLogEntry } from '../audit/index.js';
 import type { ContentIdea, Script } from '../content/index.js';
 import type { CostRecord } from '../cost/index.js';
+import type { ModelCall } from '../model-call/index.js';
 import type { Experiment, ExperimentVariant } from '../experiment/index.js';
 import type { Persona, PersonaVersion, VisualIdentity, VoiceProfile } from '../persona/index.js';
 import type {
@@ -196,6 +198,32 @@ export interface AuditLogRepository {
   append(entry: AuditLogEntry): Promise<AuditLogEntry>;
   listByTenant(tenantId: TenantId, query?: PageQuery): Promise<Page<AuditLogEntry>>;
   listBySubject(subjectType: string, subjectId: string): Promise<AuditLogEntry[]>;
+}
+
+export interface AgentRunRepository {
+  create(run: AgentRun): Promise<AgentRun>;
+  findById(tenantId: TenantId, id: string): Promise<AgentRun | null>;
+  /** The runs of a tenant, the most recent first. */
+  listByTenant(tenantId: TenantId, query?: PageQuery): Promise<Page<AgentRun>>;
+  /** Every run still marked as running, of any tenant. */
+  listRunning(): Promise<AgentRun[]>;
+  update(run: AgentRun): Promise<AgentRun>;
+}
+
+/** Append-only: a step is written once and never changed. */
+export interface AgentStepRepository {
+  append(step: AgentStep): Promise<AgentStep>;
+  /** The trace of a run, in order. */
+  listByRun(runId: string): Promise<AgentStep[]>;
+}
+
+/** Append-only: a call is written once and never changed. */
+export interface ModelCallRepository {
+  append(call: ModelCall): Promise<ModelCall>;
+  /** The calls of one run, in the order they were made. */
+  listByPipelineRun(runId: PipelineRunId): Promise<ModelCall[]>;
+  /** The calls of a tenant, the most recent first. */
+  listByTenant(tenantId: TenantId, query?: PageQuery): Promise<Page<ModelCall>>;
 }
 
 export interface PromptTemplateRepository {

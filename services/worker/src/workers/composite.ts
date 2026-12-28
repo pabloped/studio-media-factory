@@ -8,9 +8,11 @@ import type {
   ImageAsset,
   PersonaId,
   PipelineRunId,
+  ScriptId,
   TenantId,
   VideoAsset,
 } from '@aivg/domain';
+import { narrationPartIndex } from '@aivg/domain';
 import { storageKey } from '@aivg/orchestrator';
 import type {
   EditingProvider,
@@ -18,8 +20,10 @@ import type {
   StorageProvider,
   Timeline,
 } from '@aivg/providers';
+import { FADE_TRANSITION_MS } from '@aivg/providers';
 import type { Runtime } from '@aivg/runtime';
 import { materializeAssetBody } from './_asset-bytes.js';
+import { fitScenesToNarration, scenesAtNarration } from './_narration-timing.js';
 import { registerStageWorker, type BaseJobPayload } from './_helpers.js';
 
 /**
@@ -147,16 +151,48 @@ export function registerCompositeWorker(runtime: Runtime): void {
 
     let timeline: Timeline;
     if (isMultiShot) {
-      // Build N image clips with their per-shot durations + motion +
-      // transition. Motion and transitionIn come from the script's
-      // Shot definition; the image worker stamped them into asset
-      // metadata so the composite doesn't need to re-query the script.
+      // Build N image clips with their motion and transition. Both come
+      // from the script's Shot definition; the image worker stamped them
+      // into asset metadata so the composite doesn't need to re-query the
+      // script. The durations come from the script too, and are then
+      // fitted to the narration that was really recorded, so that the
+      // voice is never cut and every scene is shown.
+      const scenes = images.map((img) => ({
+        durationMs: Math.round(
+          ((img.metadata?.['shotDurationSec'] as number | undefined) ?? 8) * 1000,
+        ),
+        fadeIn: img.metadata?.['shotTransitionIn'] === 'fade',
+      }));
+      // A script whose shots say where in the narration they start is timed
+      // from the narration itself: each scene comes in with its sentence,
+      // whatever pace the voice read at.
+      const anchored = await scenesOfAnchoredScript(rt, payload.scriptId, images, audio.durationMs);
+      if (anchored) {
+        rt.logger.info(
+          { pipelineRunId: payload.pipelineRunId, narrationMs: audio.durationMs, scenesMs: anchored },
+          'composite: scenes placed where their part of the narration starts',
+        );
+      }
+      const fitted = anchored
+        ? { durationsMs: anchored, change: 'kept' as const }
+        : fitScenesToNarration(scenes, audio.durationMs, FADE_TRANSITION_MS);
+      if (fitted.change !== 'kept') {
+        rt.logger.info(
+          {
+            pipelineRunId: payload.pipelineRunId,
+            narrationMs: audio.durationMs,
+            scenesMs: scenes.reduce((sum, s) => sum + s.durationMs, 0),
+            fittedMs: fitted.durationsMs.reduce((sum, d) => sum + d, 0),
+            change: fitted.change,
+          },
+          'composite: scene durations fitted to the narration',
+        );
+      }
+
       const clips: Timeline['clips'] = [];
       let cursor = 0;
-      for (const img of images) {
-        const durSec =
-          (img.metadata?.['shotDurationSec'] as number | undefined) ?? 8;
-        const durMs = Math.round(durSec * 1000);
+      for (const [i, img] of images.entries()) {
+        const durMs = fitted.durationsMs[i] as number;
         const absPath = await materializeToFile(img, rt, payload.pipelineRunId);
         const motion = img.metadata?.['shotMotion'] as
           | Timeline['clips'][number]['motion']
@@ -367,4 +403,34 @@ function aspectToDims(aspect: string): { width: number; height: number } {
     default:
       return { width: 1080, height: 1920 };
   }
+}
+
+/**
+ * The lengths of the scenes of a script whose shots all say where in the
+ * narration they start, or nothing when the script has no such shots, or
+ * they do not match the images, or they cannot be placed.
+ */
+async function scenesOfAnchoredScript(
+  rt: Runtime,
+  scriptId: string | undefined,
+  images: ImageAsset[],
+  narrationMs: number | undefined,
+): Promise<number[] | undefined> {
+  if (!scriptId) return undefined;
+  const script = await rt.persistence.scripts.findById(scriptId as ScriptId);
+  const shots = script?.structure.shots;
+  if (!script || !shots || shots.length !== images.length) return undefined;
+
+  const anchors: number[] = [];
+  const fades: boolean[] = [];
+  for (const image of images) {
+    const shot = shots.find((s) => s.order === image.metadata?.['shotIndex']);
+    if (!shot || shot.startsAt === undefined) return undefined;
+    const index = narrationPartIndex(shot.startsAt, script.structure.beats.length);
+    if (index === undefined) return undefined;
+    anchors.push(index);
+    fades.push(shot.transitionIn === 'fade');
+  }
+  const parts = [script.structure.hook, ...script.structure.beats, script.structure.cta];
+  return scenesAtNarration(parts, anchors, fades, narrationMs, FADE_TRANSITION_MS);
 }

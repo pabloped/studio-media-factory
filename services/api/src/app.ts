@@ -1,15 +1,21 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { AppConfig, Logger } from '@aivg/core';
-import { toProblemDetail, withLogContext } from '@aivg/core';
+import { withLogContext } from '@aivg/core';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { inProcessFetch } from './agent/in-process-fetch.js';
+import { AgentService } from './agent/service.js';
 import { makeAuthMiddleware, requireAuth } from './auth/middleware.js';
 import { composeDependencies, type AppDependencies } from './composition.js';
+import { toApiProblem } from './http/problem.js';
+import { registerAgentRoutes } from './http/routes/agent.js';
 import { registerHealthRoutes } from './http/routes/health.js';
 import { registerAllRoutes } from './http/routes/index.js';
 
 export interface BuildAppOptions {
   config: AppConfig;
   logger: Logger;
+  /** Time between two looks at a job by the agent. The tests shorten it. */
+  agentPollIntervalMs?: number;
 }
 
 const CORRELATION_HEADER = 'x-correlation-id';
@@ -44,9 +50,28 @@ export interface RegisteredRoute {
 
 export async function buildApp(
   options: BuildAppOptions,
-): Promise<{ app: FastifyInstance; runtime: AppDependencies; routes: RegisteredRoute[] }> {
+): Promise<{
+  app: FastifyInstance;
+  runtime: AppDependencies;
+  routes: RegisteredRoute[];
+  agent: AgentService;
+}> {
   const runtime = await composeDependencies(options.config, options.logger);
-  const app = Fastify({ logger: false, disableRequestLogging: true });
+  // No logger of Fastify: the app writes one line for each request itself,
+  // in the onResponse hook below.
+  const app = Fastify({ logger: false });
+
+  // The agent works through the routes of this app, with a key of its own
+  // that is made here and never leaves the process.
+  const agentKey = randomBytes(32).toString('hex');
+  const agent = new AgentService({
+    runtime,
+    fetch: inProcessFetch(app),
+    agentKey,
+    ...(options.agentPollIntervalMs !== undefined && {
+      pollIntervalMs: options.agentPollIntervalMs,
+    }),
+  });
 
   // The list of routes lets the access tests check every one of them.
   const routes: RegisteredRoute[] = [];
@@ -67,6 +92,7 @@ export async function buildApp(
     makeAuthMiddleware(runtime.persistence.tenants, {
       operator: options.config.API_KEY_OPERATOR,
       admin: options.config.API_KEY_ADMIN,
+      agent: agentKey,
     }),
   );
 
@@ -96,7 +122,9 @@ export async function buildApp(
     );
   });
 
-  app.setErrorHandler((error, request, reply) => {
+  app.setErrorHandler((thrown, request, reply) => {
+    // Anything can be thrown, so Fastify gives the handler an unknown value.
+    const error = thrown instanceof Error ? thrown : new Error(String(thrown));
     const status = (error as { statusCode?: number }).statusCode;
     if (status === 401) {
       return reply
@@ -123,7 +151,7 @@ export async function buildApp(
           code: 'Forbidden',
         });
     }
-    const problem = toProblemDetail(error);
+    const problem = toApiProblem(error);
     runtime.logger.warn(
       {
         correlationId: request.correlationId,
@@ -138,7 +166,17 @@ export async function buildApp(
   });
 
   await registerHealthRoutes(app, runtime);
-  await registerProtectedApi(app, (instance) => registerAllRoutes(instance, runtime));
+  await registerProtectedApi(app, async (instance) => {
+    await registerAllRoutes(instance, runtime);
+    await registerAgentRoutes(instance, runtime, agent);
+  });
 
-  return { app, runtime, routes };
+  // A run that the last process left unfinished is closed as interrupted,
+  // and the runs of this process end when the app closes.
+  await agent.markInterrupted();
+  app.addHook('onClose', async () => {
+    await agent.stop();
+  });
+
+  return { app, runtime, routes, agent };
 }

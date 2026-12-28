@@ -1,6 +1,7 @@
 {
   "name": "@aivg/domain",
   "version": "0.1.0",
+  "description": "The types of the business (personas, scripts, jobs, assets, reviews, agent runs) and the interfaces of their repositories.",
   "private": true,
   "type": "module",
   "main": "dist/index.js",

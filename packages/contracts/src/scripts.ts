@@ -21,6 +21,10 @@ export const createScriptRequest = z
      *  produce. The LLM is allowed to deviate; the multi-shot composite
      *  trims/clamps as needed. Ignored for `short_form`. */
     shotCount: z.number().int().min(3).max(30).optional(),
+    /** `false` when the persona only narrates: the images are scenes with
+     *  no person in them, and the face of the persona is not used. Left
+     *  out, the persona appears in the images. */
+    useIdentity: z.boolean().optional(),
   })
   .strict();
 
@@ -44,6 +48,14 @@ export const shotSchema = z
     dialogText: z.string().optional(),
     motion: z
       .enum(['static', 'zoom-in', 'zoom-out', 'pan-left', 'pan-right'])
+      .optional(),
+    /** The part of the narration the shot starts with: "hook", "beat:2"
+     *  (the second beat) or "cta". Give it to every shot or to none. With
+     *  it, a shot is shown when its part begins in the recorded narration,
+     *  whatever pace the voice read at. */
+    startsAt: z
+      .string()
+      .regex(/^(hook|cta|beat:[1-9][0-9]*)$/, 'Use "hook", "beat:1", "beat:2"… or "cta"')
       .optional(),
   })
   .strict();
@@ -91,7 +103,8 @@ export const importScriptRequest = z
     durationTargetSec: z.number().int().min(5).max(1800),
     /** Idea metadata so the Script has a parent. Synthetic — no LLM. */
     ideaTitle: z.string().min(1),
-    ideaSummary: z.string().min(1).default(''),
+    /** Required: one or two sentences on the idea. */
+    ideaSummary: z.string().min(1),
     ideaThemes: z.array(z.string()).default([]),
     /** The full pre-baked script structure. The operator wrote every
      *  word and every imagePrompt. */

@@ -1,6 +1,7 @@
 {
   "name": "@aivg/providers",
   "version": "0.1.0",
+  "description": "One interface for each capability (language, image, voice, video, captions, editing) and the adapters that implement it.",
   "private": true,
   "type": "module",
   "main": "dist/index.js",
@@ -16,6 +17,7 @@
   },
   "dependencies": {
     "@aivg/core": "0.1.0",
-    "@aivg/domain": "0.1.0"
+    "@aivg/domain": "0.1.0",
+    "@anthropic-ai/sdk": "^1.25.0"
   }
 }

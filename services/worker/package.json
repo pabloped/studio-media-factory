@@ -1,6 +1,7 @@
 {
   "name": "@aivg/worker",
   "version": "0.1.0",
+  "description": "The workers that do each stage of a job: script, image, voice, video, captions, review and publishing.",
   "private": true,
   "type": "module",
   "main": "dist/main.js",
@@ -24,6 +25,7 @@
     "@aivg/providers": "0.1.0",
     "@aivg/queue": "0.1.0",
     "@aivg/routing": "0.1.0",
-    "@aivg/runtime": "0.1.0"
+    "@aivg/runtime": "0.1.0",
+    "zod": "^4.6.7"
   }
 }

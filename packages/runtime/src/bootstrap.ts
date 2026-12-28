@@ -3,11 +3,13 @@ import { Pipeline } from '@aivg/orchestrator';
 import {
   createInMemoryPersistence,
   createPostgresPersistence,
+  migrateDatabase,
   openConnection,
   type PersistenceBundle,
 } from '@aivg/persistence';
 import { PromptRegistry, seedDefaultPrompts } from '@aivg/prompts';
 import {
+  AnthropicLLMProvider,
   CapabilityRegistry,
   FfmpegEditingProvider,
   InMemoryStorageProvider,
@@ -39,6 +41,7 @@ import {
   CircuitBreakerRegistry,
   Router,
 } from '@aivg/routing';
+import { explainDatabaseError } from './database-error.js';
 import type { Runtime } from './runtime.js';
 
 export interface BootstrapOptions {
@@ -55,7 +58,16 @@ export interface BootstrapOptions {
 export async function bootstrapRuntime(options: BootstrapOptions): Promise<Runtime> {
   const { config, logger } = options;
   const persistence = openPersistence(config, logger);
-  await seedDefaultTenant(persistence, logger);
+  // These are the first queries, so it is where a stopped Postgres shows up.
+  try {
+    if (config.DATABASE_URL && config.DATABASE_AUTO_MIGRATE) {
+      await migrateDatabase(config.DATABASE_URL);
+      logger.info('persistence: database schema is up to date');
+    }
+    await seedDefaultTenant(persistence, logger);
+  } catch (error: unknown) {
+    throw explainDatabaseError(error, config.DATABASE_URL);
+  }
   await seedDefaultPrompts(persistence.promptTemplates, persistence.promptVersions);
 
   const registry = new CapabilityRegistry();
@@ -72,7 +84,14 @@ export async function bootstrapRuntime(options: BootstrapOptions): Promise<Runti
     perPersonaDailyUSD: config.COST_PER_PERSONA_DAILY_USD_DEFAULT,
     tenantMonthlyUSD: config.COST_TENANT_MONTHLY_USD_DEFAULT,
   });
-  const router = new Router(registry, persistence.costLedger, logger, breaker, budget);
+  const router = new Router(
+    registry,
+    persistence.costLedger,
+    logger,
+    breaker,
+    budget,
+    persistence.modelCalls,
+  );
 
   const jobBus = new InMemoryJobBus(logger);
   const pipeline = new Pipeline({
@@ -101,20 +120,14 @@ export async function bootstrapRuntime(options: BootstrapOptions): Promise<Runti
 
 /**
  * Pick the persistence backend based on config:
- *  - `DATABASE_URL` set → Postgres (5 MVP repos backed by Postgres,
- *    other 18 fall back to in-memory until they're ported).
- *  - Unset → fully in-memory (current legacy default; everything is
- *    lost on restart).
- *
- * The hybrid mode is intentional: porting all 23 entity types to
- * Postgres in one go would be a multi-day refactor for negligible
- * value when only ~5 of them currently need to survive restarts. Each
- * entity gets ported when the pipeline reaches a point where its
- * data must persist.
+ *  - `DATABASE_URL` set → Postgres. Every record is stored there, so
+ *    nothing but the job queue is lost on restart.
+ *  - Unset → in memory. Everything is lost on restart; the tests and a
+ *    first look at the API use this.
  */
 function openPersistence(config: AppConfig, logger: Logger): PersistenceBundle {
   if (config.DATABASE_URL) {
-    logger.info({ poolMax: config.DATABASE_POOL_MAX }, 'persistence: Postgres (MVP slice)');
+    logger.info({ poolMax: config.DATABASE_POOL_MAX }, 'persistence: Postgres');
     const db = openConnection({
       databaseUrl: config.DATABASE_URL,
       poolMax: config.DATABASE_POOL_MAX,
@@ -224,6 +237,22 @@ function registerProviders(
         baseUrl: config.OLLAMA_BASE_URL,
         defaultModel: config.OLLAMA_MODEL,
         timeoutMs: config.OLLAMA_TIMEOUT_MS,
+        logger,
+      }),
+    );
+  }
+
+  // The hosted model is registered only when it is turned on, and it is not
+  // part of the fallback chain: a failing local model never moves work to a
+  // paid one by itself.
+  if (config.ANTHROPIC_LLM_PROVIDER_ENABLED) {
+    registry.register(
+      new AnthropicLLMProvider({
+        ...(config.ANTHROPIC_API_KEY !== undefined && { apiKey: config.ANTHROPIC_API_KEY }),
+        defaultModel: config.ANTHROPIC_MODEL,
+        maxTokens: config.ANTHROPIC_MAX_TOKENS,
+        ...(config.ANTHROPIC_EFFORT !== undefined && { effort: config.ANTHROPIC_EFFORT }),
+        timeoutMs: config.ANTHROPIC_TIMEOUT_MS,
         logger,
       }),
     );

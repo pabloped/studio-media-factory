@@ -11,7 +11,13 @@ const numberFromString = z
 
 const API_KEY_MIN_LENGTH = 32;
 const apiKey = z
-  .string({ required_error: 'is not set. Run ./scripts/setup-api-keys.sh to create it' })
+  .string({
+    // Only for a key that is missing: any other problem keeps its own message.
+    error: (issue) =>
+      issue.input === undefined
+        ? 'is not set. Run ./scripts/setup-api-keys.sh to create it'
+        : undefined,
+  })
   .min(
     API_KEY_MIN_LENGTH,
     `must have at least ${API_KEY_MIN_LENGTH} characters. Run ./scripts/setup-api-keys.sh to create it`,
@@ -49,10 +55,15 @@ const envObject = z.object({
   DATABASE_URL: z.string().optional(),
   DATABASE_POOL_MAX: numberFromString.default(10),
   DATABASE_SSL: booleanFromString.default(false),
+  // Bring the database to the schema of the code when the app starts.
+  DATABASE_AUTO_MIGRATE: booleanFromString.default(true),
 
   REDIS_URL: z.string().min(1),
   QUEUE_PREFIX: z.string().default('aivg'),
   QUEUE_DEFAULT_ATTEMPTS: numberFromString.default(5),
+  // The only queue there is today lives in the memory of one process, so the
+  // API and the workers run together. `redis` is the name kept for a shared
+  // queue; choosing it is refused below until one exists.
   QUEUE_BACKEND: z.enum(['in-memory', 'redis']).default('in-memory'),
 
   STORAGE_ENDPOINT: z.string().url(),
@@ -127,6 +138,36 @@ const envObject = z.object({
   OLLAMA_BASE_URL: z.string().optional(),
   OLLAMA_MODEL: z.string().default('llama3.2:3b'),
   OLLAMA_TIMEOUT_MS: numberFromString.default(120_000),
+
+  // --- Claude API (hosted LLM provider; optional, and each call costs money) ---
+  // Off by default. When on, it is used only where it is named: as
+  // LLM_DEFAULT_VENDOR=anthropic or as the model of the agent. It is never a
+  // silent fallback for a local model.
+  ANTHROPIC_LLM_PROVIDER_ENABLED: booleanFromString.default(false),
+  // Optional: without it the SDK looks for ANTHROPIC_AUTH_TOKEN or a profile
+  // from `ant auth login`.
+  ANTHROPIC_API_KEY: z.string().optional(),
+  ANTHROPIC_MODEL: z.string().default('claude-haiku-5-5'),
+  ANTHROPIC_MAX_TOKENS: numberFromString.default(16_000),
+  ANTHROPIC_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional(),
+  ANTHROPIC_TIMEOUT_MS: numberFromString.default(600_000),
+
+  // --- Agent (a model that works on a goal by calling the tools of the app) ---
+  // Which provider answers. Not set: the default language model and its
+  // fallbacks. Set, for example to `anthropic`: only that one.
+  AGENT_LLM_VENDOR: z.string().optional(),
+  // The model, when the provider should not use its default.
+  AGENT_MODEL: z.string().optional(),
+  // How much the agent may do: create, review or publish.
+  AGENT_LEVEL: z.enum(['create', 'review', 'publish']).default('create'),
+  // The limits of one run. A request can lower them, never raise them.
+  AGENT_MAX_STEPS: numberFromString.default(30),
+  AGENT_MAX_COST_USD: numberFromString.default(0.5),
+  AGENT_MAX_DURATION_SEC: numberFromString.default(1800),
+  // The longest the agent waits for a job in one tool call.
+  AGENT_MAX_WAIT_SEC: numberFromString.default(600),
+  // A folder of voice recordings the agent may clone a voice from.
+  AGENT_VOICE_SAMPLES_DIR: z.string().optional(),
   // --- Wav2Lip (local lipsync provider) ---
   // When enabled, the render-job pipeline enqueues a `lipsync-render`
   // stage between image+voice and composite. The adapter is gated by
@@ -207,6 +248,14 @@ export const envSchema = envObject.superRefine((env, ctx) => {
       code: z.ZodIssueCode.custom,
       path: ['API_KEY_ADMIN'],
       message: 'must be different from API_KEY_OPERATOR',
+    });
+  }
+  if (env.QUEUE_BACKEND === 'redis') {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['QUEUE_BACKEND'],
+      message:
+        'redis is not available yet: the job queue runs in memory. Set QUEUE_BACKEND=in-memory, and run the API and the workers in one process with "npm run dev:all"',
     });
   }
 });

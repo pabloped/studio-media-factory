@@ -13,6 +13,8 @@
  *
  * Indexed lookups use Drizzle's `where(eq(...))`. Listing functions use
  * the same `paginate()` helper as in-memory.
+ *
+ * The records that are not part of this first slice are in `records.ts`.
  */
 import {
   and,
@@ -48,6 +50,7 @@ import type {
   VoiceProfile,
   VoiceProfileRepository,
 } from '@aivg/domain';
+import { paginate } from '../../pagination.js';
 import type { Db } from '../connection.js';
 import {
   assets as assetsTable,
@@ -59,21 +62,6 @@ import {
   visualIdentities as visualIdentitiesTable,
   voiceProfiles as voiceProfilesTable,
 } from '../schema/index.js';
-
-// ---------- Pagination helper (same semantics as in-memory) ----------
-
-function paginate<T>(items: T[], query?: PageQuery): Page<T> {
-  const limit = Math.max(1, Math.min(100, query?.limit ?? 20));
-  const offset = parseCursor(query?.cursor);
-  const slice = items.slice(offset, offset + limit);
-  const next = offset + slice.length < items.length ? String(offset + slice.length) : undefined;
-  return next === undefined ? { items: slice } : { items: slice, nextCursor: next };
-}
-
-function parseCursor(cursor?: string): number {
-  const n = cursor ? Number(cursor) : 0;
-  return Number.isFinite(n) && n >= 0 ? n : 0;
-}
 
 // ---------- Tenants ----------
 

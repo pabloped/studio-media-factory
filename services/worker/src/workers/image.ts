@@ -14,6 +14,7 @@ import type { IdentityRef, ImageProvider, LLMProvider, StorageProvider } from '@
 import type { Runtime } from '@aivg/runtime';
 import { materializeAssetBody } from './_asset-bytes.js';
 import { registerStageWorker, type BaseJobPayload } from './_helpers.js';
+import { maybeEnqueueComposite } from './_pipeline-events.js';
 import { logImagePrompt } from './_prompt-log.js';
 
 interface ImageJob extends BaseJobPayload {
@@ -103,6 +104,21 @@ export function registerImageWorker(runtime: Runtime): void {
     // forcing the persona's face into every frame.
     const identity = useIdentity ? await resolveIdentityRef(rt, persona.id) : undefined;
 
+    // The face check compares an image with the persona's face. A script
+    // made without the face has nothing to compare, so its images skip the
+    // check, and this stage is the one that asks for the editing.
+    const checkFace = useIdentity;
+    const afterImages = async (): Promise<void> => {
+      if (checkFace) return;
+      await maybeEnqueueComposite(rt, {
+        tenantId: payload.tenantId,
+        personaId: payload.personaId,
+        pipelineRunId: payload.pipelineRunId,
+        ...(payload.scriptId !== undefined && { scriptId: payload.scriptId }),
+        ...(payload.renderJobId !== undefined && { selfJobId: payload.renderJobId }),
+      });
+    };
+
     // Detect long-form: script has a non-empty `shots` array. When so,
     // we generate one image per shot, tagging each with shotIndex +
     // durationSec so the composite worker can build a timeline.
@@ -190,6 +206,7 @@ export function registerImageWorker(runtime: Runtime): void {
         await generateAndPersist(rt, {
           persona,
           identity,
+          checkFace,
           aspect,
           pipelineRunId: payload.pipelineRunId,
           prompt,
@@ -205,6 +222,7 @@ export function registerImageWorker(runtime: Runtime): void {
           ...(payload.scriptId !== undefined && { scriptId: payload.scriptId }),
         });
       }
+      await afterImages();
       return;
     }
 
@@ -217,6 +235,7 @@ export function registerImageWorker(runtime: Runtime): void {
     await generateAndPersist(rt, {
       persona,
       identity,
+      checkFace,
       aspect,
       pipelineRunId: payload.pipelineRunId,
       prompt: payload.prompt,
@@ -225,12 +244,16 @@ export function registerImageWorker(runtime: Runtime): void {
       ...(payload.count !== undefined && { count: payload.count }),
       ...(payload.scriptId !== undefined && { scriptId: payload.scriptId }),
     });
+    await afterImages();
   });
 }
 
 interface GenerateInput {
   persona: { id: PersonaId; tenantId: TenantId };
   identity: IdentityRef | undefined;
+  /** False when the script is made without the persona's face: the image
+   *  is stored as validated and no face check is queued for it. */
+  checkFace: boolean;
   aspect: AspectRatio;
   pipelineRunId: PipelineRunId;
   prompt: string;
@@ -256,8 +279,9 @@ interface GenerateInput {
 
 /**
  * Generates N images via the image provider, materializes the bytes,
- * persists them as ImageAssets, and chains identity validation. Used
- * by both single-shot and multi-shot paths.
+ * persists them as ImageAssets, and chains identity validation when the
+ * script uses the persona's face. Used by both single-shot and
+ * multi-shot paths.
  */
 async function generateAndPersist(rt: Runtime, input: GenerateInput): Promise<void> {
   const result = await rt.router.call<
@@ -341,7 +365,7 @@ async function generateAndPersist(rt: Runtime, input: GenerateInput): Promise<vo
       pipelineRunId: input.pipelineRunId,
       type: 'image',
       stage: 'image',
-      status: 'generated',
+      status: input.checkFace ? 'generated' : 'validated',
       storagePath: key,
       mimeType: 'image/png',
       source: { vendor: 'image', model: img.model, prompt: input.prompt },
@@ -367,6 +391,7 @@ async function generateAndPersist(rt: Runtime, input: GenerateInput): Promise<vo
         ...(input.shotIndex !== undefined && { shotIndex: input.shotIndex }),
       },
     );
+    if (!input.checkFace) continue;
     // Chain into identity validation. Forward scriptId so the
     // identity worker can pass it along when it eventually fires
     // composite via maybeEnqueueComposite.
@@ -492,6 +517,11 @@ async function elaborateImagePrompt(
           tenantId: input.tenantId,
           personaId: input.personaId,
           pipelineRunId: input.pipelineRunId,
+          prompt: {
+            templateId: rendered.templateId,
+            version: rendered.templateVersion,
+            hash: rendered.hash,
+          },
         },
       },
       async (adapter) => {

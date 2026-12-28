@@ -1,6 +1,7 @@
 {
   "name": "@aivg/contracts",
   "version": "0.1.0",
+  "description": "The zod schemas of the requests of the API, shared with the tools a model calls.",
   "private": true,
   "type": "module",
   "main": "dist/index.js",
@@ -15,6 +16,6 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "zod": "^3.22.4"
+    "zod": "^4.6.7"
   }
 }

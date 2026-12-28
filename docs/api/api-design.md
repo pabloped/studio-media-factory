@@ -160,6 +160,20 @@ Request:
 { "ideaId": "i_...", "durationTargetSec": 30, "variants": 3 }
 ```
 
+Optional fields:
+
+- `format`: `short_form` (the default: one image) or `long_form` (several shots).
+- `shotCount`: for `long_form`, how many shots to write, 3 to 30.
+- `useIdentity`: `false` when the persona only narrates. The model is then
+  asked for scenes with no person in them and the face of the persona is not
+  used.
+  Left out, the persona appears in the images.
+
+The model writes the narration and, for each image, the scene it shows. A
+short script gets one scene, stored as a single shot; when the model leaves
+it out, it is asked for the scene alone. A narration more than 15 % over the
+words that fit in `durationTargetSec` loses sentences from the end.
+
 Response:
 ```json
 { "jobId": "j_...", "scriptIds": [] }
@@ -239,14 +253,31 @@ Response: `{ "pipelineRunId": "r_..." }`
 
 #### `GET /render-jobs/{pipelineRunId}`
 
-Returns DAG status:
+Returns one entry for each job of the run, in the order they were queued.
+There is no status of the run as a whole: the client tells it from the
+stages. `startedAt` is there once a worker has taken the job, and
+`finishedAt` once it has ended.
+
+`imagesDone` counts the images of the run that are stored so far. One image
+job makes every image of a run, so its status alone does not say how far it is.
+
+A run made with the persona's face has one `identity` job for each image: the
+face check. A script with `useIdentity: false` has none, and its images go
+to the editing as soon as the last one is stored.
+
+A job whose attempt failed is tried again by the app, a few times, with a
+longer wait each time. While it waits for the next attempt its status is
+`retrying`, and `lastError` says why the last one failed: its message, cut to
+500 characters, and when. `attempts` counts the attempts that were started.
+When the attempts run out the status is `failed`.
 ```json
 {
-  "status": "running",
+  "pipelineRunId": "r_...",
+  "imagesDone": 2,
   "stages": [
-    { "stage": "image", "status": "succeeded" },
-    { "stage": "voice", "status": "running" },
-    { "stage": "video", "status": "queued" }
+    { "stage": "voice", "status": "succeeded", "attempts": 1, "outputAssetId": "a_...", "createdAt": "2026-01-01T10:00:00.000Z", "startedAt": "2026-01-01T10:00:01.000Z", "finishedAt": "2026-01-01T10:00:40.000Z" },
+    { "stage": "image", "status": "running", "attempts": 1, "createdAt": "2026-01-01T10:00:00.000Z", "startedAt": "2026-01-01T10:00:41.000Z" },
+    { "stage": "image", "status": "queued", "attempts": 0, "createdAt": "2026-01-01T10:00:00.000Z" }
   ]
 }
 ```

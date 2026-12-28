@@ -11,7 +11,8 @@ export type PromptCategory =
   | 'captions'
   | 'analytics'
   | 'optimization'
-  | 'compliance';
+  | 'compliance'
+  | 'agent';
 
 export type PromptVersionStatus = 'draft' | 'staged' | 'active' | 'deprecated';
 

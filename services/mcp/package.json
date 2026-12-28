@@ -1,0 +1,24 @@
+{
+  "name": "@aivg/mcp",
+  "version": "0.1.0",
+  "description": "An MCP server that offers the tools of the app to an AI assistant, over stdio and over Streamable HTTP.",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "start": "node dist/main.js",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@aivg/agent-tools": "0.1.0",
+    "@aivg/core": "0.1.0",
+    "@modelcontextprotocol/sdk": "^1.32.3"
+  },
+  "devDependencies": {
+    "@aivg/worker": "0.1.0",
+    "@types/express": "^5.0.6"
+  }
+}

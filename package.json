@@ -19,7 +19,7 @@
     "local-ai"
   ],
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.13.0"
   },
   "workspaces": [
     "packages/*",
@@ -31,21 +31,30 @@
     "lint": "eslint \"packages/*/src/**/*.ts\" \"services/*/src/**/*.ts\"",
     "format": "prettier --write \"packages/*/src/**/*.ts\" \"services/*/src/**/*.ts\"",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "check:scripts": "bash scripts/tests/run.sh",
+    "check:mcp": "node services/mcp/check-stdio.mjs && node services/mcp/check-http.mjs",
     "dev:api": "npm run dev --workspace @aivg/api",
     "dev:worker": "npm run dev --workspace @aivg/worker",
     "dev:all": "npm run dev:all --workspace @aivg/api",
     "clean": "tsc -b --clean && rm -rf packages/*/dist services/*/dist packages/*/*.tsbuildinfo services/*/*.tsbuildinfo"
   },
   "devDependencies": {
-    "@types/node": "^20.11.0",
-    "@typescript-eslint/eslint-plugin": "^7.0.0",
-    "@typescript-eslint/parser": "^7.0.0",
-    "eslint": "^8.57.0",
-    "eslint-config-prettier": "^9.1.0",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.1",
     "prettier": "^3.2.5",
     "tsx": "^4.7.0",
     "typescript": "^5.4.0",
-    "vitest": "^1.4.0"
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
   }
 }

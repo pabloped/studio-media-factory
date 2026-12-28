@@ -43,7 +43,7 @@ flowchart TB
 | Var | Required | Description |
 |---|---|---|
 | `NODE_ENV` | no | `development`, `staging`, `production`, `test`. Default `development`. |
-| `SERVICE_NAME` | yes | `api`, `worker`, or `all` (API and workers in one process, the local setup). `npm run dev:all` also starts the workers with any of these values. |
+| `SERVICE_NAME` | yes | `api`, `worker`, or `all` (API and workers in one process). `npm run dev:all` also starts the workers with any of these values. Running the API and the workers apart does not work yet: with `api` alone, jobs wait and are never made, and the app warns about it when it starts. |
 | `LOG_LEVEL` | no | `debug`, `info`, `warn`, `error`. Default `info`. |
 | `PORT` | conditional | API only. |
 | `HOST` | no | Address the API listens on. Default `127.0.0.1`, which accepts connections from this machine only. The app container sets `0.0.0.0` inside the container and publishes the port on `127.0.0.1`. |
@@ -58,6 +58,7 @@ Every request to `/api/v1` sends one of these as `Authorization: Bearer <key>`. 
 |---|---|---|
 | `API_KEY_OPERATOR` | yes | Key for the daily work: personas, scripts, images, videos, reviews and costs. The scripts in `scripts/` use it. At least 32 characters. |
 | `API_KEY_ADMIN` | yes | Key that can also read the audit log, list and test providers, and change prompt versions. At least 32 characters, and different from the operator key. |
+| `MCP_HTTP_KEY` | no | Not read by the app. The key a client sends to the [MCP server](../setup/mcp-server.md#connect-over-http) when it listens on HTTP. At least 32 characters, and different from the operator key. The same script creates it. |
 
 The scripts read the operator key from `.env`. Two variables, set in the terminal and not in `.env`, change that:
 
@@ -66,6 +67,14 @@ The scripts read the operator key from `.env`. Two variables, set in the termina
 | `SMF_API_KEY` | Used in place of `API_KEY_OPERATOR`, for example to run the scripts against an app whose `.env` is somewhere else. |
 | `SMF_ENV_FILE` | Path of the env file the scripts read. Default: `.env` at the root of the repository. |
 
+The [MCP server](../setup/mcp-server.md) reads the same two, and one more:
+
+| Var | Description |
+|---|---|
+| `SMF_API_URL` | Address of the app the MCP server calls, without `/api/v1`. Default: `http://localhost:3000`. |
+| `SMF_MCP_LEVEL` | How much the tools may do: `create` (default), `review` or `publish`. |
+| `SMF_VOICE_SAMPLES_DIR` | Absolute path of a folder of `.wav` recordings a voice may be cloned from. Not set by default. |
+
 ## Database
 
 | Var | Required | Description |
@@ -73,6 +82,8 @@ The scripts read the operator key from `.env`. Two variables, set in the termina
 | `DATABASE_URL` | **no** | PostgreSQL connection string. **Optional** — when unset, the suite uses 100% in-memory persistence (state lost on restart). When set, MVP entities (tenants, personas, visual identities, voice profiles, assets) persist via Postgres; the other ~18 entity types remain in-memory until ported on demand. See [`/docs/setup/postgres-persistence.md`](../setup/postgres-persistence.md). |
 | `DATABASE_POOL_MAX` | no | Max connections. Default 10. |
 | `DATABASE_SSL` | no | `true` / `false`. Default false. |
+| `DATABASE_AUTO_MIGRATE` | no | Default true: the app brings the database to the schema of the code when it starts. Set it to `false` to apply migrations by hand with `npm run db:migrate -w @aivg/persistence`. |
+| `TEST_DATABASE_URL` | no | Read by the tests only, never by the app. A Postgres server for the tests to create their own databases on. See [Postgres persistence](../setup/postgres-persistence.md#tests-against-postgres). |
 | `POSTGRES_PASSWORD` | conditional | Used by `infra/postgres/docker-compose.yml` at first DB creation. Match what's in `DATABASE_URL`. |
 
 ## Queue / Redis
@@ -83,8 +94,8 @@ or `SECRETS_BACKEND`. The variables marked "yes" must still have a value, and
 
 | Var | Required | Description |
 |---|---|---|
-| `REDIS_URL` | yes | Redis connection string. Not used while `QUEUE_BACKEND=in-memory`. |
-| `QUEUE_BACKEND` | no | `in-memory` (default) or `redis`. |
+| `REDIS_URL` | yes | Redis connection string. Not used: the queue is in memory. |
+| `QUEUE_BACKEND` | no | `in-memory`, the default and the only queue there is today. The queue lives in the process of the app, so the API and the workers run together. The app does not start with `redis`. |
 | `QUEUE_PREFIX` | no | Prefix for queue keys (per env). |
 | `QUEUE_DEFAULT_ATTEMPTS` | no | Default max retry attempts. |
 
@@ -140,6 +151,37 @@ registers `LocalOllamaProvider`. See
 | `OLLAMA_BASE_URL` | conditional | E.g. `http://localhost:11434`. Required when local provider enabled. |
 | `OLLAMA_MODEL` | no | Model name in the local cache. Default `llama3.2:3b`. Must be pulled with `./scripts/pull.sh <model>`. |
 | `OLLAMA_TIMEOUT_MS` | no | HTTP timeout for generations. Default 120000. Increase for larger models on CPU. |
+
+### Hosted (Claude API)
+
+Optional, off by default, and the only provider that is not local. It is used
+only where it is named and is never a fallback. See
+[`/docs/setup/hosted-llm-claude.md`](../setup/hosted-llm-claude.md).
+
+| Var | Required | Description |
+|---|---|---|
+| `ANTHROPIC_LLM_PROVIDER_ENABLED` | no | Default false. Registers the Claude API adapter, vendor `anthropic`. |
+| `ANTHROPIC_API_KEY` | no | The API key. Not needed when you signed in with `ant auth login`. |
+| `ANTHROPIC_MODEL` | no | Default `claude-haiku-5-5`, the cheapest current model. |
+| `ANTHROPIC_MAX_TOKENS` | no | Most tokens of one answer. Default 16000. |
+| `ANTHROPIC_EFFORT` | no | `low`, `medium`, `high`, `xhigh` or `max`. Not set: the default of the model. |
+| `ANTHROPIC_TIMEOUT_MS` | no | Timeout of one request. Default 600000. |
+
+## Agent
+
+A model that works on a goal by calling the tools of the app. See
+[`/docs/setup/agent.md`](../setup/agent.md).
+
+| Var | Required | Description |
+|---|---|---|
+| `AGENT_LLM_VENDOR` | no | The provider that answers: `anthropic`, `local-ollama` or `mock`. Not set: the default language model and its fallbacks. |
+| `AGENT_MODEL` | no | A model other than the default of the provider. |
+| `AGENT_LEVEL` | no | `create` (default), `review` or `publish`: how much the agent may do. |
+| `AGENT_MAX_STEPS` | no | Model calls in one run. Default 30. |
+| `AGENT_MAX_COST_USD` | no | Cost of the model calls of one run. Default 0.5. |
+| `AGENT_MAX_DURATION_SEC` | no | Length of one run. Default 1800. |
+| `AGENT_MAX_WAIT_SEC` | no | The longest the agent waits for a job in one tool call. Default 600. |
+| `AGENT_VOICE_SAMPLES_DIR` | no | Absolute path of a folder of `.wav` recordings the agent may clone a voice from. Not set by default. |
 
 ## Image Providers
 
@@ -324,9 +366,11 @@ See [`infra/music/README.md`](../../infra/music/README.md).
 
 | Var | Required | Description |
 |---|---|---|
-| `COST_PER_ASSET_USD_DEFAULT` | yes | Default per-asset budget. |
-| `COST_PER_PERSONA_DAILY_USD_DEFAULT` | yes | |
-| `COST_TENANT_MONTHLY_USD_DEFAULT` | yes | |
+| `COST_PER_ASSET_USD_DEFAULT` | yes | Spending cap for one asset, in USD. |
+| `COST_PER_PERSONA_DAILY_USD_DEFAULT` | yes | Spending cap for one persona in a day. |
+| `COST_TENANT_MONTHLY_USD_DEFAULT` | yes | Spending cap for a month. |
+
+The three caps are read, and the check against them exists, but no call asks for it yet: today they do not stop anything. The cost of every call is recorded. The [agent](../setup/agent.md#limits) has a spending limit of its own for each run, `AGENT_MAX_COST_USD`, which does act.
 | `RATE_LIMIT_DEFAULT_RPS` | no | |
 | `VENDOR_DEFAULT_CONCURRENCY` | no | |
 | `CIRCUIT_BREAKER_ERROR_RATE_PCT` | no | Default 25. |

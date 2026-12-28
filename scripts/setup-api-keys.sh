@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# Create the two API keys in .env, when they are not there yet.
+# Create the keys in .env, when they are not there yet.
 #
 # Usage:
 #   ./scripts/setup-api-keys.sh
 #
-# It writes API_KEY_OPERATOR and API_KEY_ADMIN, each a random value of 64
-# hexadecimal characters. A key that already has a value is left as it is, so
-# it is safe to run again. The keys are not printed.
+# It writes API_KEY_OPERATOR and API_KEY_ADMIN, the two keys of the API, and
+# MCP_HTTP_KEY, the key a client sends to the MCP server over HTTP. Each is a
+# random value of 64 hexadecimal characters. A key that already has a value is
+# left as it is, so it is safe to run again. The keys are not printed.
 #
-# Restart the app afterwards: it reads the keys when it starts.
+# Restart the app after a new API key: it reads them when it starts. The MCP
+# server reads MCP_HTTP_KEY when ./scripts/mcp-server.sh --http starts it.
 #
 # SMF_ENV_FILE points the script at another env file.
 set -euo pipefail
@@ -59,18 +61,31 @@ set_key() {
   fi
 }
 
-CREATED=0
-for NAME in API_KEY_OPERATOR API_KEY_ADMIN; do
-  if read_env_value "$NAME" "$ENV_FILE" >/dev/null; then
-    echo "$NAME is already set, left as it is"
-  else
-    set_key "$NAME" "$(new_key)"
-    echo "$NAME created"
-    CREATED=$((CREATED + 1))
+# create_key NAME
+# Returns 0 when the key was created, 1 when it was already there.
+create_key() {
+  if read_env_value "$1" "$ENV_FILE" >/dev/null; then
+    echo "$1 is already set, left as it is"
+    return 1
   fi
-done
+  set_key "$1" "$(new_key)"
+  echo "$1 created"
+}
 
-if [ "$CREATED" -gt 0 ]; then
+API_CREATED=0
+for NAME in API_KEY_OPERATOR API_KEY_ADMIN; do
+  if create_key "$NAME"; then API_CREATED=$((API_CREATED + 1)); fi
+done
+MCP_CREATED=0
+if create_key MCP_HTTP_KEY; then MCP_CREATED=1; fi
+
+if [ "$((API_CREATED + MCP_CREATED))" -gt 0 ]; then
   echo ""
-  echo "Saved in $ENV_FILE. Restart the app so it reads the new keys."
+  echo "Saved in $ENV_FILE."
+fi
+if [ "$API_CREATED" -gt 0 ]; then
+  echo "Restart the app so it reads the new keys."
+fi
+if [ "$MCP_CREATED" -gt 0 ]; then
+  echo "MCP_HTTP_KEY is only used by ./scripts/mcp-server.sh --http."
 fi

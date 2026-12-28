@@ -41,6 +41,7 @@ const env = {
 /** The only routes the operator key must not reach. */
 const ADMIN_ONLY = [
   'GET /api/v1/audit',
+  'GET /api/v1/model-calls',
   'GET /api/v1/vendors',
   'POST /api/v1/vendors/:capability/:vendor/test',
   'POST /api/v1/prompts/:templateId/versions',
