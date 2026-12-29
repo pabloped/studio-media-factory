@@ -10,6 +10,8 @@ The step-by-step history from before the first public version is in the
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-28
+
 First public version, prepared from a private repository.
 
 ### Added
